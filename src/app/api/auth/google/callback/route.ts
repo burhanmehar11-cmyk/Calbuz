@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { recordEventSafe } from "@/server/activity";
 import { createSession } from "@/server/auth";
 import {
   appOrigin,
@@ -42,10 +43,28 @@ export async function GET(request: Request) {
     const profile = await finishSignIn(appOrigin(request.url), code, pending.verifier);
     const { user, created } = await upsertGoogleUser(profile);
     await createSession(user.id);
+    await recordEventSafe({
+      key: created ? "account.signed_up" : "account.login",
+      category: "customer",
+      actor: { type: "user", id: user.id },
+      target: { type: "user", id: user.id },
+      channel: "web",
+      result: "ok",
+      metadata: { method: "google" },
+    });
     destination = created ? "/onboarding" : (pending.next ?? "/app");
   } catch (err) {
     console.error("Google sign-in failed:", err instanceof Error ? err.message : err);
     const code = err instanceof GoogleSignInError ? err.code : "session";
+    await recordEventSafe({
+      key: "account.login",
+      category: "security",
+      actor: { type: "anonymous" },
+      channel: "web",
+      result: "failed",
+      reasonCode: code,
+      metadata: { method: "google" },
+    });
     destination = `/login?error=google_failed&code=${encodeURIComponent(code)}`;
   }
   redirect(destination);

@@ -1,0 +1,145 @@
+# Platform admin: implementation record
+
+Brief: `CalBuz-Admin-Claude.md` v1.0 (11 Dec 2026) and `CalBuz-Admin-Screens.pdf`.
+This file records what exists, what is missing, the plan, the task checklist and test evidence.
+
+## 1. What exists (inspected 11 Dec 2026)
+
+| Area | Found | Files |
+|---|---|---|
+| Framework | Next.js 16.5 App Router, `cacheComponents` on, Tailwind v4 tokens, light/dark/system theme | `src/app/layout.tsx`, `src/app/globals.css`, `src/lib/theme.ts` |
+| Database | Postgres through Drizzle; additive SQL migrations in `drizzle/`, applied by `scripts/migrate.ts` during `vercel-build` | `src/db/schema.ts`, `drizzle/*.sql` |
+| Auth | Email + password (scrypt) and Google sign-in (OIDC, verified email). Session cookie `calbuz_session`; only sha256 of the token is stored | `src/server/auth.ts`, `src/server/google.ts` |
+| Unit of billing | **The business (workspace).** `businesses.plan` is `free / starter / business`. One user owns a business; staff rows are bookable people **without sign-in** | `src/db/schema.ts` |
+| Billing | **No payment provider, checkout, subscription, invoice or webhook code.** The pricing section on the home page is marketing only. Every workspace is on the `free` value unless changed in the database | `src/components/landing/pricing.tsx` |
+| Booking engine | Pure slot engine + loader; online, walk-in and phone bookings; approvals; group seats; one-time links; client cancel/reschedule by manage token | `src/lib/availability.ts`, `src/server/availability.ts`, `src/server/bookings.ts` |
+| Host payments | Recorded manually by the host (`payment_status`, `amount_paid_minor`), money goes to the host, not CalBuz | `src/app/app/actions.ts` (`recordPayment`) |
+| Calendars | **No calendar sync.** Clients get an `.ics` file; "Google Meet" is a location label | `src/server/email.ts`, `src/lib/ics.ts` |
+| Notifications | SMTP via nodemailer (`SMTP_URL`), confirmation + 24 h reminder; cron route retries. WhatsApp is click-to-send links only | `src/server/email.ts`, `src/app/api/cron/reminders/route.ts` |
+| Monitoring | `/api/health` database check only. No event log, no audit log | `src/app/api/health/route.ts` |
+| Routes | `/admin` is free (and already a reserved business slug) | `src/lib/slug.ts` |
+
+## 2. What is missing for the brief
+
+Staff identity and roles, MFA, an immutable activity/audit store, domain events from booking and email code,
+every admin view, a plan catalog with versions and an entitlement resolver, any billing provider, calendar
+integrations, alerts, reports and exports.
+
+## 3. Decisions
+
+- **Route:** `/admin` (not occupied). Customer team settings stay in `/app/settings/team`, scoped to the owner's own business.
+- **Staff are explicit rows** in `platform_staff`, denied by default, checked on every request (no cached role), separate from business ownership.
+- **MFA:** TOTP (RFC 6238) built on `node:crypto`, secrets encrypted with AES-256-GCM using `STAFF_MFA_KEY`. A staff session must pass a code before any admin data loads. Codes cannot be replayed; 5 failures lock for 15 minutes.
+- **Bootstrap:** one-time, server-side. Either `npm run admin -- bootstrap --email …` with database access, or `/admin/bootstrap` with `ADMIN_BOOTSTRAP_TOKEN`. Both require a Google-verified account and refuse once an owner exists. No hardcoded emails.
+- **Audit store:** `activity_events`, append-only (database triggers reject UPDATE, DELETE and TRUNCATE). Metadata is allowlisted; personal data keys are dropped. No foreign key to businesses, so history survives a deleted workspace.
+- **Not connected, never faked:** MRR, subscriptions, invoices and calendar health show "Not connected" with the reason. Host payments are shown separately and labelled as money the host received.
+- **Test/staff exclusion:** workspaces owned by active staff are excluded from overview counts by default (toggle to include).
+- **Deployment:** this build is pushed to the feature branch only; merging to `main` (which deploys and runs migrations) is the owner's decision.
+
+## 4. Staged plan and checklist
+
+### Stage 1: access boundary, audit, first diagnostic slice
+- [x] Migration `0006_platform_admin`: `platform_staff`, session MFA columns, `activity_events` + immutability triggers, `support_notes`
+- [x] Role → permission matrix, server-side `requireStaff` for pages, actions and route handlers; denials logged as security events
+- [x] TOTP enrolment and per-session verification; replay and lockout protection
+- [x] Owner bootstrap (CLI and token page); staff grant/revoke/list CLI
+- [x] Event writer with metadata allowlist; best-effort writer for customer flows
+- [x] Overview (real counts, chart, attention queue, growth funnel, latest activity)
+- [x] Workspace detail (six tabs), booking detail with history, filtered lists that keep their filters
+
+### Stage 2: operations (in this build)
+- [x] Customers (Workspaces and Users tabs), Bookings list and filters
+- [x] Activity page (category views, filters, cursor pagination)
+- [x] System health (database, email, reminder job, sign-in, MFA key, billing and calendar "Not connected")
+- [x] "Why is this slot unavailable?" read-only diagnostic on the real slot engine
+- [x] Support notes; logged, reasoned reveal of an owner email
+- [x] Domain events from signup, sign-in, workspace, service, booking, payment-record, email and cron code
+- [ ] Support cases (owner, status, follow-up), session revoke, suspend/restore — next
+- [ ] Live activity updates — next (page refresh today)
+
+### Stage 3: plans & access (next)
+- [ ] Plan, plan version, price, feature registry, overrides/grants tables; shared entitlement resolver; publish for new sales; simulator
+
+### Stage 4: billing (blocked on a provider decision)
+- [ ] Choose provider (Stripe, Paddle, Lemon Squeezy…); webhook receipts, reconciliation, mismatches queue, financial controls
+
+### Stage 5: reports, alerts, exports, settings UI
+- [ ] Reports with definitions, alert inbox and digest, CSV export, staff management UI, feature flags
+
+## 5. Test evidence
+
+Run on 11 Dec 2026 against a fresh local Postgres 16 with the demo seed, `next build` + `next start`.
+
+| Check | Command | Result |
+|---|---|---|
+| Types | `npx tsc --noEmit` | pass |
+| Lint | `npx eslint src scripts` | pass |
+| Unit tests | `npm test` | 85/85 pass (26 new: roles, TOTP RFC 6238 vectors, replay, masking, safe redirects, report ranges, slot explanations, metadata allowlist) |
+| Build | `npm run build` | pass; 14 `/admin` routes |
+| Customer e2e | `npm run test:e2e` | ALL GOOD (unchanged flows still work with event logging added) |
+| Admin e2e | `npm run test:e2e:admin` | ALL GOOD, 29 checks |
+| Append-only audit | `UPDATE`, `DELETE`, `TRUNCATE` on `activity_events` in psql | all rejected: "activity_events is append-only" |
+| Layout | every console page at 390 px and 820 px | no sideways overflow, no page errors |
+
+The admin e2e covers: visitors sent to sign-in; the bootstrap page closed to visitors; a customer owner gets a 404
+on `/admin` and `/admin/bookings`; CLI bootstrap, and a second bootstrap refused; MFA enrolment with a code computed
+independently; Overview with MRR "Not connected"; alert → filtered list → booking history → workspace → back to the
+same filtered list; reveal needs a reason and lands in the staff audit; an email search keeps the email out of the URL;
+health, billing, host payments and slot check pages; unbuilt sections aren't links; `grant` refuses an unverified
+account; support staff can't open billing (404) but can open bookings; revoking takes effect on the next request; the
+last owner can't be revoked. Screenshots: Overview, booking and health in light and dark at 1440, 820 and 390 px.
+
+## 6. Evidence log
+
+- **Bug found by e2e, fixed:** after the MFA code was accepted, the redirect rendered `/admin` in the same request
+  with the per-request staff context cached from before verification, and the router then landed on `/admin/mfa`.
+  The context is now updated in place on success, and both MFA pages send an already-verified session on to `/admin`.
+- **Bug found by review, fixed:** correlated subqueries (growth funnel, workspace list counts, "no live service")
+  referred to the outer `businesses`/`users` row through Drizzle columns, which print without a table name in select
+  fields, so they bound to the inner table and counted 0. They now use explicitly qualified references
+  (`OUTER_BUSINESS_ID` etc. in `src/server/admin/queries.ts`); the funnel matches SQL run by hand.
+- **Fixed:** one denied visit wrote several `staff.access_denied` rows (layout and page both check); now one per request.
+- **Fixed:** booking breadcrumb went to the unfiltered list; it now returns to the list the booking was opened from
+  (`?back=`, validated to a bookings-list query string only).
+- **Fixed:** activity tables widened the page on phones (absolutely positioned screen-reader text escaped the scroll
+  container); table scroll wrappers are now `relative`.
+- **Known limits:** the environment badge reads `VERCEL_ENV`, else `NODE_ENV`, so a local `next start` shows
+  "production". Live updates are by refresh. Support cases, session revocation from the UI, suspend/restore,
+  plans, billing reconciliation, reports and the settings UI are later stages (see section 4).
+
+## 7. Setup
+
+Environment variables (Vercel → Project → Settings → Environment Variables, Production):
+
+- `STAFF_MFA_KEY`: required for staff MFA, 32+ random characters. Changing it makes staff enrol again.
+- `ADMIN_BOOTSTRAP_TOKEN`: optional, 24+ random characters, only to claim the first owner in the browser. Remove after.
+- Existing: `DATABASE_URL` (must be connected), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (owner must use a Google-verified account), `SMTP_URL`, `CRON_SECRET`.
+
+First owner, either way:
+
+1. **Browser:** set both variables, deploy, sign in with Google, open `/admin/bootstrap`, enter the token, scan the QR
+   code with an authenticator app, enter a code. Then delete `ADMIN_BOOTSTRAP_TOKEN` and redeploy.
+2. **CLI** (with the production `DATABASE_URL` in `.env`): `npm run admin -- bootstrap --email <address>`; the account
+   must have signed in with Google once. Then sign in and open `/admin` to set up the authenticator.
+
+More staff: `npm run admin -- grant --email <address> --role operations|support|finance|analyst|owner`;
+`npm run admin -- revoke --email <address>`; `npm run admin -- list`. Every change is written to the audit log.
+
+## 8. Rollback
+
+The admin is additive. To shut the console off without a deploy, revoke staff with `npm run admin -- revoke`; the
+CLI keeps the last owner, so for that one run `UPDATE platform_staff SET revoked_at = now();` and the console is a 404
+for everyone on the next request. To remove it, revert the commit; migration `0006` only adds tables, columns, a type, a
+function and triggers, and can stay. To drop it as well:
+
+```sql
+DROP TRIGGER IF EXISTS activity_events_no_update_delete ON activity_events;
+DROP TRIGGER IF EXISTS activity_events_no_truncate ON activity_events;
+DROP FUNCTION IF EXISTS activity_events_append_only();
+DROP TABLE support_notes, activity_events, platform_staff;
+DROP TYPE staff_role;
+ALTER TABLE sessions DROP COLUMN staff_verified_at, DROP COLUMN created_at;
+DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);
+```
+
+New dependency: `qrcode` (QR for authenticator enrolment; MIT). TOTP and encryption use `node:crypto`.

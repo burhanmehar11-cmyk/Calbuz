@@ -28,7 +28,8 @@ import { examplePhone, normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
 import { isDateKey, parseTimeToMinutes, zonedToUtc } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
-import { BookingError, createFrontDeskBooking } from "@/server/bookings";
+import { recordEventSafe } from "@/server/activity";
+import { BookingError, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -49,14 +50,15 @@ async function ownedBooking(bookingId: string) {
 /* ---------- Bookings ---------- */
 
 export async function setAttendance(bookingId: string, attendance: "unknown" | "arrived" | "late" | "no_show") {
-  const { booking } = await ownedBooking(bookingId);
+  const { business, booking } = await ownedBooking(bookingId);
   await db.update(bookings).set({ attendance }).where(eq(bookings.id, booking.id));
+  await recordBookingEvent(booking, "booking.attendance_marked", { type: "user", id: business.ownerId }, { attendance });
   refresh();
 }
 
 /** Marks money received: the deposit, or the full amount (e.g. cash on arrival). */
 export async function recordPayment(bookingId: string, kind: "deposit" | "full") {
-  const { booking } = await ownedBooking(bookingId);
+  const { business, booking } = await ownedBooking(bookingId);
   const service = await db.query.services.findFirst({ where: eq(services.id, booking.serviceId) });
   if (!service) return;
   if (kind === "deposit") {
@@ -70,21 +72,31 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
       .set({ paymentStatus: "paid", amountPaidMinor: Math.max(service.priceMinor, booking.amountDueMinor) })
       .where(eq(bookings.id, booking.id));
   }
+  // Money the host received from their client: host revenue, never CalBuz revenue.
+  await recordBookingEvent(booking, "booking.payment_recorded", { type: "user", id: business.ownerId }, { kind, currency: business.currency });
   refresh();
 }
 
 export async function approveBooking(bookingId: string) {
-  const { booking } = await ownedBooking(bookingId);
+  const { business, booking } = await ownedBooking(bookingId);
   await db.update(bookings).set({ status: "confirmed" }).where(eq(bookings.id, booking.id));
+  await recordBookingEvent({ ...booking, status: "confirmed" }, "booking.approved", { type: "user", id: business.ownerId });
   refresh();
 }
 
 export async function cancelOwnedBooking(bookingId: string) {
-  const { booking } = await ownedBooking(bookingId);
-  await db
+  const { business, booking } = await ownedBooking(bookingId);
+  const changed = await db
     .update(bookings)
     .set({ status: "cancelled", cancelledAt: new Date() })
-    .where(and(eq(bookings.id, booking.id), ne(bookings.status, "cancelled")));
+    .where(and(eq(bookings.id, booking.id), ne(bookings.status, "cancelled")))
+    .returning({ id: bookings.id });
+  if (changed.length > 0) {
+    await recordBookingEvent({ ...booking, status: "cancelled" }, "booking.cancelled", { type: "user", id: business.ownerId }, {
+      by: "host",
+      was_pending: booking.status === "pending_approval",
+    });
+  }
   refresh();
 }
 
@@ -269,6 +281,16 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (validStaff.length > 0 && validStaff.length < ownStaff.length) {
     await db.insert(serviceStaff).values(validStaff.map((staffId) => ({ serviceId, staffId })));
   }
+  await recordEventSafe({
+    key: d.id ? "service.updated" : "service.created",
+    category: "customer",
+    businessId: business.id,
+    actor: { type: "user", id: business.ownerId },
+    target: { type: "service", id: serviceId },
+    channel: "web",
+    result: "ok",
+    metadata: { kind: values.kind, active: values.active ?? true, needs_approval: values.requiresApproval },
+  });
   redirect("/app/services");
 }
 
@@ -278,6 +300,15 @@ export async function toggleService(serviceId: string, active: boolean) {
     .update(services)
     .set({ active })
     .where(and(eq(services.id, serviceId), eq(services.businessId, business.id)));
+  await recordEventSafe({
+    key: active ? "service.published" : "service.hidden",
+    category: "customer",
+    businessId: business.id,
+    actor: { type: "user", id: business.ownerId },
+    target: { type: "service", id: serviceId },
+    channel: "web",
+    result: "ok",
+  });
   refresh();
 }
 

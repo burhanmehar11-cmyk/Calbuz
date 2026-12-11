@@ -31,20 +31,23 @@ export async function destroySession() {
   store.delete(COOKIE);
 }
 
-/** The signed-in user, or null. Cached per request. */
-export const getCurrentUser = cache(async () => {
+/** The signed-in session and its user, or null. Cached per request. */
+export const getCurrentSession = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   // Signed-in views are per request: keep them (and the clock read below) out of prerenders.
   await io();
   const [row] = await db
-    .select({ user: users })
+    .select({ user: users, session: sessions })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, sha256(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
-  return row?.user ?? null;
+  return row ?? null;
 });
+
+/** The signed-in user, or null. Cached per request. */
+export const getCurrentUser = cache(async () => (await getCurrentSession())?.user ?? null);
 
 export async function requireUser() {
   const user = await getCurrentUser();

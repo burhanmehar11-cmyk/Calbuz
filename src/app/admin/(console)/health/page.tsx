@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import { CalendarClock, MailWarning, RefreshCw, Timer } from "lucide-react";
+import { PageSkeleton } from "@/components/page-header";
+import { googleConfigured } from "@/server/google";
+import { attentionQueue, eventCounts, lastEvent } from "@/server/admin/queries";
+import { checkDatabase } from "@/server/db-check";
+import { mailTransportName } from "@/server/email";
+import { mfaKeyConfigured, requireStaff } from "@/server/staff";
+import { Freshness, Panel, Pill, Stat, ago, td, th, type Tone } from "../ui";
+
+export const metadata: Metadata = { title: "System health" };
+
+async function Health() {
+  await requireStaff("health.view", "admin.health");
+  const now = new Date();
+  const dayAgo = new Date(now.getTime() - 24 * 3_600_000);
+  const [db, job, counts, queue] = await Promise.all([
+    checkDatabase(),
+    lastEvent("job.reminders.run"),
+    eventCounts(["messaging.confirmation_email", "messaging.reminder_email", "account.login"], dayAgo),
+    attentionQueue(now),
+  ]);
+  const n = (key: string, result: string) => counts.find((c) => c.key === key && c.result === result)?.n ?? 0;
+  const failedSends = n("messaging.confirmation_email", "failed") + n("messaging.reminder_email", "failed");
+  const sent = n("messaging.confirmation_email", "ok") + n("messaging.reminder_email", "ok");
+  const overdue = queue.find((q) => q.id === "overdue_reminders")?.count ?? 0;
+  const unsent = queue.find((q) => q.id === "unsent_confirmations")?.count ?? 0;
+  const jobAgeMin = job ? (now.getTime() - job.at.getTime()) / 60_000 : null;
+  const smtp = mailTransportName() === "smtp";
+
+  const rows: { service: string; tone: Tone; status: string; affected: string; last: string; next: string; href?: string }[] = [
+    { service: "Database", tone: db.ok ? "good" : "bad", status: db.ok ? "Healthy" : "Failing", affected: db.ok ? "—" : db.code, last: "just now", next: db.ok ? "—" : "Check DATABASE_URL and migrations" },
+    {
+      service: "Email delivery",
+      tone: !smtp ? "warn" : failedSends > 0 ? "bad" : "good",
+      status: !smtp ? "Not configured" : failedSends > 0 ? "Failures" : "Healthy",
+      affected: `${sent} sent · ${failedSends} failed (24 h)`,
+      last: "—",
+      next: smtp ? (failedSends ? "Inspect failed sends" : "—") : "Set SMTP_URL; emails only reach the server log",
+      href: "/admin/activity?view=bookings&result=failed",
+    },
+    {
+      service: "Reminder job",
+      tone: jobAgeMin === null ? "neutral" : jobAgeMin > 30 || overdue > 0 ? "warn" : "good",
+      status: jobAgeMin === null ? "Unknown" : jobAgeMin > 30 ? "Stale" : overdue > 0 ? "Behind" : "Healthy",
+      affected: `${overdue} overdue reminders · ${unsent} unsent confirmations`,
+      last: job ? ago(job.at, now) : "never ran",
+      next: jobAgeMin === null || jobAgeMin > 30 ? "Schedule /api/cron/reminders every 10–15 min with CRON_SECRET" : "—",
+      href: "/admin/bookings?issue=overdue_reminder",
+    },
+    { service: "Google sign-in", tone: googleConfigured() ? "good" : "neutral", status: googleConfigured() ? "Configured" : "Not configured", affected: `${n("account.login", "failed")} failed sign-ins (24 h)`, last: "—", next: "—", href: "/admin/activity?view=security" },
+    { service: "Staff MFA key", tone: mfaKeyConfigured() ? "good" : "bad", status: mfaKeyConfigured() ? "Configured" : "Missing", affected: "—", last: "—", next: mfaKeyConfigured() ? "—" : "Set STAFF_MFA_KEY" },
+    { service: "Billing events", tone: "neutral", status: "Not connected", affected: "—", last: "—", next: "Choose a billing provider (stage 4)" },
+    { service: "Calendar sync", tone: "neutral", status: "Not connected", affected: "—", last: "—", next: "No calendar integration; .ics files only" },
+    { service: "API latency, error rates", tone: "neutral", status: "Unknown", affected: "—", last: "—", next: "No request metrics collected; see Vercel's dashboard" },
+  ];
+  const attention = rows.filter((r) => r.tone === "bad" || r.tone === "warn").length;
+
+  return (
+    <>
+      <h1 className="mb-1 text-[34px] font-bold tracking-[-0.02em]">System health</h1>
+      <p className="mb-5 flex flex-wrap items-center gap-2 text-muted">
+        {attention === 1 ? "1 item needs" : `${attention} items need`} attention · <Freshness now={now} />
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Reminders overdue" icon={CalendarClock} value={overdue} sub="Within 24 h of start, not sent" href="/admin/bookings?issue=overdue_reminder" />
+        <Stat label="Email failures" icon={MailWarning} value={failedSends} sub="Last 24 hours" href="/admin/activity?view=bookings&result=failed" />
+        <Stat label="Last reminder job" icon={Timer} value={job ? ago(job.at, now).replace(" ago", "") : "—"} sub={job ? "ago" : "Never ran (no record)"} />
+        <Stat label="Unsent confirmations" icon={RefreshCw} value={unsent} sub="Online bookings, over 10 min old" href="/admin/bookings?issue=unsent_confirmation" />
+      </div>
+      <div className="mt-4">
+        <Panel title="Service status" pad={false}>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[820px]">
+              <thead className="border-y border-line bg-canvas/60">
+                <tr><th className={th}>Service</th><th className={th}>Status</th><th className={th}>Affected</th><th className={th}>Last check</th><th className={th}>Next step</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => (
+                  <tr key={r.service}>
+                    <td className={`${td} font-bold`}>{r.href ? <Link href={r.href} className="hover:text-brand">{r.service}</Link> : r.service}</td>
+                    <td className={td}><Pill tone={r.tone}>{r.status}</Pill></td>
+                    <td className={`${td} font-mono text-[13px]`}>{r.affected}</td>
+                    <td className={`${td} text-muted`}>{r.last}</td>
+                    <td className={td}>{r.next}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="px-5 py-3 text-[13px] text-muted">Missing monitoring data shows as Unknown, never as healthy.</p>
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+export default function HealthPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Health />
+    </Suspense>
+  );
+}

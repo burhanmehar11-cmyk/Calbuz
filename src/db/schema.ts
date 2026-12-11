@@ -105,6 +105,9 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When this session last passed the platform-staff MFA check. Null for customers. */
+    staffVerifiedAt: timestamp("staff_verified_at", { withTimezone: true }),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
@@ -363,6 +366,89 @@ export const messageTemplates = pgTable(
   (t) => [uniqueIndex("message_templates_unique_idx").on(t.businessId, t.key, t.language)],
 );
 
+/* ---------- Platform staff (CalBuz's own team, not customers) ---------- */
+
+export const staffRoleEnum = pgEnum("staff_role", ["owner", "operations", "support", "finance", "analyst"]);
+
+/**
+ * CalBuz staff with access to /admin. Denied by default: a user is staff only
+ * while a row exists with revoked_at null. Separate from business ownership.
+ */
+export const platformStaff = pgTable("platform_staff", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  role: staffRoleEnum("role").notNull(),
+  /** AES-GCM encrypted TOTP secret (see src/server/staff-mfa.ts). Null until enrolled. */
+  totpSecret: text("totp_secret"),
+  /** Encrypted secret shown during enrolment, kept until a valid code confirms it. */
+  totpPendingSecret: text("totp_pending_secret"),
+  totpEnrolledAt: timestamp("totp_enrolled_at", { withTimezone: true }),
+  /** Last accepted TOTP time step, so a code can't be used twice. */
+  totpLastStep: integer("totp_last_step"),
+  mfaFailures: integer("mfa_failures").notNull().default(0),
+  mfaLockedUntil: timestamp("mfa_locked_until", { withTimezone: true }),
+  grantedBy: uuid("granted_by").references(() => users.id, { onDelete: "set null" }),
+  grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
+/**
+ * Append-only history of customer, booking, billing, staff and security events.
+ * Database triggers reject UPDATE, DELETE and TRUNCATE. No foreign keys, so the
+ * record outlives deleted workspaces. Metadata is allowlisted (src/server/activity.ts).
+ */
+export const activityEvents = pgTable(
+  "activity_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    version: smallint("version").notNull().default(1),
+    key: text("key").notNull(),
+    /** customer | booking | billing | messaging | staff | security | system */
+    category: text("category").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    environment: text("environment").notNull(),
+    businessId: uuid("business_id"),
+    /** user | staff | client | system | worker | anonymous */
+    actorType: text("actor_type").notNull(),
+    actorId: text("actor_id"),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    /** web | api | job | cli | email */
+    channel: text("channel").notNull(),
+    /** ok | failed | denied | pending | skipped */
+    result: text("result").notNull(),
+    reasonCode: text("reason_code"),
+    traceId: text("trace_id"),
+    causedBy: uuid("caused_by"),
+    metadata: jsonb("metadata").$type<Record<string, string | number | boolean | null>>().notNull().default({}),
+  },
+  (t) => [
+    index("activity_events_time_idx").on(t.occurredAt, t.id),
+    index("activity_events_business_time_idx").on(t.businessId, t.occurredAt),
+    index("activity_events_actor_time_idx").on(t.actorId, t.occurredAt),
+    index("activity_events_target_idx").on(t.targetType, t.targetId),
+    index("activity_events_trace_idx").on(t.traceId),
+    index("activity_events_category_time_idx").on(t.category, t.occurredAt),
+  ],
+);
+
+/** Internal staff notes on a workspace. Editable records, kept apart from the audit history. */
+export const supportNotes = pgTable(
+  "support_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("support_notes_business_idx").on(t.businessId, t.createdAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Business = typeof businesses.$inferSelect;
 export type Staff = typeof staff.$inferSelect;
@@ -376,3 +462,6 @@ export type TemplateKey = (typeof templateKeyEnum.enumValues)[number];
 export type Language = (typeof languageEnum.enumValues)[number];
 export type ContactMode = (typeof contactModeEnum.enumValues)[number];
 export type SingleUseLink = typeof singleUseLinks.$inferSelect;
+export type PlatformStaff = typeof platformStaff.$inferSelect;
+export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
+export type ActivityEvent = typeof activityEvents.$inferSelect;

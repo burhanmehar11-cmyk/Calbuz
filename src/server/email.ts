@@ -6,7 +6,8 @@ import { bookings, clients, users } from "@/db/schema";
 import { buildIcs } from "@/lib/ics";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime } from "@/lib/time";
-import { getBookingById, type BookingWithRelations } from "./bookings";
+import { recordEventSafe } from "./activity";
+import { getBookingById, recordBookingEvent, type BookingWithRelations } from "./bookings";
 import { appUrl, manageUrl } from "./messages";
 
 /**
@@ -151,8 +152,18 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
   } catch (err) {
     // Release the claim so the next cron run retries.
     await db.update(bookings).set({ confirmationEmailAt: null }).where(eq(bookings.id, booking.id));
+    await recordBookingEvent(booking, "messaging.confirmation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName() }, "failed", "send_failed");
     throw err;
   }
+  await recordBookingEvent(booking, "messaging.confirmation_email", { type: "worker", id: "mailer" }, {
+    transport: mailTransportName(),
+    to_client: !!client.email,
+  });
+}
+
+/** "smtp" when SMTP_URL is set; "log" when emails only go to the server log (not delivered). */
+export function mailTransportName(): "smtp" | "log" {
+  return process.env.SMTP_URL ? "smtp" : "log";
 }
 
 function formatDateKeyIn(instant: Date, tz: string) {
@@ -204,9 +215,11 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
         text,
       });
       reminders++;
+      await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
     } catch (err) {
       await db.update(bookings).set({ reminderEmailAt: null }).where(eq(bookings.id, id));
       console.error("[email] reminder failed", id, err);
+      await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() }, "failed", "send_failed");
     }
   }
 
@@ -232,5 +245,13 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
       console.error("[email] confirmation retry failed", id, err);
     }
   }
+  await recordEventSafe({
+    key: "job.reminders.run",
+    category: "system",
+    actor: { type: "worker", id: "reminders" },
+    channel: "job",
+    result: "ok",
+    metadata: { reminders, confirmations, due: due.length, retried: unsent.length, transport: mailTransportName() },
+  });
   return { reminders, confirmations };
 }

@@ -11,6 +11,8 @@ import { countryInfo, isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { isValidBusinessSlug, slugify } from "@/lib/slug";
 import { dateKeyInZone } from "@/lib/time";
+import { safeNext } from "@/lib/safe-next";
+import { recordEventSafe } from "@/server/activity";
 import { createSession, destroySession, requireUser } from "@/server/auth";
 
 export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
@@ -37,6 +39,15 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
     .values({ name, email, passwordHash: await hashPassword(password) })
     .returning();
   await createSession(user.id);
+  await recordEventSafe({
+    key: "account.signed_up",
+    category: "customer",
+    actor: { type: "user", id: user.id },
+    target: { type: "user", id: user.id },
+    channel: "web",
+    result: "ok",
+    metadata: { method: "password" },
+  });
   redirect("/onboarding");
 }
 
@@ -48,10 +59,28 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
     return { error: "This account signs in with Google. Use Continue with Google.", fields: fieldsOf(fd) };
   }
   if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
+    // No email in the record: the account id only when one matched.
+    await recordEventSafe({
+      key: "account.login",
+      category: "security",
+      actor: user ? { type: "user", id: user.id } : { type: "anonymous" },
+      channel: "web",
+      result: "failed",
+      reasonCode: user ? "wrong_password" : "unknown_account",
+      metadata: { method: "password" },
+    });
     return { error: "Email or password is wrong.", fields: fieldsOf(fd) };
   }
   await createSession(user.id);
-  redirect("/app");
+  await recordEventSafe({
+    key: "account.login",
+    category: "customer",
+    actor: { type: "user", id: user.id },
+    channel: "web",
+    result: "ok",
+    metadata: { method: "password" },
+  });
+  redirect(safeNext(String(fd.get("next") ?? "")) ?? "/app");
 }
 
 export async function logout() {
@@ -109,5 +138,15 @@ export async function createBusiness(_: FormState, fd: FormData): Promise<FormSt
     })
     .returning();
   await setupBusinessDefaults(db, business.id, dateKeyInZone(new Date(), business.timezone), country.code);
+  await recordEventSafe({
+    key: "workspace.created",
+    category: "customer",
+    businessId: business.id,
+    actor: { type: "user", id: user.id },
+    target: { type: "workspace", id: business.id },
+    channel: "web",
+    result: "ok",
+    metadata: { country: country.code, contact_mode: business.contactMode },
+  });
   redirect("/app/services/new?welcome=1");
 }

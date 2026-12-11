@@ -55,11 +55,7 @@ export function appOrigin(requestUrl: string): string {
   return fromEnv || new URL(requestUrl).origin;
 }
 
-/** Only same-site paths, so the sign-in can't be used to bounce people elsewhere. */
-export function safeNext(next: string | null | undefined): string | null {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
-  return next;
-}
+export { safeNext } from "@/lib/safe-next";
 
 export interface PendingSignIn {
   state: string;

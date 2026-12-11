@@ -1,4 +1,5 @@
 import "server-only";
+import { recordEventSafe } from "./activity";
 import { and, eq, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { Tx } from "@/db/create";
@@ -15,6 +16,29 @@ import { pickResourceForSlot } from "@/lib/availability";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "./availability";
+
+/** Records a booking-lifecycle event (best effort, never blocks the booking). */
+export async function recordBookingEvent(
+  booking: Pick<Booking, "id" | "businessId" | "status" | "source" | "paymentStatus">,
+  key: string,
+  actor: { type: "user" | "client" | "system" | "worker"; id?: string | null },
+  extra: Record<string, string | number | boolean | null> = {},
+  result: "ok" | "failed" | "skipped" = "ok",
+  reasonCode?: string,
+) {
+  await recordEventSafe({
+    key,
+    category: key.startsWith("booking.payment") ? "billing" : key.startsWith("messaging.") ? "messaging" : "booking",
+    businessId: booking.businessId,
+    actor,
+    target: { type: "booking", id: booking.id },
+    channel: actor.type === "worker" ? "job" : "web",
+    result,
+    reasonCode,
+    traceId: `bk_${booking.id.slice(0, 8)}`,
+    metadata: { status: booking.status, source: booking.source, payment_status: booking.paymentStatus, ...extra },
+  });
+}
 
 export class BookingError extends Error {
   constructor(
@@ -104,7 +128,7 @@ export async function createOnlineBooking(args: {
   singleUseLinkId?: string | null;
 }): Promise<Booking> {
   const { business, service } = args;
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
     if (args.singleUseLinkId) {
       const link = await tx.query.singleUseLinks.findFirst({
@@ -152,6 +176,12 @@ export async function createOnlineBooking(args: {
     }
     return booking;
   });
+  await recordBookingEvent(created, "booking.created", { type: "client", id: created.clientId }, {
+    service_kind: service.kind,
+    one_time_link: !!args.singleUseLinkId,
+    needs_approval: service.requiresApproval,
+  });
+  return created;
 }
 
 /**
@@ -169,7 +199,7 @@ export async function createFrontDeskBooking(args: {
 }): Promise<Booking> {
   const { business, service, start } = args;
   const end = new Date(start.getTime() + service.durationMinutes * 60_000);
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
     const people = await staffForService(tx, business.id, service.id);
     const candidates: (string | null)[] = args.staffId
@@ -232,6 +262,8 @@ export async function createFrontDeskBooking(args: {
       .returning();
     return booking;
   });
+  await recordBookingEvent(created, "booking.created", { type: "user", id: business.ownerId }, { service_kind: service.kind });
+  return created;
 }
 
 /** Loads a booking with everything the confirmation and owner views show. */
@@ -275,6 +307,7 @@ export async function cancelByClient(token: string) {
     .set({ status: "cancelled", cancelledAt: new Date() })
     .where(and(eq(bookings.manageToken, token), ne(bookings.status, "cancelled")))
     .returning();
+  if (row) await recordBookingEvent(row, "booking.cancelled", { type: "client", id: row.clientId }, { by: "client" });
   return row ?? null;
 }
 
