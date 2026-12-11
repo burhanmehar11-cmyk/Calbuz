@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { getActiveService, getBusinessBySlug, resolveBookingTarget } from "@/server/public";
+import { BookingPage } from "./booking-page";
+
+type Params = PageProps<"/[slug]/[service]">["params"];
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug, service: serviceSlug } = await params;
+  const business = await getBusinessBySlug(slug);
+  const service = business ? await getActiveService(business.id, serviceSlug) : null;
+  if (!business || !service) return { title: "Not found" };
+  return { title: `${service.name} · ${business.name}`, description: `Book ${service.name} with ${business.name}.` };
+}
+
+async function ServiceBooking({ params }: { params: Params }) {
+  const { slug, service: serviceSlug } = await params;
+  const target = await resolveBookingTarget({ business: slug, service: serviceSlug });
+  if (!target) notFound();
+  return <BookingPage target={target} />;
+}
+
+export default function Page({ params }: PageProps<"/[slug]/[service]">) {
+  return (
+    <main className="mx-auto max-w-lg px-4 py-6">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-white/60" />}>
+        <ServiceBooking params={params} />
+      </Suspense>
+    </main>
+  );
+}

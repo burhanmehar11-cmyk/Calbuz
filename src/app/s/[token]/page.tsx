@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { LinkIcon } from "lucide-react";
+import { getOpenSingleUseLink } from "@/server/public";
+import { BookingPage } from "../../[slug]/[service]/booking-page";
+
+export const metadata: Metadata = { title: "Book", robots: { index: false } };
+
+async function SingleUse({ params }: { params: PageProps<"/s/[token]">["params"] }) {
+  const { token } = await params;
+  const target = await getOpenSingleUseLink(token);
+  if (!target) {
+    return (
+      <div className="card p-6 text-center">
+        <LinkIcon className="mx-auto mb-3 text-muted" />
+        <h1 className="text-xl font-extrabold">This link has been used</h1>
+        <p className="mt-2 text-muted">Single-use booking links work once. Ask the business for a new one.</p>
+      </div>
+    );
+  }
+  return <BookingPage target={target} />;
+}
+
+export default function Page({ params }: PageProps<"/s/[token]">) {
+  return (
+    <main className="mx-auto max-w-lg px-4 py-6">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-white/60" />}>
+        <SingleUse params={params} />
+      </Suspense>
+    </main>
+  );
+}

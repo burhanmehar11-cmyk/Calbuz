@@ -1,0 +1,375 @@
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+/* ---------- Enums ---------- */
+
+export const planEnum = pgEnum("plan", ["free", "starter", "business"]);
+
+export const serviceKindEnum = pgEnum("service_kind", [
+  "one_on_one",
+  "group",
+  "package",
+]);
+
+export const locationKindEnum = pgEnum("location_kind", [
+  "in_person",
+  "google_meet",
+  "phone",
+  "custom",
+]);
+
+export const bookingStatusEnum = pgEnum("booking_status", [
+  "pending_approval",
+  "confirmed",
+  "cancelled",
+]);
+
+export const attendanceEnum = pgEnum("attendance", [
+  "unknown",
+  "arrived",
+  "late",
+  "no_show",
+]);
+
+export const bookingSourceEnum = pgEnum("booking_source", [
+  "online",
+  "walk_in",
+  "phone",
+  "imported",
+]);
+
+export const paymentStatusEnum = pgEnum("payment_status", [
+  "none", // free service
+  "due", // must pay online before the visit
+  "deposit_paid",
+  "paid",
+  "pay_at_visit",
+]);
+
+export const templateKeyEnum = pgEnum("template_key", [
+  "share_page",
+  "client_question",
+  "client_booked",
+  "owner_confirm",
+  "reminder",
+  "payment_due",
+  "client_reschedule",
+  "rebook",
+]);
+
+export const languageEnum = pgEnum("language", ["en", "ur", "roman_ur", "ar", "es", "fr"]);
+
+/** How the booking form reaches clients: WhatsApp number, email, or both required. */
+export const contactModeEnum = pgEnum("contact_mode", ["whatsapp", "email", "both"]);
+
+export interface BookingQuestion {
+  id: string;
+  label: string;
+  type: "text" | "textarea" | "select";
+  options?: string[];
+  required: boolean;
+}
+
+/* ---------- Accounts ---------- */
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    // sha256 of the cookie token; the raw token is never stored
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/* ---------- Business ---------- */
+
+export const businesses = pgTable("businesses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+  /** E.164, e.g. +923001234567 */
+  whatsappNumber: text("whatsapp_number"),
+  address: text("address"),
+  mapsUrl: text("maps_url"),
+  /** ISO 3166 country code; sets phone parsing, holidays and defaults. */
+  country: text("country").notNull().default("PK"),
+  timezone: text("timezone").notNull().default("Asia/Karachi"),
+  currency: text("currency").notNull().default("PKR"),
+  defaultLanguage: languageEnum("default_language").notNull().default("en"),
+  contactMode: contactModeEnum("contact_mode").notNull().default("whatsapp"),
+  plan: planEnum("plan").notNull().default("free"),
+  // Booking rules
+  minNoticeMinutes: integer("min_notice_minutes").notNull().default(60),
+  bookingWindowDays: integer("booking_window_days").notNull().default(30),
+  slotIncrementMinutes: integer("slot_increment_minutes").notNull().default(30),
+  allowPayAtVisit: boolean("allow_pay_at_visit").notNull().default(true),
+  /** Shown in WhatsApp payment requests until a gateway is connected, e.g. "JazzCash 0300 1234567 (Sana Malik)". */
+  paymentInstructions: text("payment_instructions"),
+  // Friday prayer break preset (minutes since local midnight)
+  fridayBreakEnabled: boolean("friday_break_enabled").notNull().default(true),
+  fridayBreakStart: smallint("friday_break_start").notNull().default(13 * 60),
+  fridayBreakEnd: smallint("friday_break_end").notNull().default(14 * 60 + 30),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const staff = pgTable(
+  "staff",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("staff_business_idx").on(t.businessId)],
+);
+
+/** Weekly opening hours. staffId null = business-wide hours. */
+export const weeklyHours = pgTable(
+  "weekly_hours",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "cascade" }),
+    /** 0 = Sunday … 6 = Saturday */
+    weekday: smallint("weekday").notNull(),
+    startMinute: smallint("start_minute").notNull(),
+    endMinute: smallint("end_minute").notNull(),
+  },
+  (t) => [index("weekly_hours_business_idx").on(t.businessId)],
+);
+
+/** One-off changes for a date: closed, or different hours. */
+export const dateOverrides = pgTable(
+  "date_overrides",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    closed: boolean("closed").notNull().default(true),
+    startMinute: smallint("start_minute"),
+    endMinute: smallint("end_minute"),
+    note: text("note"),
+  },
+  (t) => [index("date_overrides_business_date_idx").on(t.businessId, t.date)],
+);
+
+/** Holidays the business is closed on (seeded from presets, editable). */
+export const holidays = pgTable(
+  "holidays",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    name: text("name").notNull(),
+    /** Moon-sighting holidays start unconfirmed until the owner confirms them. */
+    confirmed: boolean("confirmed").notNull().default(true),
+    closed: boolean("closed").notNull().default(true),
+  },
+  (t) => [uniqueIndex("holidays_business_date_name_idx").on(t.businessId, t.date, t.name)],
+);
+
+/* ---------- Services ---------- */
+
+export const services = pgTable(
+  "services",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    kind: serviceKindEnum("kind").notNull().default("one_on_one"),
+    durationMinutes: integer("duration_minutes").notNull().default(30),
+    /** Price in minor units (paisa for PKR). 0 = free. */
+    priceMinor: integer("price_minor").notNull().default(0),
+    depositMinor: integer("deposit_minor").notNull().default(0),
+    /** Group: seats per slot. Others: 1. */
+    capacity: integer("capacity").notNull().default(1),
+    /** Package: number of sessions included. */
+    sessionsCount: integer("sessions_count"),
+    bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
+    bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
+    maxPerDay: integer("max_per_day"),
+    requiresApproval: boolean("requires_approval").notNull().default(false),
+    /** Extra questions on the booking form. */
+    questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
+    locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
+    locationDetail: text("location_detail"),
+    color: text("color").notNull().default("#0A64F5"),
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("services_business_slug_idx").on(t.businessId, t.slug)],
+);
+
+/** Which staff can perform a service. No rows = any active staff (or the owner). */
+export const serviceStaff = pgTable(
+  "service_staff",
+  {
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.serviceId, t.staffId] })],
+);
+
+/* ---------- Clients and bookings ---------- */
+
+export const clients = pgTable(
+  "clients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** E.164 number. Clients are matched by phone, else by email. */
+    phone: text("phone"),
+    email: text("email"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("clients_business_phone_idx").on(t.businessId, t.phone),
+    uniqueIndex("clients_business_email_idx").on(t.businessId, t.email),
+  ],
+);
+
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "restrict" }),
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    /** Short human reference shown to clients, e.g. 4821. Unique per business. */
+    code: integer("code").notNull(),
+    /** Secret for the client's manage/reschedule link. */
+    manageToken: text("manage_token").notNull().unique(),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+    status: bookingStatusEnum("status").notNull().default("confirmed"),
+    attendance: attendanceEnum("attendance").notNull().default("unknown"),
+    source: bookingSourceEnum("source").notNull().default("online"),
+    paymentStatus: paymentStatusEnum("payment_status").notNull().default("none"),
+    amountDueMinor: integer("amount_due_minor").notNull().default(0),
+    amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
+    answers: jsonb("answers").$type<Record<string, string>>(),
+    notes: text("notes"),
+    /** The invitee's own time zone, for their messages and emails. */
+    inviteeTimezone: text("invitee_timezone"),
+    reminderOpenedAt: timestamp("reminder_opened_at", { withTimezone: true }),
+    confirmationEmailAt: timestamp("confirmation_email_at", { withTimezone: true }),
+    reminderEmailAt: timestamp("reminder_email_at", { withTimezone: true }),
+    clientConfirmedAt: timestamp("client_confirmed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("bookings_business_start_idx").on(t.businessId, t.startAt),
+    index("bookings_client_idx").on(t.clientId),
+    uniqueIndex("bookings_business_code_idx").on(t.businessId, t.code),
+  ],
+);
+
+/** A link that books one service once, then stops working. Works for hidden services too. */
+export const singleUseLinks = pgTable(
+  "single_use_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    label: text("label"),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("single_use_links_service_idx").on(t.serviceId)],
+);
+
+/** Owner-editable WhatsApp message templates. Missing rows fall back to defaults. */
+export const messageTemplates = pgTable(
+  "message_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    key: templateKeyEnum("key").notNull(),
+    language: languageEnum("language").notNull().default("en"),
+    body: text("body").notNull(),
+  },
+  (t) => [uniqueIndex("message_templates_unique_idx").on(t.businessId, t.key, t.language)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Business = typeof businesses.$inferSelect;
+export type Staff = typeof staff.$inferSelect;
+export type Service = typeof services.$inferSelect;
+export type Client = typeof clients.$inferSelect;
+export type Booking = typeof bookings.$inferSelect;
+export type WeeklyHours = typeof weeklyHours.$inferSelect;
+export type DateOverride = typeof dateOverrides.$inferSelect;
+export type Holiday = typeof holidays.$inferSelect;
+export type TemplateKey = (typeof templateKeyEnum.enumValues)[number];
+export type Language = (typeof languageEnum.enumValues)[number];
+export type ContactMode = (typeof contactModeEnum.enumValues)[number];
+export type SingleUseLink = typeof singleUseLinks.$inferSelect;

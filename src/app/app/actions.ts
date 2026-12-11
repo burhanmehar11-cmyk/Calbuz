@@ -1,0 +1,503 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { and, eq, isNull, ne } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { db } from "@/db";
+import {
+  bookings,
+  businesses,
+  dateOverrides,
+  holidays,
+  languageEnum,
+  messageTemplates,
+  serviceStaff,
+  services,
+  singleUseLinks,
+  staff,
+  templateKeyEnum,
+  contactModeEnum,
+  type BookingQuestion,
+  weeklyHours,
+} from "@/db/schema";
+import { parseMoneyToMinor } from "@/lib/money";
+import { countryInfo, isCurrency, isTimeZone } from "@/lib/countries";
+import { examplePhone, normalizePhone } from "@/lib/phone";
+import { slugify } from "@/lib/slug";
+import { isDateKey, parseTimeToMinutes, zonedToUtc } from "@/lib/time";
+import { requireBusiness } from "@/server/auth";
+import { BookingError, createFrontDeskBooking } from "@/server/bookings";
+
+export type ActionState = { error?: string; ok?: string } | undefined;
+
+function phoneError(country: string, what = "mobile number") {
+  const ex = examplePhone(country);
+  return `Please enter a valid ${what}${ex ? `, like ${ex}` : ""}.`;
+}
+
+async function ownedBooking(bookingId: string) {
+  const { business } = await requireBusiness();
+  const booking = await db.query.bookings.findFirst({
+    where: and(eq(bookings.id, bookingId), eq(bookings.businessId, business.id)),
+  });
+  if (!booking) throw new Error("Booking not found");
+  return { business, booking };
+}
+
+/* ---------- Bookings ---------- */
+
+export async function setAttendance(bookingId: string, attendance: "unknown" | "arrived" | "late" | "no_show") {
+  const { booking } = await ownedBooking(bookingId);
+  await db.update(bookings).set({ attendance }).where(eq(bookings.id, booking.id));
+  refresh();
+}
+
+/** Marks money received: the deposit, or the full amount (e.g. cash on arrival). */
+export async function recordPayment(bookingId: string, kind: "deposit" | "full") {
+  const { booking } = await ownedBooking(bookingId);
+  const service = await db.query.services.findFirst({ where: eq(services.id, booking.serviceId) });
+  if (!service) return;
+  if (kind === "deposit") {
+    await db
+      .update(bookings)
+      .set({ paymentStatus: "deposit_paid", amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor) })
+      .where(eq(bookings.id, booking.id));
+  } else {
+    await db
+      .update(bookings)
+      .set({ paymentStatus: "paid", amountPaidMinor: Math.max(service.priceMinor, booking.amountDueMinor) })
+      .where(eq(bookings.id, booking.id));
+  }
+  refresh();
+}
+
+export async function approveBooking(bookingId: string) {
+  const { booking } = await ownedBooking(bookingId);
+  await db.update(bookings).set({ status: "confirmed" }).where(eq(bookings.id, booking.id));
+  refresh();
+}
+
+export async function cancelOwnedBooking(bookingId: string) {
+  const { booking } = await ownedBooking(bookingId);
+  await db
+    .update(bookings)
+    .set({ status: "cancelled", cancelledAt: new Date() })
+    .where(and(eq(bookings.id, booking.id), ne(bookings.status, "cancelled")));
+  refresh();
+}
+
+export async function markClientConfirmed(bookingId: string, confirmed: boolean) {
+  const { booking } = await ownedBooking(bookingId);
+  await db
+    .update(bookings)
+    .set({ clientConfirmedAt: confirmed ? new Date() : null })
+    .where(eq(bookings.id, booking.id));
+  refresh();
+}
+
+const walkInSchema = z.object({
+  name: z.string().trim().min(2, "Please enter the client's name."),
+  phone: z.string().trim().optional(),
+  email: z.union([z.literal(""), z.email("Please check the email address.")]).optional(),
+  serviceId: z.uuid("Please pick a service."),
+  staffId: z.union([z.literal(""), z.uuid()]).optional(),
+  date: z.string().refine(isDateKey, "Please pick a date."),
+  time: z.string().min(1, "Please pick a time."),
+  source: z.enum(["walk_in", "phone"]),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export async function createWalkIn(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const parsed = walkInSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const data = parsed.data;
+  const phone = data.phone ? normalizePhone(data.phone, business.country) : null;
+  if (data.phone && !phone) return { error: phoneError(business.country) };
+  const email = data.email?.toLowerCase() || null;
+  if (!phone && !email) return { error: "Please enter the client's phone number or email." };
+  const minutes = parseTimeToMinutes(data.time);
+  if (minutes === null) return { error: "Please enter a time like 3:30 PM." };
+  const service = await db.query.services.findFirst({
+    where: and(eq(services.id, data.serviceId), eq(services.businessId, business.id)),
+  });
+  if (!service) return { error: "Please pick a service." };
+
+  let bookingId: string;
+  try {
+    const booking = await createFrontDeskBooking({
+      business,
+      service,
+      start: zonedToUtc(data.date, minutes, business.timezone),
+      staffId: data.staffId || null,
+      client: { name: data.name, phone, email },
+      source: data.source,
+      notes: data.notes,
+    });
+    bookingId = booking.id;
+  } catch (err) {
+    if (err instanceof BookingError) return { error: err.message };
+    throw err;
+  }
+  redirect(`/app?date=${data.date}&booked=${bookingId}`);
+}
+
+/* ---------- Services ---------- */
+
+const serviceSchema = z.object({
+  id: z.union([z.literal(""), z.uuid()]).optional(),
+  name: z.string().trim().min(2, "Please name the service.").max(80),
+  description: z.string().trim().max(1000).optional(),
+  kind: z.enum(["one_on_one", "group"]),
+  durationMinutes: z.coerce.number().int().min(5, "Length must be at least 5 minutes.").max(720),
+  price: z.string().optional(),
+  deposit: z.string().optional(),
+  capacity: z.coerce.number().int().min(1).max(500).default(1),
+  bufferBeforeMinutes: z.coerce.number().int().min(0).max(240).default(0),
+  bufferAfterMinutes: z.coerce.number().int().min(0).max(240).default(0),
+  maxPerDay: z.string().optional(),
+  locationKind: z.enum(["in_person", "google_meet", "phone", "custom"]).default("in_person"),
+  locationDetail: z.string().trim().max(200).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0A64F5"),
+  questions: z.string().optional(),
+});
+
+const questionsSchema = z
+  .array(
+    z.object({
+      id: z.string().regex(/^[a-z0-9]{4,16}$/),
+      label: z.string().trim().max(200),
+      type: z.enum(["text", "textarea", "select"]),
+      options: z.array(z.string().trim().max(80)).max(20).optional(),
+      required: z.boolean(),
+    }),
+  )
+  .max(10);
+
+/** Reads the editor's JSON, dropping blank questions and empty choices. */
+function parseQuestions(raw: string | undefined): BookingQuestion[] | string {
+  if (!raw) return [];
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return "Please check the booking questions.";
+  }
+  const parsed = questionsSchema.safeParse(json);
+  if (!parsed.success) return "Please check the booking questions.";
+  const out: BookingQuestion[] = [];
+  for (const q of parsed.data) {
+    if (!q.label) continue;
+    if (q.type === "select") {
+      const options = [...new Set((q.options ?? []).filter(Boolean))];
+      if (options.length < 2) return `Give "${q.label}" at least two choices.`;
+      out.push({ ...q, options });
+    } else {
+      out.push({ id: q.id, label: q.label, type: q.type, required: q.required });
+    }
+  }
+  return out;
+}
+
+export async function saveService(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const parsed = serviceSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  const priceMinor = parseMoneyToMinor(d.price ?? "", business.currency);
+  const depositMinor = parseMoneyToMinor(d.deposit ?? "", business.currency);
+  if (priceMinor === null || depositMinor === null) return { error: "Please enter prices as numbers, like 25 or 1500." };
+  const questions = parseQuestions(d.questions);
+  if (typeof questions === "string") return { error: questions };
+  if (depositMinor > priceMinor) return { error: "The deposit can't be more than the price." };
+  const maxPerDay = d.maxPerDay ? Number(d.maxPerDay) : null;
+  if (maxPerDay !== null && (!Number.isInteger(maxPerDay) || maxPerDay < 1)) {
+    return { error: "Daily limit must be a whole number, or empty for no limit." };
+  }
+
+  const values = {
+    name: d.name,
+    description: d.description || null,
+    kind: d.kind,
+    durationMinutes: d.durationMinutes,
+    priceMinor,
+    depositMinor,
+    capacity: d.kind === "group" ? d.capacity : 1,
+    bufferBeforeMinutes: d.bufferBeforeMinutes,
+    bufferAfterMinutes: d.bufferAfterMinutes,
+    maxPerDay,
+    requiresApproval: fd.get("requiresApproval") === "on",
+    active: fd.get("active") === "on",
+    locationKind: d.locationKind,
+    locationDetail: d.locationDetail || null,
+    color: d.color,
+    questions,
+  };
+
+  const staffIds = fd.getAll("staffIds").map(String);
+  const ownStaff = await db.select({ id: staff.id }).from(staff).where(eq(staff.businessId, business.id));
+  const validStaff = staffIds.filter((id) => ownStaff.some((s) => s.id === id));
+
+  let serviceId: string;
+  if (d.id) {
+    const existing = await db.query.services.findFirst({
+      where: and(eq(services.id, d.id), eq(services.businessId, business.id)),
+    });
+    if (!existing) return { error: "Service not found." };
+    await db.update(services).set(values).where(eq(services.id, existing.id));
+    serviceId = existing.id;
+  } else {
+    const base = slugify(d.name) || "service";
+    const taken = new Set(
+      (await db.select({ slug: services.slug }).from(services).where(eq(services.businessId, business.id))).map(
+        (r) => r.slug,
+      ),
+    );
+    let slug = base;
+    for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+    const [row] = await db
+      .insert(services)
+      .values({ ...values, businessId: business.id, slug, sortOrder: taken.size })
+      .returning();
+    serviceId = row.id;
+  }
+
+  await db.delete(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));
+  if (validStaff.length > 0 && validStaff.length < ownStaff.length) {
+    await db.insert(serviceStaff).values(validStaff.map((staffId) => ({ serviceId, staffId })));
+  }
+  redirect("/app/services");
+}
+
+export async function toggleService(serviceId: string, active: boolean) {
+  const { business } = await requireBusiness();
+  await db
+    .update(services)
+    .set({ active })
+    .where(and(eq(services.id, serviceId), eq(services.businessId, business.id)));
+  refresh();
+}
+
+/* ---------- Settings: profile and rules ---------- */
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2, "Please enter your business name.").max(80),
+  description: z.string().trim().max(500).optional(),
+  whatsapp: z.string().trim(),
+  address: z.string().trim().max(200).optional(),
+  mapsUrl: z.union([z.literal(""), z.url("Please paste a full map link starting with https://")]).optional(),
+  paymentInstructions: z.string().trim().max(200).optional(),
+  defaultLanguage: z.enum(languageEnum.enumValues),
+  country: z.string().trim().toUpperCase(),
+  timezone: z.string().refine(isTimeZone, "Please pick a time zone."),
+  currency: z.string().trim().toUpperCase().refine(isCurrency, "Please pick a currency."),
+  contactMode: z.enum(contactModeEnum.enumValues),
+  minNoticeHours: z.coerce.number().min(0).max(24 * 14),
+  bookingWindowDays: z.coerce.number().int().min(1).max(365),
+  slotIncrementMinutes: z.coerce.number().int().refine((n) => [10, 15, 20, 30, 45, 60].includes(n)),
+  fridayBreakStart: z.string(),
+  fridayBreakEnd: z.string(),
+});
+
+export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const parsed = profileSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const country = countryInfo(d.country);
+  if (!country) return { error: "Please pick your country." };
+  const whatsappNumber = d.whatsapp ? normalizePhone(d.whatsapp, country.code) : null;
+  if (d.whatsapp && !whatsappNumber) return { error: phoneError(country.code, "WhatsApp number") };
+  if (!whatsappNumber && d.contactMode !== "email") {
+    return { error: "Add your WhatsApp number, or choose email for client messages." };
+  }
+  const breakStart = parseTimeToMinutes(d.fridayBreakStart);
+  const breakEnd = parseTimeToMinutes(d.fridayBreakEnd);
+  if (breakStart === null || breakEnd === null || breakEnd <= breakStart) {
+    return { error: "The Friday break must end after it starts." };
+  }
+
+  await db
+    .update(businesses)
+    .set({
+      name: d.name,
+      description: d.description || null,
+      whatsappNumber,
+      address: d.address || null,
+      mapsUrl: d.mapsUrl || null,
+      paymentInstructions: d.paymentInstructions || null,
+      defaultLanguage: d.defaultLanguage,
+      country: country.code,
+      timezone: d.timezone,
+      currency: d.currency,
+      contactMode: d.contactMode,
+      minNoticeMinutes: Math.round(d.minNoticeHours * 60),
+      bookingWindowDays: d.bookingWindowDays,
+      slotIncrementMinutes: d.slotIncrementMinutes,
+      allowPayAtVisit: fd.get("allowPayAtVisit") === "on",
+      fridayBreakEnabled: fd.get("fridayBreakEnabled") === "on",
+      fridayBreakStart: breakStart,
+      fridayBreakEnd: breakEnd,
+    })
+    .where(eq(businesses.id, business.id));
+  refresh();
+  return { ok: "Saved." };
+}
+
+/* ---------- Settings: hours and holidays ---------- */
+
+export async function saveHours(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const rows: { weekday: number; startMinute: number; endMinute: number }[] = [];
+  for (let weekday = 0; weekday < 7; weekday++) {
+    if (fd.get(`open-${weekday}`) !== "on") continue;
+    const start = parseTimeToMinutes(String(fd.get(`start-${weekday}`) ?? ""));
+    const end = parseTimeToMinutes(String(fd.get(`end-${weekday}`) ?? ""));
+    if (start === null || end === null || end <= start) {
+      return { error: "Each open day needs a closing time after its opening time." };
+    }
+    rows.push({ weekday, startMinute: start, endMinute: end });
+  }
+  await db.transaction(async (tx) => {
+    await tx.delete(weeklyHours).where(and(eq(weeklyHours.businessId, business.id), isNull(weeklyHours.staffId)));
+    if (rows.length > 0) {
+      await tx.insert(weeklyHours).values(rows.map((r) => ({ ...r, businessId: business.id, staffId: null })));
+    }
+  });
+  refresh();
+  return { ok: "Hours saved." };
+}
+
+export async function setHolidayState(holidayId: string, change: "confirm" | "remove") {
+  const { business } = await requireBusiness();
+  const where = and(eq(holidays.id, holidayId), eq(holidays.businessId, business.id));
+  if (change === "confirm") await db.update(holidays).set({ confirmed: true }).where(where);
+  else await db.delete(holidays).where(where);
+  refresh();
+}
+
+export async function addClosedDate(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const date = String(fd.get("date") ?? "");
+  const name = String(fd.get("name") ?? "").trim() || "Closed";
+  if (!isDateKey(date)) return { error: "Please pick a date." };
+  await db
+    .insert(holidays)
+    .values({ businessId: business.id, date, name: name.slice(0, 80), confirmed: true })
+    .onConflictDoNothing();
+  refresh();
+  return { ok: "Added." };
+}
+
+export async function addSpecialHours(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const date = String(fd.get("date") ?? "");
+  const start = parseTimeToMinutes(String(fd.get("start") ?? ""));
+  const end = parseTimeToMinutes(String(fd.get("end") ?? ""));
+  if (!isDateKey(date)) return { error: "Please pick a date." };
+  if (start === null || end === null || end <= start) return { error: "Closing time must be after opening time." };
+  await db.insert(dateOverrides).values({
+    businessId: business.id,
+    date,
+    closed: false,
+    startMinute: start,
+    endMinute: end,
+    note: String(fd.get("note") ?? "").trim() || null,
+  });
+  refresh();
+  return { ok: "Added." };
+}
+
+export async function removeOverride(overrideId: string) {
+  const { business } = await requireBusiness();
+  await db
+    .delete(dateOverrides)
+    .where(and(eq(dateOverrides.id, overrideId), eq(dateOverrides.businessId, business.id)));
+  refresh();
+}
+
+/* ---------- Settings: team ---------- */
+
+export async function addStaff(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const name = String(fd.get("name") ?? "").trim();
+  if (name.length < 2) return { error: "Please enter a name." };
+  const phoneRaw = String(fd.get("phone") ?? "").trim();
+  const phone = phoneRaw ? normalizePhone(phoneRaw, business.country) : null;
+  if (phoneRaw && !phone) return { error: "Please enter a valid number, or leave it empty." };
+  const existing = await db.select({ id: staff.id }).from(staff).where(eq(staff.businessId, business.id));
+  await db.insert(staff).values({ businessId: business.id, name: name.slice(0, 60), phone, sortOrder: existing.length });
+  refresh();
+  return { ok: `${name} added.` };
+}
+
+export async function setStaffActive(staffId: string, active: boolean) {
+  const { business } = await requireBusiness();
+  await db.update(staff).set({ active }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
+  refresh();
+}
+
+/* ---------- Settings: message templates ---------- */
+
+const templateSchema = z.object({
+  key: z.enum(templateKeyEnum.enumValues),
+  language: z.enum(languageEnum.enumValues),
+  body: z.string().trim().max(1000),
+});
+
+export async function saveTemplate(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { business } = await requireBusiness();
+  const parsed = templateSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: "Please check the message." };
+  const { key, language, body } = parsed.data;
+  const where = and(
+    eq(messageTemplates.businessId, business.id),
+    eq(messageTemplates.key, key),
+    eq(messageTemplates.language, language),
+  );
+  if (!body || fd.get("reset") === "1") {
+    await db.delete(messageTemplates).where(where);
+    refresh();
+    return { ok: "Reset to the default." };
+  }
+  await db
+    .insert(messageTemplates)
+    .values({ businessId: business.id, key, language, body })
+    .onConflictDoUpdate({
+      target: [messageTemplates.businessId, messageTemplates.key, messageTemplates.language],
+      set: { body },
+    });
+  refresh();
+  return { ok: "Saved." };
+}
+
+/* ---------- Single-use links ---------- */
+
+/** A booking link that works once, for a VIP or a one-off offer. Works for hidden services too. */
+export async function createSingleUseLink(serviceId: string, label: string) {
+  const { business } = await requireBusiness();
+  const service = await db.query.services.findFirst({
+    where: and(eq(services.id, serviceId), eq(services.businessId, business.id)),
+  });
+  if (!service) throw new Error("Service not found");
+  const token = randomBytes(9).toString("base64url");
+  await db.insert(singleUseLinks).values({
+    businessId: business.id,
+    serviceId: service.id,
+    token,
+    label: label.trim().slice(0, 80) || null,
+  });
+  refresh();
+  return token;
+}
+
+export async function deleteSingleUseLink(linkId: string) {
+  const { business } = await requireBusiness();
+  await db
+    .delete(singleUseLinks)
+    .where(and(eq(singleUseLinks.id, linkId), eq(singleUseLinks.businessId, business.id), isNull(singleUseLinks.usedAt)));
+  refresh();
+}

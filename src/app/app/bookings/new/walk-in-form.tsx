@@ -1,0 +1,94 @@
+"use client";
+
+import { useActionState } from "react";
+import { createWalkIn } from "../../actions";
+import { FormError } from "@/components/form-error";
+import { SubmitButton } from "@/components/submit-button";
+
+export function WalkInForm({
+  services,
+  staff,
+  defaultDate,
+  defaultTime,
+  phonePlaceholder,
+}: {
+  services: { id: string; name: string; durationMinutes: number }[];
+  staff: { id: string; name: string }[];
+  defaultDate: string;
+  defaultTime: string;
+  phonePlaceholder: string;
+}) {
+  const [state, action] = useActionState(createWalkIn, undefined);
+  return (
+    <form action={action} className="card space-y-4 p-5">
+      <FormError message={state?.error} />
+      <fieldset>
+        <legend className="label">How did they book?</legend>
+        <div className="flex gap-2">
+          {[
+            ["walk_in", "Walk-in"],
+            ["phone", "Phone call"],
+          ].map(([value, label], i) => (
+            <label key={value} className="flex-1">
+              <input type="radio" name="source" value={value} defaultChecked={i === 0} className="peer sr-only" />
+              <span className="btn-secondary w-full peer-checked:border-brand peer-checked:bg-tint peer-checked:text-brand">
+                {label}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="name">Client name</label>
+          <input className="field" id="name" name="name" required autoComplete="off" />
+        </div>
+        <div>
+          <label className="label" htmlFor="phone">Mobile number</label>
+          <input className="field" id="phone" name="phone" type="tel" inputMode="tel" placeholder={phonePlaceholder} />
+        </div>
+        <div>
+          <label className="label" htmlFor="email">Email <span className="font-normal text-muted">(phone or email needed)</span></label>
+          <input className="field" id="email" name="email" type="email" />
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="serviceId">Service</label>
+        <select className="field" id="serviceId" name="serviceId" required defaultValue={services[0]?.id}>
+          {services.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} ({s.durationMinutes} min)
+            </option>
+          ))}
+        </select>
+      </div>
+      {staff.length > 0 ? (
+        <div>
+          <label className="label" htmlFor="staffId">With</label>
+          <select className="field" id="staffId" name="staffId" defaultValue="">
+            <option value="">Anyone available</option>
+            {staff.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="label" htmlFor="date">Date</label>
+          <input className="field" id="date" name="date" type="date" required defaultValue={defaultDate} />
+        </div>
+        <div>
+          <label className="label" htmlFor="time">Time</label>
+          <input className="field" id="time" name="time" type="time" required step={300} defaultValue={defaultTime} />
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="notes">Note <span className="font-normal text-muted">(optional)</span></label>
+        <input className="field" id="notes" name="notes" maxLength={500} />
+      </div>
+      <SubmitButton pendingText="Booking…">Book it</SubmitButton>
+      <p className="text-center text-sm text-muted">Next, you can send the confirmation on WhatsApp.</p>
+    </form>
+  );
+}

@@ -1,0 +1,33 @@
+"use client";
+
+import { useActionState } from "react";
+import Link from "next/link";
+import { signup } from "../actions";
+import { FormError } from "@/components/form-error";
+import { SubmitButton } from "@/components/submit-button";
+
+export function SignupForm() {
+  const [state, action] = useActionState(signup, undefined);
+  return (
+    <form action={action} className="space-y-4">
+      <FormError message={state?.error} />
+      <div>
+        <label className="label" htmlFor="name">Your name</label>
+        <input className="field" id="name" name="name" autoComplete="name" required defaultValue={state?.fields?.name} />
+      </div>
+      <div>
+        <label className="label" htmlFor="email">Email</label>
+        <input className="field" id="email" name="email" type="email" autoComplete="email" required defaultValue={state?.fields?.email} />
+      </div>
+      <div>
+        <label className="label" htmlFor="password">Password</label>
+        <input className="field" id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+        <p className="hint">At least 8 characters.</p>
+      </div>
+      <SubmitButton pendingText="Creating account…">Create account</SubmitButton>
+      <p className="text-center text-sm text-muted">
+        Already have an account? <Link href="/login" className="font-semibold text-brand">Log in</Link>
+      </p>
+    </form>
+  );
+}

@@ -1,0 +1,259 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { saveService } from "../actions";
+import { FormError } from "@/components/form-error";
+import { SubmitButton } from "@/components/submit-button";
+import type { BookingQuestion } from "@/db/schema";
+import { currencySymbol } from "@/lib/money";
+import { QuestionsEditor } from "./questions-editor";
+
+export interface ServiceFormValues {
+  id?: string;
+  name: string;
+  description: string;
+  kind: "one_on_one" | "group";
+  durationMinutes: number;
+  price: string;
+  deposit: string;
+  capacity: number;
+  bufferBeforeMinutes: number;
+  bufferAfterMinutes: number;
+  maxPerDay: string;
+  requiresApproval: boolean;
+  active: boolean;
+  locationKind: "in_person" | "google_meet" | "phone" | "custom";
+  locationDetail: string;
+  color: string;
+  staffIds: string[];
+  questions: BookingQuestion[];
+}
+
+const LENGTHS = [15, 30, 45, 60, 90];
+const COLORS = ["#0A64F5", "#7C3AED", "#DB2777", "#F97316", "#FFB020", "#12805C", "#0B2545"];
+
+const KINDS = [
+  { id: "one_on_one", title: "1:1", diagram: "You → 1 client", example: "Haircut, consultation, tuition" },
+  { id: "group", title: "Group", diagram: "You → many clients", example: "Classes, workshops" },
+  { id: "package", title: "Package", diagram: "Several sessions, one price", example: "Coming soon", disabled: true },
+] as const;
+
+export function ServiceForm({
+  initial,
+  staff,
+  currency,
+}: {
+  initial: ServiceFormValues;
+  staff: { id: string; name: string }[];
+  currency: string;
+}) {
+  const [state, action] = useActionState(saveService, undefined);
+  const [kind, setKind] = useState(initial.kind);
+  const [length, setLength] = useState(initial.durationMinutes);
+  const [custom, setCustom] = useState(!LENGTHS.includes(initial.durationMinutes));
+  const [color, setColor] = useState(initial.color);
+  const symbol = currencySymbol(currency);
+
+  return (
+    <form action={action} className="space-y-5">
+      <FormError message={state?.error} />
+      {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="durationMinutes" value={length} />
+      <input type="hidden" name="color" value={color} />
+
+      <section className="card space-y-4 p-5">
+        <fieldset>
+          <legend className="label">Type</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {KINDS.map((k) => {
+              const active = kind === k.id;
+              const disabled = "disabled" in k && k.disabled;
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setKind(k.id as "one_on_one" | "group")}
+                  aria-pressed={active}
+                  className={`rounded-[12px] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    active ? "border-brand bg-tint" : "border-line bg-white hover:border-brand"
+                  }`}
+                >
+                  <span className="block font-bold">{k.title}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-brand">{k.diagram}</span>
+                  <span className="mt-1 block text-xs text-muted">{k.example}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div>
+          <label className="label" htmlFor="name">Name</label>
+          <input className="field" id="name" name="name" required defaultValue={initial.name} placeholder="e.g. Haircut & blow-dry" />
+        </div>
+
+        <fieldset>
+          <legend className="label">Length</legend>
+          <div className="flex flex-wrap gap-2">
+            {LENGTHS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setLength(m);
+                  setCustom(false);
+                }}
+                className={`btn-sm btn ${!custom && length === m ? "bg-brand text-white" : "border border-line bg-white"}`}
+              >
+                {m} min
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setCustom(true)}
+              className={`btn-sm btn ${custom ? "bg-brand text-white" : "border border-line bg-white"}`}
+            >
+              Custom
+            </button>
+          </div>
+          {custom ? (
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                className="field w-28"
+                type="number"
+                min={5}
+                max={720}
+                step={5}
+                value={length}
+                onChange={(e) => setLength(Number(e.target.value))}
+                aria-label="Length in minutes"
+              />
+              <span className="text-muted">minutes</span>
+            </div>
+          ) : null}
+        </fieldset>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="price">Price ({symbol})</label>
+            <input className="field" id="price" name="price" inputMode="decimal" defaultValue={initial.price} placeholder="0 for free" />
+          </div>
+          <div>
+            <label className="label" htmlFor="deposit">Deposit ({symbol}) <span className="font-normal text-muted">(optional)</span></label>
+            <input className="field" id="deposit" name="deposit" inputMode="decimal" defaultValue={initial.deposit} placeholder="e.g. 500" />
+            <p className="hint">Clients are asked to pay it after booking.</p>
+          </div>
+        </div>
+
+        {kind === "group" ? (
+          <div>
+            <label className="label" htmlFor="capacity">Seats per time</label>
+            <input className="field w-28" id="capacity" name="capacity" type="number" min={2} max={500} defaultValue={Math.max(initial.capacity, 2)} />
+          </div>
+        ) : null}
+
+        <div>
+          <label className="label" htmlFor="description">Description <span className="font-normal text-muted">(optional)</span></label>
+          <textarea className="field min-h-20" id="description" name="description" defaultValue={initial.description} maxLength={1000} />
+        </div>
+      </section>
+
+      <details className="card group p-5" open={!!initial.id}>
+        <summary className="cursor-pointer list-none font-bold">
+          More options <span className="text-sm font-normal text-muted">location, rules, staff, colour</span>
+        </summary>
+        <div className="mt-4 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="locationKind">Location</label>
+              <select className="field" id="locationKind" name="locationKind" defaultValue={initial.locationKind}>
+                <option value="in_person">At your place</option>
+                <option value="phone">Phone call</option>
+                <option value="google_meet">Google Meet</option>
+                <option value="custom">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="locationDetail">Location details <span className="font-normal text-muted">(optional)</span></label>
+              <input className="field" id="locationDetail" name="locationDetail" defaultValue={initial.locationDetail} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="label" htmlFor="bufferBeforeMinutes">Gap before</label>
+              <input className="field" id="bufferBeforeMinutes" name="bufferBeforeMinutes" type="number" min={0} max={240} step={5} defaultValue={initial.bufferBeforeMinutes} />
+            </div>
+            <div>
+              <label className="label" htmlFor="bufferAfterMinutes">Gap after</label>
+              <input className="field" id="bufferAfterMinutes" name="bufferAfterMinutes" type="number" min={0} max={240} step={5} defaultValue={initial.bufferAfterMinutes} />
+            </div>
+            <div>
+              <label className="label" htmlFor="maxPerDay">Max a day</label>
+              <input className="field" id="maxPerDay" name="maxPerDay" type="number" min={1} defaultValue={initial.maxPerDay} placeholder="No limit" />
+            </div>
+          </div>
+          <p className="hint -mt-2">Gaps are in minutes, for cleanup or travel.</p>
+
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="requiresApproval" defaultChecked={initial.requiresApproval} className="mt-1 size-5 accent-brand" />
+            <span>
+              <span className="block font-semibold">Approve each booking</span>
+              <span className="text-sm text-muted">Clients send a request; you confirm it.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="active" defaultChecked={initial.active} className="mt-1 size-5 accent-brand" />
+            <span>
+              <span className="block font-semibold">Show on my booking page</span>
+            </span>
+          </label>
+
+          {staff.length > 0 ? (
+            <fieldset>
+              <legend className="label">Who does this?</legend>
+              <div className="flex flex-wrap gap-2">
+                {staff.map((s) => (
+                  <label key={s.id}>
+                    <input
+                      type="checkbox"
+                      name="staffIds"
+                      value={s.id}
+                      defaultChecked={initial.staffIds.length === 0 || initial.staffIds.includes(s.id)}
+                      className="peer sr-only"
+                    />
+                    <span className="btn-sm btn border border-line bg-white peer-checked:border-brand peer-checked:bg-tint peer-checked:text-brand">
+                      {s.name}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+
+          <fieldset>
+            <legend className="label">Colour</legend>
+            <div className="flex gap-2">
+              {COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  aria-label={`Colour ${c}`}
+                  aria-pressed={color === c}
+                  className={`size-9 rounded-full ring-offset-2 ${color === c ? "ring-2 ring-ink" : ""}`}
+                  style={{ background: c }}
+                />
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      </details>
+
+      <QuestionsEditor initial={initial.questions} />
+
+      <SubmitButton>{initial.id ? "Save changes" : "Add service"}</SubmitButton>
+    </form>
+  );
+}

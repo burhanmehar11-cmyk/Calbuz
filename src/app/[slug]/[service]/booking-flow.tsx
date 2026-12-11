@@ -1,0 +1,429 @@
+"use client";
+
+import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CalendarDays, Clock, Globe, Users } from "lucide-react";
+import type { BookingQuestion, ContactMode } from "@/db/schema";
+import type { PublicDay } from "@/lib/availability";
+import { formatMoney } from "@/lib/money";
+import { dateKeyInZone, dateKeyParts, formatDateKey, formatTime } from "@/lib/time";
+import { FormError } from "@/components/form-error";
+import { SubmitButton } from "@/components/submit-button";
+import { TimeZoneSelect } from "@/components/time-zone-select";
+import { bookSlot } from "./actions";
+
+export interface FlowService {
+  slug: string;
+  name: string;
+  durationMinutes: number;
+  priceMinor: number;
+  depositMinor: number;
+  kind: "one_on_one" | "group" | "package";
+  requiresApproval: boolean;
+  questions: BookingQuestion[];
+}
+
+interface Props {
+  businessSlug: string;
+  /** Set when booking through a single-use link. */
+  linkToken: string | null;
+  timezone: string;
+  zones: string[];
+  currency: string;
+  contactMode: ContactMode;
+  phonePlaceholder: string;
+  allowPayAtVisit: boolean;
+  service: FlowService;
+  staff: { id: string; name: string }[];
+  initialDays: PublicDay[];
+}
+
+const PAGE_DAYS = 14;
+
+/** Regroups slots by the date they fall on in the viewer's time zone. */
+function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[] {
+  if (tz === businessTz) return days;
+  const byDate = new Map<string, PublicDay["slots"]>();
+  for (const d of days) {
+    if (!byDate.has(d.date)) byDate.set(d.date, []);
+    for (const slot of d.slots) {
+      const key = dateKeyInZone(new Date(slot.start), tz);
+      byDate.set(key, [...(byDate.get(key) ?? []), slot]);
+    }
+  }
+  return [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, slots]) => ({ date, slots: slots.sort((a, b) => a.start.localeCompare(b.start)) }));
+}
+
+export function BookingFlow(props: Props) {
+  const { businessSlug, linkToken, timezone: businessTz, currency, service, staff, contactMode } = props;
+  // Times show in the visitor's own zone once the browser tells us; the server renders the business zone.
+  const [viewTz, setViewTz] = useState(businessTz);
+  const [hour12, setHour12] = useState(true);
+  const [staffId, setStaffId] = useState<string>("");
+  const [days, setDays] = useState<PublicDay[]>(props.initialDays);
+  const [loading, setLoading] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string | null>(
+    () => props.initialDays.find((d) => d.slots.length > 0)?.date ?? null,
+  );
+  const [selectedStart, setSelectedStart] = useState<string | null>(null);
+  const [step, setStep] = useState<"time" | "details">("time");
+  const [state, action] = useActionState(bookSlot, undefined);
+
+  useEffect(() => {
+    const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const uses24h = !new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12;
+    /* eslint-disable react-hooks/set-state-in-effect -- browser-only values, read after hydration */
+    if (local && props.zones.includes(local)) setViewTz(local);
+    setHour12(!uses24h);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [props.zones]);
+
+  const load = useCallback(
+    async (from: string | null, staff: string, append: boolean) => {
+      setLoading(true);
+      try {
+        const q = new URLSearchParams(
+          linkToken ? { link: linkToken, days: String(PAGE_DAYS) } : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
+        );
+        if (from) q.set("from", from);
+        if (staff) q.set("staff", staff);
+        const res = await fetch(`/api/availability?${q}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as { days: PublicDay[] };
+        setDays((prev) => (append ? [...prev, ...data.days] : data.days));
+        if (!append) {
+          setSelectedDate(regroup(data.days, viewTz, businessTz).find((d) => d.slots.length > 0)?.date ?? null);
+          setSelectedStart(null);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [businessSlug, linkToken, service.slug, viewTz, businessTz],
+  );
+
+  // A slot was taken while the client typed: refresh times and go back.
+  useEffect(() => {
+    if (state?.slotTaken) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to a server result
+      setStep("time");
+      setSelectedStart(null);
+      void load(days[0]?.date ?? null, staffId, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  const shownDays = useMemo(() => regroup(days, viewTz, businessTz), [days, viewTz, businessTz]);
+  // Keep the chosen date valid when the zone changes.
+  const firstOpen = shownDays.find((d) => d.slots.length > 0)?.date ?? null;
+  const activeDate = shownDays.some((d) => d.date === selectedDate && d.slots.length > 0) ? selectedDate : firstOpen;
+  const day = shownDays.find((d) => d.date === activeDate);
+  const anySlots = shownDays.some((d) => d.slots.length > 0);
+  // "Later dates" continues from the business's last loaded day.
+  const lastDate = days.at(-1)?.date;
+  const time = (iso: string) => formatTime(new Date(iso), viewTz, hour12);
+
+  const dueNow = service.depositMinor > 0 ? service.depositMinor : 0;
+
+  if (step === "details" && selectedStart) {
+    const start = new Date(selectedStart);
+    return (
+      <div>
+        <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
+          <ArrowLeft size={16} /> Change time
+        </button>
+        <div className="rounded-[12px] bg-tint p-4">
+          <p className="font-bold">{service.name}</p>
+          <p className="mt-1 flex items-center gap-2 text-[15px]">
+            <CalendarDays size={16} className="text-brand" />
+            {formatDateKey(dateKeyInZone(start, viewTz))} at {time(selectedStart)}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {viewTz.replace(/_/g, " ")}
+            {staffId ? ` · with ${staff.find((s) => s.id === staffId)?.name}` : ""}
+          </p>
+        </div>
+
+        <form action={action} className="mt-5 space-y-4">
+          <FormError message={state?.error} />
+          {linkToken ? (
+            <input type="hidden" name="link" value={linkToken} />
+          ) : (
+            <>
+              <input type="hidden" name="business" value={businessSlug} />
+              <input type="hidden" name="service" value={service.slug} />
+            </>
+          )}
+          <input type="hidden" name="inviteeTimezone" value={viewTz} />
+          <input type="hidden" name="start" value={selectedStart} />
+          <input type="hidden" name="staffId" value={staffId} />
+          <div>
+            <label className="label" htmlFor="name">Your name</label>
+            <input className="field" id="name" name="name" autoComplete="name" required />
+          </div>
+          {contactMode === "email" ? (
+            <>
+              <EmailField required />
+              <PhoneField placeholder={props.phonePlaceholder} required={false} />
+            </>
+          ) : (
+            <>
+              <PhoneField placeholder={props.phonePlaceholder} required />
+              <EmailField required={contactMode === "both"} />
+            </>
+          )}
+          {service.questions.map((q) => (
+            <QuestionField key={q.id} question={q} />
+          ))}
+          <div>
+            <label className="label" htmlFor="notes">
+              Anything we should know? <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <textarea className="field min-h-20" id="notes" name="notes" maxLength={500} />
+          </div>
+
+          {service.priceMinor > 0 ? (
+            <div className="rounded-[12px] border border-line bg-white p-4 text-[15px]">
+              <div className="flex justify-between">
+                <span>Price</span>
+                <span className="font-semibold">{formatMoney(service.priceMinor, currency)}</span>
+              </div>
+              {dueNow > 0 ? (
+                <p className="mt-2 text-sm text-muted">
+                  A {formatMoney(dueNow, currency)} deposit holds your booking. Payment details are on the next page.
+                </p>
+              ) : props.allowPayAtVisit ? (
+                <p className="mt-2 text-sm text-muted">Pay at your visit.</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <SubmitButton pendingText="Booking…">
+            {service.requiresApproval ? "Request booking" : "Confirm booking"}
+          </SubmitButton>
+          {service.requiresApproval ? (
+            <p className="text-center text-sm text-muted">The business confirms each request and lets you know.</p>
+          ) : null}
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {staff.length > 1 ? (
+        <div className="mb-5">
+          <p className="label flex items-center gap-1.5">
+            <Users size={16} /> With
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[{ id: "", name: "Anyone available" }, ...staff].map((s) => (
+              <button
+                key={s.id || "any"}
+                type="button"
+                onClick={() => {
+                  setStaffId(s.id);
+                  void load(null, s.id, false);
+                }}
+                className={`btn-sm btn ${staffId === s.id ? "bg-brand text-white" : "border border-line bg-white text-ink"}`}
+                aria-pressed={staffId === s.id}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <p className="label">Pick a date</p>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="listbox" aria-label="Dates">
+        {shownDays.map((d) => {
+          const parts = dateKeyParts(d.date);
+          const open = d.slots.length > 0;
+          const active = d.date === activeDate;
+          return (
+            <button
+              key={d.date}
+              type="button"
+              role="option"
+              aria-selected={active}
+              disabled={!open}
+              onClick={() => {
+                setSelectedDate(d.date);
+                setSelectedStart(null);
+              }}
+              className={`flex w-16 shrink-0 flex-col items-center rounded-[12px] border py-2.5 transition-colors ${
+                active
+                  ? "border-brand bg-brand text-white"
+                  : open
+                    ? "border-line bg-white hover:border-brand"
+                    : "border-transparent bg-transparent text-muted/50"
+              }`}
+            >
+              <span className="text-xs font-semibold">{parts.weekday}</span>
+              <span className="text-xl font-extrabold leading-tight">{parts.day}</span>
+              <span className="text-xs">{parts.month}</span>
+            </button>
+          );
+        })}
+        {lastDate ? (
+          <button
+            type="button"
+            className="flex w-20 shrink-0 items-center justify-center rounded-[12px] border border-dashed border-line text-sm font-semibold text-brand"
+            disabled={loading}
+            onClick={() => {
+              const [y, m, dd] = lastDate.split("-").map(Number);
+              const next = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+              void load(next, staffId, true);
+            }}
+          >
+            {loading ? "…" : "Later dates"}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="mt-5">
+        {state?.slotTaken && state.error ? <FormError message={state.error} /> : null}
+        {!anySlots && !loading ? (
+          <p className="card p-5 text-muted">
+            No open times in these dates. Try later dates{staff.length > 1 ? " or someone else" : ""}.
+          </p>
+        ) : day ? (
+          <>
+            <p className="label flex items-center gap-1.5">
+              <Clock size={16} /> {formatDateKey(day.date)}
+            </p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {day.slots.map((s) => {
+                const active = s.start === selectedStart;
+                return (
+                  <button
+                    key={s.start}
+                    type="button"
+                    onClick={() => setSelectedStart(s.start)}
+                    className={`min-h-11 rounded-full border text-[15px] font-semibold transition-colors ${
+                      active ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand hover:bg-tint"
+                    }`}
+                  >
+                    {time(s.start)}
+                    {service.kind === "group" ? (
+                      <span className={`block text-[11px] font-medium ${active ? "text-white/80" : "text-muted"}`}>
+                        {s.seatsLeft} left
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          <Globe size={16} className="text-muted" aria-hidden />
+          <label htmlFor="viewTz" className="text-muted">Time zone</label>
+          <TimeZoneSelect
+            zones={props.zones}
+            id="viewTz"
+            value={viewTz}
+            onChange={setViewTz}
+            className="field w-auto max-w-56 py-1.5 text-sm"
+          />
+          <div className="ml-auto inline-flex rounded-full border border-line bg-white p-0.5" role="group" aria-label="Clock">
+            {[true, false].map((h) => (
+              <button
+                key={String(h)}
+                type="button"
+                aria-pressed={hour12 === h}
+                onClick={() => setHour12(h)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${hour12 === h ? "bg-ink text-white" : "text-muted"}`}
+              >
+                {h ? "am/pm" : "24h"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 -mx-4 mt-6 bg-canvas/95 px-4 py-3 backdrop-blur">
+        <button
+          type="button"
+          className="btn-primary w-full"
+          disabled={!selectedStart}
+          onClick={() => setStep("details")}
+        >
+          {selectedStart ? `Next: ${time(selectedStart)}` : "Pick a time"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PhoneField({ placeholder, required }: { placeholder: string; required: boolean }) {
+  return (
+    <div>
+      <label className="label" htmlFor="phone">
+        {required ? "WhatsApp number" : "Mobile number"}
+        {required ? null : <span className="font-normal text-muted"> (optional)</span>}
+      </label>
+      <input
+        className="field"
+        id="phone"
+        name="phone"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder={placeholder}
+        required={required}
+      />
+      <p className="hint">{required ? "We\u2019ll confirm and remind you here." : "Outside this country? Start with + and your country code."}</p>
+    </div>
+  );
+}
+
+function EmailField({ required }: { required: boolean }) {
+  return (
+    <div>
+      <label className="label" htmlFor="email">
+        Email
+        {required ? null : <span className="font-normal text-muted"> (optional)</span>}
+      </label>
+      <input className="field" id="email" name="email" type="email" autoComplete="email" required={required} />
+      {required ? <p className="hint">Your confirmation and calendar invite go here.</p> : null}
+    </div>
+  );
+}
+
+function QuestionField({ question: q }: { question: BookingQuestion }) {
+  const id = `q_${q.id}`;
+  const label = (
+    <label className="label" htmlFor={id}>
+      {q.label}
+      {q.required ? null : <span className="font-normal text-muted"> (optional)</span>}
+    </label>
+  );
+  if (q.type === "select") {
+    return (
+      <div>
+        {label}
+        <select className="field" id={id} name={id} required={q.required} defaultValue="">
+          <option value="" disabled={q.required}>
+            Choose…
+          </option>
+          {(q.options ?? []).map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+  return (
+    <div>
+      {label}
+      {q.type === "textarea" ? (
+        <textarea className="field min-h-20" id={id} name={id} required={q.required} maxLength={1000} />
+      ) : (
+        <input className="field" id={id} name={id} required={q.required} maxLength={300} />
+      )}
+    </div>
+  );
+}

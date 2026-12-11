@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* CalBuz tokens: navy and bright blue on white, the category's familiar look,
+   with our own values. Change colours here only. */
+@theme {
+  --color-brand: #0a64f5;
+  --color-brand-dark: #0650cc;
+  --color-ink: #0b2545;
+  --color-accent: #ffb020;
+  --color-canvas: #f7f9fc;
+  --color-tint: #eaf1ff;
+  --color-success: #12805c;
+  --color-alert: #d92d20;
+  --color-whatsapp: #25d366;
+  --color-line: #e3e8ef;
+  --color-muted: #5a6b85;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-urdu: var(--font-naskh), "Noto Naskh Arabic", serif;
+
+  --radius-card: 12px;
+  --shadow-soft: 0 1px 2px rgb(11 37 69 / 0.06), 0 4px 16px rgb(11 37 69 / 0.06);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+[lang="ur"],
+.urdu {
+  font-family: var(--font-urdu);
+  line-height: 1.8;
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-white hover:bg-brand-dark;
+}
+@utility btn-secondary {
+  @apply btn border border-line bg-white text-ink hover:bg-tint;
+}
+@utility btn-ghost {
+  @apply btn text-brand hover:bg-tint;
+}
+@utility btn-danger {
+  @apply btn border border-alert/30 bg-white text-alert hover:bg-alert/5;
+}
+@utility btn-whatsapp {
+  @apply btn bg-whatsapp text-ink hover:brightness-95;
+}
+@utility btn-sm {
+  @apply min-h-9 px-3.5 text-sm;
+}
+@utility card {
+  @apply rounded-[12px] border border-line bg-white shadow-soft;
+}
+@utility field {
+  @apply block w-full rounded-[10px] border border-line bg-white px-3.5 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-semibold text-ink;
+}
+@utility hint {
+  @apply mt-1 text-[13px] text-muted;
+}
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}

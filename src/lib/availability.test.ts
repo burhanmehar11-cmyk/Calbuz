@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import { computeAvailability, pickResourceForSlot, type AvailabilityInput } from "./availability";
+import { formatTime } from "./time";
+
+const TZ = "Asia/Karachi"; // UTC+5, no DST
+
+// Monday–Saturday 10 AM – 6 PM
+const weekdays = [1, 2, 3, 4, 5, 6].map((weekday) => ({
+  weekday,
+  startMinute: 10 * 60,
+  endMinute: 18 * 60,
+}));
+
+function base(overrides: Partial<AvailabilityInput> = {}): AvailabilityInput {
+  return {
+    business: {
+      timezone: TZ,
+      minNoticeMinutes: 60,
+      bookingWindowDays: 30,
+      slotIncrementMinutes: 30,
+      fridayBreak: { startMinute: 13 * 60, endMinute: 14 * 60 + 30 },
+    },
+    service: {
+      id: "svc",
+      durationMinutes: 60,
+      bufferBeforeMinutes: 0,
+      bufferAfterMinutes: 0,
+      capacity: 1,
+    },
+    businessHours: weekdays,
+    businessOverrides: [],
+    closedDates: [],
+    resources: [{ id: null }],
+    bookings: [],
+    // Sunday 13 Dec 2026, 9:00 AM in Karachi
+    now: new Date("2026-12-13T04:00:00Z"),
+    fromDate: "2026-12-14",
+    days: 1,
+    ...overrides,
+  };
+}
+
+const times = (day: { slots: { start: string }[] }) =>
+  day.slots.map((s) => formatTime(new Date(s.start), TZ));
+
+describe("computeAvailability", () => {
+  it("lists hourly services every 30 minutes inside opening hours", () => {
+    const [day] = computeAvailability(base());
+    expect(day.date).toBe("2026-12-14");
+    expect(times(day)[0]).toBe("10:00 AM");
+    expect(times(day).at(-1)).toBe("5:00 PM"); // 5–6 PM is the last that fits
+    expect(day.slots).toHaveLength(15);
+    // Slot instants are in Karachi time
+    expect(day.slots[0].start).toBe("2026-12-14T05:00:00.000Z");
+  });
+
+  it("is closed on days with no hours (Sunday)", () => {
+    const [day] = computeAvailability(base({ fromDate: "2026-12-13" }));
+    expect(day.slots).toEqual([]);
+  });
+
+  it("removes the Friday prayer break", () => {
+    const [day] = computeAvailability(base({ fromDate: "2026-12-18" }));
+    const t = times(day);
+    expect(t).toContain("12:00 PM"); // 12–1 PM fits before the break
+    expect(t).not.toContain("12:30 PM"); // would run into 1 PM
+    expect(t).not.toContain("1:00 PM");
+    expect(t).toContain("2:30 PM");
+  });
+
+  it("closes holidays", () => {
+    const [day] = computeAvailability(base({ fromDate: "2026-12-25", closedDates: ["2026-12-25"] }));
+    expect(day.slots).toEqual([]);
+  });
+
+  it("applies date overrides with special hours", () => {
+    const [day] = computeAvailability(
+      base({
+        businessOverrides: [{ date: "2026-12-14", closed: false, startMinute: 12 * 60, endMinute: 14 * 60 }],
+      }),
+    );
+    expect(times(day)).toEqual(["12:00 PM", "12:30 PM", "1:00 PM"]);
+  });
+
+  it("respects minimum notice", () => {
+    // Now is Monday 10:20 AM; 60 min notice → first slot 11:30 AM
+    const [day] = computeAvailability(base({ now: new Date("2026-12-14T05:20:00Z") }));
+    expect(times(day)[0]).toBe("11:30 AM");
+  });
+
+  it("returns nothing beyond the booking window or in the past", () => {
+    const res = computeAvailability(
+      base({
+        business: { ...base().business, bookingWindowDays: 2 },
+        fromDate: "2026-12-12",
+        days: 5,
+      }),
+    );
+    expect(res.map((d) => [d.date, d.slots.length > 0])).toEqual([
+      ["2026-12-12", false], // yesterday
+      ["2026-12-13", false], // Sunday, closed
+      ["2026-12-14", true],
+      ["2026-12-15", true],
+      ["2026-12-16", false], // beyond 2-day window
+    ]);
+  });
+
+  it("blocks times overlapping a booking, including buffers", () => {
+    const [day] = computeAvailability(
+      base({
+        service: { ...base().service, bufferAfterMinutes: 15 },
+        bookings: [
+          {
+            staffId: null,
+            serviceId: "other",
+            start: new Date("2026-12-14T07:00:00Z"), // 12:00 PM
+            end: new Date("2026-12-14T08:00:00Z"), // 1:00 PM
+          },
+        ],
+      }),
+    );
+    const t = times(day);
+    expect(t).toContain("10:30 AM"); // ends 11:30 + 15 min buffer, fine
+    expect(t).not.toContain("11:00 AM"); // ends 12:00 but buffer runs to 12:15
+    expect(t).not.toContain("12:30 PM");
+    expect(t).toContain("1:00 PM");
+  });
+
+  it("shares seats for group services", () => {
+    const groupStart = new Date("2026-12-14T05:00:00Z"); // 10 AM
+    const booking = {
+      staffId: null,
+      serviceId: "svc",
+      start: groupStart,
+      end: new Date("2026-12-14T06:00:00Z"),
+    };
+    const input = base({ service: { ...base().service, capacity: 3 }, bookings: [booking, booking] });
+    const [day] = computeAvailability(input);
+    expect(day.slots[0].seatsLeft).toBe(1);
+    // 10:30 overlaps the 10 AM class, so it's blocked
+    expect(times(day)).not.toContain("10:30 AM");
+
+    const full = computeAvailability({ ...input, bookings: [booking, booking, booking] })[0];
+    expect(times(full)).not.toContain("10:00 AM");
+  });
+
+  it("enforces a daily maximum", () => {
+    const [day] = computeAvailability(
+      base({
+        service: { ...base().service, maxPerDay: 1 },
+        bookings: [
+          {
+            staffId: null,
+            serviceId: "svc",
+            start: new Date("2026-12-14T05:00:00Z"),
+            end: new Date("2026-12-14T06:00:00Z"),
+          },
+        ],
+      }),
+    );
+    expect(day.slots).toEqual([]);
+  });
+
+  it("merges staff and uses each person's own hours", () => {
+    const [day] = computeAvailability(
+      base({
+        resources: [
+          { id: "ayesha" }, // business hours
+          { id: "bilal", hours: [{ weekday: 1, startMinute: 16 * 60, endMinute: 20 * 60 }] },
+        ],
+        bookings: [
+          {
+            staffId: "ayesha",
+            serviceId: "svc",
+            start: new Date("2026-12-14T11:00:00Z"), // 4 PM
+            end: new Date("2026-12-14T12:00:00Z"),
+          },
+        ],
+      }),
+    );
+    const at = (label: string) =>
+      day.slots.find((s) => formatTime(new Date(s.start), TZ) === label)?.resourceIds;
+    expect(at("10:00 AM")).toEqual(["ayesha"]);
+    expect(at("4:00 PM")).toEqual(["bilal"]); // Ayesha is booked
+    expect(at("7:00 PM")).toEqual(["bilal"]); // after business hours, Bilal works late
+    expect(at("5:00 PM")).toEqual(["ayesha", "bilal"]);
+  });
+});
+
+describe("pickResourceForSlot", () => {
+  const input = base({
+    resources: [{ id: "ayesha" }, { id: "bilal" }],
+    bookings: [
+      {
+        staffId: "ayesha",
+        serviceId: "svc",
+        start: new Date("2026-12-14T05:00:00Z"),
+        end: new Date("2026-12-14T06:00:00Z"),
+      },
+    ],
+  });
+
+  it("assigns the least busy free person for 'Anyone available'", () => {
+    expect(pickResourceForSlot(input, "2026-12-14T09:00:00.000Z")).toEqual({
+      ok: true,
+      resourceId: "bilal",
+    });
+  });
+
+  it("honours a chosen staff member only if they're free", () => {
+    expect(pickResourceForSlot(input, "2026-12-14T05:00:00.000Z", "ayesha")).toEqual({ ok: false });
+    expect(pickResourceForSlot(input, "2026-12-14T05:00:00.000Z", "bilal")).toEqual({
+      ok: true,
+      resourceId: "bilal",
+    });
+  });
+
+  it("rejects times that aren't on the grid", () => {
+    expect(pickResourceForSlot(input, "2026-12-14T05:10:00.000Z")).toEqual({ ok: false });
+    expect(pickResourceForSlot(input, "not a date")).toEqual({ ok: false });
+  });
+});

@@ -1,0 +1,67 @@
+import "server-only";
+import { and, asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { serviceStaff, services, staff, type Service } from "@/db/schema";
+import { minorToInput } from "@/lib/money";
+import type { ServiceFormValues } from "./service-form";
+
+export async function activeStaff(businessId: string) {
+  return db.query.staff.findMany({
+    where: and(eq(staff.businessId, businessId), eq(staff.active, true)),
+    orderBy: [asc(staff.sortOrder)],
+  });
+}
+
+export async function serviceFormValues(
+  businessId: string,
+  currency: string,
+  id?: string,
+): Promise<ServiceFormValues | null> {
+  const major = (minor: number) => (minor ? minorToInput(minor, currency) : "");
+  if (!id) {
+    return {
+      name: "",
+      description: "",
+      kind: "one_on_one",
+      durationMinutes: 30,
+      price: "",
+      deposit: "",
+      capacity: 1,
+      bufferBeforeMinutes: 0,
+      bufferAfterMinutes: 0,
+      maxPerDay: "",
+      requiresApproval: false,
+      active: true,
+      locationKind: "in_person",
+      locationDetail: "",
+      color: "#0A64F5",
+      staffIds: [],
+      questions: [],
+    };
+  }
+  const s: Service | undefined = await db.query.services.findFirst({
+    where: and(eq(services.id, id), eq(services.businessId, businessId)),
+  });
+  if (!s) return null;
+  const links = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, s.id));
+  return {
+    id: s.id,
+    name: s.name,
+    description: s.description ?? "",
+    kind: s.kind === "group" ? "group" : "one_on_one",
+    durationMinutes: s.durationMinutes,
+    price: major(s.priceMinor),
+    deposit: major(s.depositMinor),
+    capacity: s.capacity,
+    bufferBeforeMinutes: s.bufferBeforeMinutes,
+    bufferAfterMinutes: s.bufferAfterMinutes,
+    maxPerDay: s.maxPerDay ? String(s.maxPerDay) : "",
+    requiresApproval: s.requiresApproval,
+    active: s.active,
+    locationKind: s.locationKind,
+    locationDetail: s.locationDetail ?? "",
+    color: s.color,
+    staffIds: links.map((l) => l.staffId),
+    questions: s.questions ?? [],
+  };
+}

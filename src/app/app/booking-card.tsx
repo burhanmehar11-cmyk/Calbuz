@@ -1,0 +1,210 @@
+import { Banknote, Check, Clock, MessageCircle, Phone, UserX, X } from "lucide-react";
+import type { Business, Language } from "@/db/schema";
+import { ConfirmButton } from "@/components/confirm-button";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
+import { formatMoney } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
+import { formatDate, formatTime } from "@/lib/time";
+import type { AgendaItem } from "@/server/owner";
+import { bookingVars, messageLink, type SavedTemplates } from "@/server/messages";
+import {
+  approveBooking,
+  cancelOwnedBooking,
+  recordPayment,
+  setAttendance,
+} from "./actions";
+
+function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }) {
+  const { booking } = item;
+  const outstanding = Math.max(0, booking.amountDueMinor - booking.amountPaidMinor);
+  switch (booking.paymentStatus) {
+    case "none":
+      return null;
+    case "paid":
+      return <span className="badge bg-success/10 text-success">Paid</span>;
+    case "deposit_paid":
+      return <span className="badge bg-success/10 text-success">Deposit paid</span>;
+    case "pay_at_visit":
+      return <span className="badge bg-canvas text-ink">{formatMoney(outstanding, currency)} at visit</span>;
+    case "due":
+      return <span className="badge bg-accent/20 text-ink">{formatMoney(outstanding, currency)} deposit due</span>;
+  }
+}
+
+function AttendanceBadge({ attendance }: { attendance: AgendaItem["booking"]["attendance"] }) {
+  if (attendance === "arrived") return <span className="badge bg-success text-white">Arrived</span>;
+  if (attendance === "late") return <span className="badge bg-accent text-ink">Late</span>;
+  if (attendance === "no_show") return <span className="badge bg-alert text-white">No-show</span>;
+  return null;
+}
+
+export function BookingCard({
+  item,
+  business,
+  templates,
+  language,
+  noShows = 0,
+  showDate = false,
+  showAttendance = true,
+}: {
+  item: AgendaItem;
+  business: Business;
+  templates: SavedTemplates;
+  language: Language;
+  noShows?: number;
+  showDate?: boolean;
+  showAttendance?: boolean;
+}) {
+  const { booking, client, service, staffName } = item;
+  const tz = business.timezone;
+  const vars = bookingVars(business, service, booking, client);
+  const pending = booking.status === "pending_approval";
+  const cancelled = booking.status === "cancelled";
+  const confirmLink = messageLink("owner_confirm", vars, client.phone, templates, language);
+  const payLink =
+    booking.paymentStatus === "due" ? messageLink("payment_due", vars, client.phone, templates, language) : null;
+
+  return (
+    <li className={`card overflow-hidden ${cancelled ? "opacity-60" : ""}`}>
+      <div className="flex gap-3 p-4">
+        <div className="w-20 shrink-0">
+          <p className="text-[17px] font-extrabold leading-tight">{formatTime(booking.startAt, tz)}</p>
+          <p className="text-xs text-muted">to {formatTime(booking.endAt, tz)}</p>
+          {showDate ? <p className="mt-1 text-xs font-semibold text-brand">{formatDate(booking.startAt, tz)}</p> : null}
+        </div>
+        <span className="w-1 shrink-0 rounded-full" style={{ background: service.color }} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="font-bold">{client.name}</p>
+            {noShows > 0 ? (
+              <span className="badge bg-alert/10 text-alert">
+                <UserX size={12} /> {noShows} no-show{noShows > 1 ? "s" : ""}
+              </span>
+            ) : null}
+          </div>
+          <p className="text-sm text-muted">
+            {service.name}
+            {staffName ? ` · ${staffName}` : ""} · #{booking.code}
+          </p>
+          <p className="text-xs text-muted">
+            {[formatPhone(client.phone), client.email].filter(Boolean).join(" · ")}
+            {booking.inviteeTimezone && booking.inviteeTimezone !== business.timezone
+              ? ` · client in ${booking.inviteeTimezone.replace(/_/g, " ")}`
+              : ""}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {pending ? <span className="badge bg-accent text-ink">Awaiting approval</span> : null}
+            {cancelled ? <span className="badge bg-line text-ink">Cancelled</span> : null}
+            <AttendanceBadge attendance={booking.attendance} />
+            <PaymentBadge item={item} currency={business.currency} />
+            {booking.source === "walk_in" ? <span className="badge bg-tint text-brand">Walk-in</span> : null}
+            {booking.source === "phone" ? (
+              <span className="badge bg-tint text-brand">
+                <Phone size={11} /> Phone
+              </span>
+            ) : null}
+            {booking.clientConfirmedAt ? <span className="badge bg-success/10 text-success">Client confirmed</span> : null}
+          </div>
+          {booking.answers && Object.keys(booking.answers).length > 0 ? (
+            <dl className="mt-2 space-y-1 rounded-[8px] bg-canvas px-2.5 py-1.5 text-sm">
+              {Object.entries(booking.answers).map(([q, a]) => (
+                <div key={q}>
+                  <dt className="inline font-semibold">{q.toLowerCase() === "notes" ? "Notes" : q}: </dt>
+                  <dd className="inline">{a}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {booking.notes ? <p className="mt-2 text-sm text-muted">Note: {booking.notes}</p> : null}
+        </div>
+        {!cancelled && client.phone ? (
+          <a
+            href={confirmLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-whatsapp/15 text-[#128C4A] hover:bg-whatsapp/25"
+            aria-label={`Message ${client.name} on WhatsApp`}
+            title="Send confirmation on WhatsApp"
+          >
+            <WhatsAppIcon size={20} />
+          </a>
+        ) : null}
+      </div>
+
+      {!cancelled ? (
+        <div className="flex flex-wrap gap-2 border-t border-line bg-canvas/50 px-4 py-2.5">
+          {pending ? (
+            <>
+              <form action={approveBooking.bind(null, booking.id)}>
+                <button className="btn-primary btn-sm">
+                  <Check size={15} /> Approve
+                </button>
+              </form>
+              <form action={cancelOwnedBooking.bind(null, booking.id)}>
+                <ConfirmButton message={`Decline ${client.name}'s request?`} className="btn-danger btn-sm">
+                  <X size={15} /> Decline
+                </ConfirmButton>
+              </form>
+            </>
+          ) : showAttendance ? (
+            booking.attendance === "unknown" ? (
+              <>
+                <form action={setAttendance.bind(null, booking.id, "arrived")}>
+                  <button className="btn-sm btn border border-success/30 bg-white text-success hover:bg-success/5">
+                    <Check size={15} /> Arrived
+                  </button>
+                </form>
+                <form action={setAttendance.bind(null, booking.id, "late")}>
+                  <button className="btn-secondary btn-sm">
+                    <Clock size={15} /> Late
+                  </button>
+                </form>
+                <form action={setAttendance.bind(null, booking.id, "no_show")}>
+                  <button className="btn-danger btn-sm">
+                    <UserX size={15} /> No-show
+                  </button>
+                </form>
+              </>
+            ) : (
+              <form action={setAttendance.bind(null, booking.id, "unknown")}>
+                <button className="btn-ghost btn-sm">Undo check-in</button>
+              </form>
+            )
+          ) : null}
+
+          {booking.paymentStatus === "due" ? (
+            <>
+              {payLink && client.phone ? (
+                <a href={payLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
+                  <MessageCircle size={15} /> Ask for deposit
+                </a>
+              ) : null}
+              <form action={recordPayment.bind(null, booking.id, "deposit")}>
+                <button className="btn-secondary btn-sm">
+                  <Banknote size={15} /> Deposit received
+                </button>
+              </form>
+            </>
+          ) : null}
+          {booking.paymentStatus === "pay_at_visit" || booking.paymentStatus === "deposit_paid" ? (
+            <form action={recordPayment.bind(null, booking.id, "full")}>
+              <button className="btn-secondary btn-sm">
+                <Banknote size={15} /> Paid in full
+              </button>
+            </form>
+          ) : null}
+          {!pending ? (
+            <form action={cancelOwnedBooking.bind(null, booking.id)} className="ml-auto">
+              <ConfirmButton
+                message={`Cancel ${client.name}'s ${service.name} booking?`}
+                className="btn-ghost btn-sm text-muted hover:text-alert"
+              >
+                Cancel
+              </ConfirmButton>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}

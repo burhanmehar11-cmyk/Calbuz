@@ -1,0 +1,141 @@
+import "server-only";
+import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
+import type { DbLike as Db } from "@/db/create";
+import {
+  bookings,
+  dateOverrides,
+  holidays,
+  serviceStaff,
+  services,
+  staff,
+  weeklyHours,
+  type Business,
+  type Service,
+} from "@/db/schema";
+import type { AvailabilityInput, ResourceInput } from "@/lib/availability";
+import { addDaysToKey, zonedToUtc } from "@/lib/time";
+
+/** Active staff who can perform a service (empty list = business has no staff). */
+export async function staffForService(db: Db, businessId: string, serviceId: string) {
+  const all = await db.query.staff.findMany({
+    where: and(eq(staff.businessId, businessId), eq(staff.active, true)),
+    orderBy: [asc(staff.sortOrder), asc(staff.name)],
+  });
+  if (all.length === 0) return [];
+  const links = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));
+  if (links.length === 0) return all;
+  const allowed = new Set(links.map((l) => l.staffId));
+  return all.filter((s) => allowed.has(s.id));
+}
+
+/**
+ * Loads everything the slot engine needs for one service over a date range.
+ * Pass a transaction as `db` to read consistently while booking.
+ */
+export async function loadAvailabilityInput(
+  db: Db,
+  business: Business,
+  service: Service,
+  fromDate: string,
+  days: number,
+  now: Date,
+  onlyStaffId?: string | null,
+): Promise<AvailabilityInput> {
+  const tz = business.timezone;
+  const toDate = addDaysToKey(fromDate, days);
+  // Pad a day each side for bookings and buffers that cross midnight.
+  const rangeStart = zonedToUtc(addDaysToKey(fromDate, -1), 0, tz);
+  const rangeEnd = zonedToUtc(addDaysToKey(toDate, 1), 0, tz);
+
+  const allPeople = await staffForService(db, business.id, service.id);
+  const people = onlyStaffId ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
+
+  const [hours, overrides, closed, existing] = await Promise.all([
+    db.select().from(weeklyHours).where(eq(weeklyHours.businessId, business.id)),
+    db
+      .select()
+      .from(dateOverrides)
+      .where(
+        and(
+          eq(dateOverrides.businessId, business.id),
+          gte(dateOverrides.date, addDaysToKey(fromDate, -1)),
+          lt(dateOverrides.date, addDaysToKey(toDate, 1)),
+        ),
+      ),
+    db
+      .select({ date: holidays.date })
+      .from(holidays)
+      .where(
+        and(
+          eq(holidays.businessId, business.id),
+          eq(holidays.closed, true),
+          gte(holidays.date, fromDate),
+          lt(holidays.date, toDate),
+        ),
+      ),
+    db
+      .select({
+        staffId: bookings.staffId,
+        serviceId: bookings.serviceId,
+        start: bookings.startAt,
+        end: bookings.endAt,
+        bufferBeforeMinutes: services.bufferBeforeMinutes,
+        bufferAfterMinutes: services.bufferAfterMinutes,
+      })
+      .from(bookings)
+      .innerJoin(services, eq(services.id, bookings.serviceId))
+      .where(
+        and(
+          eq(bookings.businessId, business.id),
+          ne(bookings.status, "cancelled"),
+          lt(bookings.startAt, rangeEnd),
+          gte(bookings.endAt, rangeStart),
+        ),
+      ),
+  ]);
+
+  const resources: ResourceInput[] =
+    allPeople.length === 0
+      ? onlyStaffId
+        ? []
+        : [{ id: null }]
+      : people.map((p) => ({
+          id: p.id,
+          hours: hours.filter((h) => h.staffId === p.id),
+          overrides: overrides.filter((o) => o.staffId === p.id),
+        }));
+
+  return {
+    business: {
+      timezone: tz,
+      minNoticeMinutes: business.minNoticeMinutes,
+      bookingWindowDays: business.bookingWindowDays,
+      slotIncrementMinutes: business.slotIncrementMinutes,
+      fridayBreak: business.fridayBreakEnabled
+        ? { startMinute: business.fridayBreakStart, endMinute: business.fridayBreakEnd }
+        : null,
+    },
+    service: {
+      id: service.id,
+      durationMinutes: service.durationMinutes,
+      bufferBeforeMinutes: service.bufferBeforeMinutes,
+      bufferAfterMinutes: service.bufferAfterMinutes,
+      capacity: service.kind === "group" ? service.capacity : 1,
+      maxPerDay: service.maxPerDay,
+    },
+    businessHours: hours.filter((h) => h.staffId === null),
+    businessOverrides: overrides.filter((o) => o.staffId === null),
+    closedDates: closed.map((c) => c.date),
+    resources,
+    bookings: existing,
+    now,
+    fromDate,
+    days,
+  };
+}
+
+/** Bookings for a business between two instants, for owner views. */
+export function bookingsBetweenWhere(businessId: string, from: Date, to: Date) {
+  return and(eq(bookings.businessId, businessId), gte(bookings.startAt, from), lt(bookings.startAt, to));
+}
+

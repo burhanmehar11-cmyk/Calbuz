@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { PageHeader, PageSkeleton } from "@/components/page-header";
+import { requireBusiness } from "@/server/auth";
+import { ServiceForm } from "../service-form";
+import { activeStaff, serviceFormValues } from "../load";
+
+export const metadata: Metadata = { title: "Edit service" };
+
+async function EditService({ params }: { params: PageProps<"/app/services/[id]">["params"] }) {
+  const { business } = await requireBusiness();
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency, id), activeStaff(business.id)]);
+  if (!initial) notFound();
+  return <ServiceForm initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} />;
+}
+
+export default function EditServicePage(props: PageProps<"/app/services/[id]">) {
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title="Edit service" />
+      <Suspense fallback={<PageSkeleton />}>
+        <EditService params={props.params} />
+      </Suspense>
+    </div>
+  );
+}

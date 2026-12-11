@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { io } from "next/cache";
+import { ArrowLeft, Clock, Link2 } from "lucide-react";
+import { db } from "@/db";
+import { BusinessHeader } from "@/components/business-header";
+import { PoweredBy } from "@/components/powered-by";
+import { computeAvailability, toPublicDays } from "@/lib/availability";
+import { allTimeZones } from "@/lib/countries";
+import { formatMoney } from "@/lib/money";
+import { examplePhone } from "@/lib/phone";
+import { dateKeyInZone } from "@/lib/time";
+import { loadAvailabilityInput, staffForService } from "@/server/availability";
+import type { BookingTarget } from "@/server/public";
+import { BookingFlow } from "./booking-flow";
+
+/** The service header and booking flow, shared by the public service page and single-use links. */
+export async function BookingPage({ target }: { target: BookingTarget }) {
+  const { business, service, link } = target;
+  await io();
+  const now = new Date();
+  const [people, input] = await Promise.all([
+    staffForService(db, business.id, service.id),
+    loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now),
+  ]);
+  const initialDays = toPublicDays(computeAvailability(input));
+
+  return (
+    <>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <BusinessHeader business={business} compact />
+        {link ? null : (
+          <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
+            <ArrowLeft size={16} /> Services
+          </Link>
+        )}
+      </div>
+      {link ? (
+        <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand">
+          <Link2 size={14} /> Private link{link.label ? ` · ${link.label}` : ""}. Works for one booking.
+        </p>
+      ) : null}
+      <h1 className="text-2xl font-extrabold tracking-[-0.01em]">{service.name}</h1>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] text-muted">
+        <span className="inline-flex items-center gap-1">
+          <Clock size={15} /> {service.durationMinutes} min
+        </span>
+        <span className="font-semibold text-ink">
+          {service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
+        </span>
+      </p>
+      {service.description ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
+      <div className="mt-6">
+        <BookingFlow
+          businessSlug={business.slug}
+          linkToken={link?.token ?? null}
+          timezone={business.timezone}
+          zones={allTimeZones()}
+          currency={business.currency}
+          contactMode={business.contactMode}
+          phonePlaceholder={examplePhone(business.country)}
+          allowPayAtVisit={business.allowPayAtVisit}
+          service={{
+            slug: service.slug,
+            name: service.name,
+            durationMinutes: service.durationMinutes,
+            priceMinor: service.priceMinor,
+            depositMinor: service.depositMinor,
+            kind: service.kind,
+            requiresApproval: service.requiresApproval,
+            questions: service.questions ?? [],
+          }}
+          staff={people.map((p) => ({ id: p.id, name: p.name }))}
+          initialDays={initialDays}
+        />
+      </div>
+      <PoweredBy show={business.plan === "free"} />
+    </>
+  );
+}

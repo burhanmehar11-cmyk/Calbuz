@@ -1,0 +1,1 @@
+ALTER TABLE "services" ALTER COLUMN "color" SET DEFAULT '#0A64F5';
