@@ -29,6 +29,13 @@
       "when": 1796989917033,
       "tag": "0003_service_color",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797003573076,
+      "tag": "0004_brand_indigo",
+      "breakpoints": true
     }
   ]
 }

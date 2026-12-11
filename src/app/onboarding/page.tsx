@@ -24,7 +24,7 @@ async function Gate() {
   const examples = Object.fromEntries(countries.map((c) => [c.code, examplePhone(c.code)]));
   return (
     <>
-      <h1 className="mb-1 text-2xl font-extrabold">Welcome, {user.name.split(" ")[0]}!</h1>
+      <h1 className="mb-1 text-2xl font-bold">Welcome, {user.name.split(" ")[0]}!</h1>
       <p className="mb-6 text-muted">Tell us about your business. You can change all of this later.</p>
       <BusinessForm
         countries={countries}

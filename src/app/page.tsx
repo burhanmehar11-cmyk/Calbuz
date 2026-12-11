@@ -193,7 +193,7 @@ export default function Home() {
         href="#timezones"
         className="group flex items-center justify-center gap-2 bg-ink px-4 py-2.5 text-center text-[13px] font-semibold text-white sm:text-sm"
       >
-        <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-ink">New</span>
+        <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-ink">New</span>
         Clients now see your times in their own time zone
         <ArrowRight size={15} className="shrink-0 transition-transform group-hover:translate-x-1" />
       </a>
@@ -213,10 +213,10 @@ export default function Home() {
                 </span>
                 Free for one person, forever
               </p>
-              <h1 className="mt-6 animate-fade-up text-[44px] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink [animation-delay:80ms] sm:text-[60px] lg:text-[68px]">
+              <h1 className="mt-6 animate-fade-up text-[44px] font-bold leading-[1.02] tracking-[-0.035em] text-ink [animation-delay:80ms] sm:text-[60px] lg:text-[68px]">
                 Get booked.
                 <br />
-                <span className="bg-gradient-to-r from-brand via-[#2f7dff] to-brand-dark bg-clip-text text-transparent">
+                <span className="text-brand">
                   Skip the <span className="whitespace-nowrap">back-and-forth.</span>
                 </span>
               </h1>
@@ -288,10 +288,10 @@ export default function Home() {
         {/* TIME ZONES */}
         <section id="timezones" className="relative scroll-mt-20 overflow-hidden bg-ink py-20 text-white sm:py-28">
           <div className="pointer-events-none absolute -right-40 -top-40 size-[520px] rounded-full bg-brand/30 blur-[120px]" />
-          <div className="pointer-events-none absolute -bottom-40 -left-40 size-[420px] rounded-full bg-accent/15 blur-[120px]" />
+          <div className="pointer-events-none absolute -bottom-40 -left-40 size-[420px] rounded-full bg-iris/20 blur-[120px]" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-2">
             <div data-reveal>
-              <p className="eyebrow inline-flex items-center gap-2 text-accent">
+              <p className="eyebrow inline-flex items-center gap-2 text-iris">
                 <Globe size={16} /> Worldwide by design
               </p>
               <h2 className="section-title text-white">Clients abroad see your hours in their time</h2>
@@ -306,7 +306,7 @@ export default function Home() {
                   "Confirmations and reminders in their time, with yours alongside",
                 ].map((x) => (
                   <li key={x} className="flex gap-2.5">
-                    <CircleCheck size={18} className="mt-0.5 shrink-0 text-accent" />
+                    <CircleCheck size={18} className="mt-0.5 shrink-0 text-iris" />
                     {x}
                   </li>
                 ))}
@@ -506,12 +506,12 @@ export default function Home() {
                   key={p.role}
                   data-reveal
                   style={delay(i * 90)}
-                  className="group flex flex-col rounded-[22px] border border-line bg-white p-6 hover:shadow-[0_18px_50px_rgb(11_37_69/0.10)]"
+                  className="group flex flex-col rounded-[22px] border border-line bg-white p-6 hover:shadow-[0_18px_50px_rgb(14_15_23/0.10)]"
                 >
                   <div className="flex items-center gap-3">
                     <Avatar name={p.face} size={60} />
                     <div>
-                      <p className="font-extrabold text-ink">{p.role}</p>
+                      <p className="font-bold text-ink">{p.role}</p>
                       <p className="text-xs text-muted">{p.place}</p>
                     </div>
                   </div>
@@ -538,13 +538,13 @@ export default function Home() {
               {STATS.map((s, i) => (
                 <div key={s.label} data-reveal style={delay(i * 80)} className="flex flex-col-reverse justify-end">
                   <dt className="mt-2 text-[15px] text-white/80">{s.label}</dt>
-                  <dd className="text-[48px] font-extrabold leading-none tracking-[-0.03em]">{s.value}</dd>
+                  <dd className="text-[48px] font-bold leading-none tracking-[-0.03em]">{s.value}</dd>
                 </div>
               ))}
             </dl>
 
             <div data-reveal className="mt-16 text-center">
-              <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-[30px]">
+              <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink sm:text-[30px]">
                 Works with the tools you already use
               </h2>
               <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
@@ -610,9 +610,9 @@ export default function Home() {
         <section className="px-5 pb-20 sm:pb-28">
           <div
             data-reveal
-            className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-[linear-gradient(120deg,#0650cc,#0a64f5,#2f7dff,#0b2545)] bg-[length:300%_300%] px-6 py-16 text-center text-white sm:py-20"
+            className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-brand px-6 py-16 text-center text-white sm:py-20"
           >
-            <div className="pointer-events-none absolute inset-0 animate-gradient bg-[linear-gradient(120deg,#0650cc,#0a64f5,#2f7dff,#0b2545)] bg-[length:300%_300%]" />
+            <CalendarTiles />
             <div className="pointer-events-none absolute left-8 top-8 hidden animate-float sm:block">
               <Avatar name="sophie" size={72} ring />
             </div>
@@ -625,7 +625,7 @@ export default function Home() {
             <div className="pointer-events-none absolute bottom-10 right-[14%] hidden animate-float lg:block">
               <Avatar name="aisha" size={56} ring />
             </div>
-            <h2 className="relative mx-auto max-w-2xl text-[34px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[48px]">
+            <h2 className="relative mx-auto max-w-2xl text-[34px] font-bold leading-tight tracking-[-0.03em] sm:text-[48px]">
               Your next client is looking for a time
             </h2>
             <p className="relative mt-4 text-lg text-white/80">Set up your booking page in five minutes. Free, no card.</p>
@@ -654,7 +654,7 @@ export default function Home() {
           </div>
           {FOOTER.map((col) => (
             <nav key={col.h} aria-label={col.h}>
-              <p className="text-sm font-extrabold text-ink">{col.h}</p>
+              <p className="text-sm font-bold text-ink">{col.h}</p>
               <ul className="mt-4 space-y-2.5 text-sm text-muted">
                 {col.l.map(([label, href]) => (
                   <li key={label}>
@@ -685,5 +685,25 @@ function FeatureIcon({ icon: Icon }: { icon: typeof Globe }) {
     <span className="inline-flex size-11 items-center justify-center rounded-[12px] bg-tint text-brand">
       <Icon size={21} />
     </span>
+  );
+}
+
+/**
+ * The brand's calendar grid: the square from the C, repeated, each corner
+ * rounded by a quarter of its width. Faded out behind the centred text.
+ */
+function CalendarTiles() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 size-full [mask-image:radial-gradient(ellipse_at_center,transparent_30%,black_75%)]"
+    >
+      <defs>
+        <pattern id="cb-tiles" width="136" height="136" patternUnits="userSpaceOnUse" x="-20" y="-28">
+          <rect x="8" y="8" width="120" height="120" rx="30" fill="none" stroke="rgb(255 255 255 / 0.18)" strokeWidth="1.5" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#cb-tiles)" />
+    </svg>
   );
 }

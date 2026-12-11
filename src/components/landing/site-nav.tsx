@@ -73,7 +73,7 @@ export function SiteNav() {
   return (
     <header
       className={`sticky top-0 z-40 transition-[background,box-shadow] duration-300 ${
-        scrolled || mobile ? "bg-white/90 shadow-[0_1px_0_rgb(11_37_69/0.08)] backdrop-blur-md" : "bg-transparent"
+        scrolled || mobile ? "bg-white/90 shadow-[0_1px_0_rgb(14_15_23/0.08)] backdrop-blur-md" : "bg-transparent"
       }`}
     >
       <div ref={ref} className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5">
@@ -95,7 +95,7 @@ export function SiteNav() {
               </button>
               {open === m.label ? (
                 <div className="absolute left-1/2 top-full w-[560px] -translate-x-1/2 pt-3">
-                  <div className="grid animate-pop grid-cols-2 gap-1 rounded-[20px] border border-line bg-white p-3 shadow-[0_24px_60px_rgb(11_37_69/0.16)]">
+                  <div className="grid animate-pop grid-cols-2 gap-1 rounded-[20px] border border-line bg-white p-3 shadow-[0_24px_60px_rgb(14_15_23/0.16)]">
                     {m.items.map(({ icon: Icon, title, body, href }) => (
                       <a
                         key={title}

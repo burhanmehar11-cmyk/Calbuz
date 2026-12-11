@@ -10,7 +10,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[28px] font-extrabold tracking-[-0.01em]">{title}</h1>
+        <h1 className="text-[28px] font-bold tracking-[-0.01em]">{title}</h1>
         {subtitle ? <p className="mt-0.5 text-muted">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}

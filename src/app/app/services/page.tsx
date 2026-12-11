@@ -61,7 +61,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
           <OneTimeLinkForm services={list.map((s) => ({ id: s.id, name: s.name }))} origin={origin} />
         )}
         <section className="mt-8">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-extrabold">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
             <Link2 size={18} /> Unused one-time links
           </h2>
           {openLinks.length === 0 ? (
@@ -75,7 +75,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
                 const url = appUrl(`/s/${l.token}`);
                 return (
                   <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: service?.color ?? "#0A64F5" }} />
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: service?.color ?? "#3B35E1" }} />
                     <div className="min-w-0 flex-1">
                       <p className="font-bold text-ink">
                         {service?.name ?? "Service"}
@@ -138,11 +138,11 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
     <>
       {tabs}
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-line bg-white p-4">
-        <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-base font-extrabold text-white">
+        <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-base font-bold text-white">
           {initials(business.name)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-extrabold text-ink">{business.name}</p>
+          <p className="font-bold text-ink">{business.name}</p>
           <p className="truncate text-sm text-muted">{appUrl(pagePath).replace(/^https?:\/\//, "")}</p>
         </div>
         <div className="flex gap-2">
@@ -155,7 +155,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
 
       {list.length === 0 ? (
         <div className="rounded-[16px] border border-dashed border-line bg-white p-10 text-center">
-          <p className="text-lg font-extrabold">Add what you offer</p>
+          <p className="text-lg font-bold">Add what you offer</p>
           <p className="mt-1 text-muted">A haircut, a consultation, a class. Clients pick one, then a time.</p>
           <Link href="/app/services/new" className="btn-primary mt-5">
             <Plus size={16} /> New service

@@ -8,7 +8,7 @@ export function BusinessAvatar({ name, size = 56 }: { name: string; size?: numbe
     .join("");
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand font-extrabold text-white"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
       aria-hidden="true"
     >
@@ -22,7 +22,7 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
     <div className="flex items-center gap-3">
       <BusinessAvatar name={business.name} size={compact ? 40 : 56} />
       <div className="min-w-0">
-        <p className={`${compact ? "text-base" : "text-xl"} truncate font-extrabold`}>{business.name}</p>
+        <p className={`${compact ? "text-base" : "text-xl"} truncate font-bold`}>{business.name}</p>
         {!compact && business.address ? <p className="truncate text-sm text-muted">{business.address}</p> : null}
       </div>
     </div>

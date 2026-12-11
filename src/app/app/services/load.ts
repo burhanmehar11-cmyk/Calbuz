@@ -34,7 +34,7 @@ export async function serviceFormValues(
       active: true,
       locationKind: "in_person",
       locationDetail: "",
-      color: "#0A64F5",
+      color: "#3B35E1",
       staffIds: [],
       questions: [],
     };

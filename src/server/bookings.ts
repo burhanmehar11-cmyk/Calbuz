@@ -123,7 +123,7 @@ export async function createOnlineBooking(args: {
       now,
     );
     const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);
-    if (!pick.ok) throw new BookingError("slot_taken", "That time was just booked. Pick another?");
+    if (!pick.ok) throw new BookingError("slot_taken", "Someone just took that time. Please choose another.");
 
     const client = await upsertClient(tx, business.id, args.client);
     const [booking] = await tx
@@ -204,7 +204,9 @@ export async function createFrontDeskBooking(args: {
     if (free === undefined) {
       throw new BookingError(
         "slot_taken",
-        args.staffId ? "That person is busy then. Pick another time or person." : "Everyone is busy then. Pick another time.",
+        args.staffId
+          ? "Someone just took that time with this person. Please choose another time or person."
+          : "Someone just took that time. Please choose another.",
       );
     }
 

@@ -127,7 +127,7 @@ async function Apps() {
                     <span className="badge bg-canvas text-muted">Coming soon</span>
                   )}
                 </div>
-                <h3 className="mt-4 font-extrabold text-ink">{a.name}</h3>
+                <h3 className="mt-4 font-bold text-ink">{a.name}</h3>
                 <p className="mt-1 flex-1 text-sm leading-relaxed text-muted">{a.body}</p>
                 {a.href ? (
                   <Link href={a.href} className="btn-secondary btn-sm mt-4 self-start">

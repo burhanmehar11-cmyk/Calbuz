@@ -39,7 +39,7 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
           <Link2 size={14} /> Private link{link.label ? ` · ${link.label}` : ""}. Works for one booking.
         </p>
       ) : null}
-      <h1 className="text-2xl font-extrabold tracking-[-0.01em]">{service.name}</h1>
+      <h1 className="text-2xl font-bold tracking-[-0.01em]">{service.name}</h1>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] text-muted">
         <span className="inline-flex items-center gap-1">
           <Clock size={15} /> {service.durationMinutes} min

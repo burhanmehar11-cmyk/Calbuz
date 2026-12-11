@@ -107,7 +107,7 @@ export function Lifecycle() {
                 setCycle((c) => c + 1);
               }}
               className={`relative overflow-hidden rounded-[14px] px-1 pb-3 pt-3 text-center transition-colors sm:px-3 sm:text-left ${
-                on ? "bg-white shadow-[0_8px_24px_rgb(11_37_69/0.08)]" : "hover:bg-white/60"
+                on ? "bg-white shadow-[0_8px_24px_rgb(14_15_23/0.08)]" : "hover:bg-white/60"
               }`}
             >
               <span className="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-2">
@@ -141,13 +141,13 @@ export function Lifecycle() {
       <div
         id="lifecycle-panel"
         role="tabpanel"
-        className="mt-6 grid items-center gap-8 rounded-[24px] bg-white p-6 shadow-[0_8px_30px_rgb(11_37_69/0.06)] sm:p-10 md:grid-cols-2"
+        className="mt-6 grid items-center gap-8 rounded-[24px] bg-white p-6 shadow-[0_8px_30px_rgb(14_15_23/0.06)] sm:p-10 md:grid-cols-2"
       >
         <div key={`t-${active}`} className="animate-fade-up">
           <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand">
             Step {active + 1} of {TABS.length}
           </p>
-          <h3 className="mt-2 text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-[28px]">{tab.heading}</h3>
+          <h3 className="mt-2 text-2xl font-bold tracking-[-0.02em] text-ink sm:text-[28px]">{tab.heading}</h3>
           <p className="mt-3 text-[17px] leading-relaxed text-muted">{tab.body}</p>
         </div>
         <div key={`p-${active}`} className="animate-fade-up rounded-[18px] bg-canvas p-5 sm:p-6">
@@ -236,7 +236,7 @@ function Panel({ k }: { k: (typeof TABS)[number]["key"] }) {
           <div className="rounded-[12px] border border-line bg-white p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="font-bold text-ink">Deposit for Signature facial</span>
-              <span className="font-extrabold text-ink">$10.00</span>
+              <span className="font-bold text-ink">$10.00</span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-tint">
               <span className="block h-full w-full origin-left animate-[progress_1.4s_ease-out_both] bg-success" />

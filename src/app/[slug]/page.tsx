@@ -47,7 +47,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
       <BusinessHeader business={business} />
       {business.description ? <p className="mt-4 text-[15px] text-muted">{business.description}</p> : null}
 
-      <h1 className="mt-8 mb-3 text-lg font-extrabold">Pick a service</h1>
+      <h1 className="mt-8 mb-3 text-lg font-bold">Pick a service</h1>
       {services.length === 0 ? (
         <p className="card p-5 text-muted">No services are open for booking yet. Please check back soon.</p>
       ) : (

@@ -137,7 +137,7 @@ export function MobileBarView({ pathname = "" }: { pathname?: string }) {
           <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={() => setMore(false)} />
           <div className="absolute inset-x-0 bottom-0 animate-fade-up rounded-t-[24px] bg-white p-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
             <div className="mb-3 flex items-center justify-between px-1">
-              <p className="font-extrabold">More</p>
+              <p className="font-bold">More</p>
               <button type="button" onClick={() => setMore(false)} className="btn-ghost btn-sm" aria-label="Close">
                 <X size={18} />
               </button>

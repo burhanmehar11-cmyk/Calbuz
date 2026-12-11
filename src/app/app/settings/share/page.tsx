@@ -40,7 +40,7 @@ async function Share() {
   const inline = `<iframe src="${page}" title="Book with ${business.name}"
   style="width:100%;min-height:720px;border:0" loading="lazy"></iframe>`;
   const button = `<a href="${page}" target="_blank" rel="noopener"
-  style="display:inline-block;padding:12px 22px;border-radius:999px;background:#0A64F5;color:#fff;font:600 16px sans-serif;text-decoration:none">
+  style="display:inline-block;padding:12px 22px;border-radius:12px;background:#3B35E1;color:#fff;font:700 16px sans-serif;text-decoration:none">
   Book now
 </a>`;
   const signature = `<a href="${page}">Book a time with me</a>`;

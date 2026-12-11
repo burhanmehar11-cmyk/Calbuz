@@ -72,8 +72,8 @@ export function BookingCard({
     <Root className={bare ? "" : `card overflow-hidden ${cancelled ? "opacity-60" : ""}`}>
       <div className="flex gap-3 p-4">
         <div className={bare ? "hidden" : "w-20 shrink-0"}>
-          <p className="text-[17px] font-extrabold leading-tight">{formatTime(booking.startAt, tz)}</p>
-          <p className="text-xs text-muted">to {formatTime(booking.endAt, tz)}</p>
+          <p className="font-mono text-[16px] font-medium leading-tight">{formatTime(booking.startAt, tz)}</p>
+          <p className="font-mono text-xs text-muted">to {formatTime(booking.endAt, tz)}</p>
           {showDate ? <p className="mt-1 text-xs font-semibold text-brand">{formatDate(booking.startAt, tz)}</p> : null}
         </div>
         {bare ? null : <span className="w-1 shrink-0 rounded-full" style={{ background: service.color }} />}

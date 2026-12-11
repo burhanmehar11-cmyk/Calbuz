@@ -131,3 +131,25 @@ export function parseTimeToMinutes(value: string): number | null {
 export function minutesToInputValue(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
+
+/** "Karachi, UTC+5" for a zone at a given moment (the offset can change with daylight saving). */
+export function zoneLabel(instant: Date, timeZone: string): string {
+  const city = (timeZone.split("/").pop() ?? timeZone).replace(/_/g, " ");
+  const offset =
+    new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+      .formatToParts(instant)
+      .find((p) => p.type === "timeZoneName")?.value ?? "";
+  const utc = offset === "GMT" || offset === "" ? "UTC" : offset.replace("GMT", "UTC");
+  return `${city}, ${utc}`;
+}
+
+/** "Wednesday, January 13, 2027": the full date for confirmations. */
+export function formatLongDate(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone,
+  }).format(instant);
+}

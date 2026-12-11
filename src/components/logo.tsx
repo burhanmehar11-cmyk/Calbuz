@@ -1,54 +1,94 @@
-import { useId } from "react";
-
 /**
- * CalBuz mark: a rounded tile holding an open "C" ring with one accent dot
- * in its opening, the booked moment. Two colours, no detail lost at 16px.
+ * CalBuz logo, drawn from the brand kit artwork (CalBuz-C.svg).
+ *
+ * The C is 480 × 448 units. Its separate square (144 units, one unit "x")
+ * is a booked time: it sits a quarter of its height below the top of the C
+ * with a 22-unit gap to the upper arm. Don't redraw or restretch it.
+ *
+ * Colours follow the brand book: Indigo C with Ink lettering on light
+ * surfaces, Iris C with white lettering on dark ones, all white on Indigo.
  */
-export function LogoMark({ size = 32, onDark = false }: { size?: number; onDark?: boolean }) {
-  // Unique per instance: a gradient defined inside a hidden copy (e.g. the
-  // desktop sidebar on phones) would otherwise leave visible copies blank.
-  const id = `cb-tile-${useId().replace(/:/g, "")}`;
+
+const C_PATH =
+  "M164 0H277C297.4 0 314 16.6 314 37V84C314 104.4 297.4 121 277 121H199C158.7 121 126 153.7 126 194V253C126 293.3 158.7 326 199 326H292C319 326 337.5 311 347 288C351.6 276.8 360 271 372 271H456C470.8 271 481 282.2 480 297C473.8 381.3 402.6 448 316 448H164C73.43 448 0 374.57 0 284V164C0 73.43 73.43 0 164 0Z";
+
+export type LogoTone = "light" | "dark" | "reversed" | "mono";
+
+const MARK_FILL: Record<LogoTone, string> = {
+  light: "#3B35E1", // Indigo
+  dark: "#AAA6FF", // Iris
+  reversed: "#FFFFFF",
+  mono: "#0E0F17", // Ink
+};
+
+const WORD_CLASS: Record<LogoTone, string> = {
+  light: "text-ink",
+  dark: "text-white",
+  reversed: "text-white",
+  mono: "text-ink",
+};
+
+/** The standalone C. `size` is its height in px; keep it at 24 or more on screen. */
+export function LogoMark({
+  size = 32,
+  tone = "light",
+  title,
+}: {
+  size?: number;
+  tone?: LogoTone;
+  /** Set when the C stands alone with no visible name next to it. */
+  title?: string;
+}) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="shrink-0">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={onDark ? "#FFFFFF" : "#2F7DFF"} />
-          <stop offset="1" stopColor={onDark ? "#EAF1FF" : "#0650CC"} />
-        </linearGradient>
-      </defs>
-      <rect width="48" height="48" rx="13" fill={`url(#${id})`} />
-      <path
-        d="M31.66 17.57 A10 10 0 1 0 31.66 30.43"
-        fill="none"
-        stroke={onDark ? "#0A64F5" : "#FFFFFF"}
-        strokeWidth="5.5"
-        strokeLinecap="round"
-      />
-      <circle cx="35.6" cy="24" r="3.3" fill="#FFB020" />
+    <svg
+      width={(size * 480) / 448}
+      height={size}
+      viewBox="0 0 480 448"
+      className="shrink-0"
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+    >
+      <g fill={MARK_FILL[tone]}>
+        <path d={C_PATH} />
+        <rect x="336" y="36" width="144" height="144" rx="36" />
+      </g>
     </svg>
   );
 }
 
-/** Wordmark: "cal" in the UI sans, "buz" in an italic display serif. */
-export function Wordmark({ size = 22, onDark = false }: { size?: number; onDark?: boolean }) {
+/** "CalBuz" lettering in DM Sans Bold. Always one word, capital C and B. */
+export function Wordmark({ size = 24, tone = "light" }: { size?: number; tone?: LogoTone }) {
   return (
-    <span className="inline-flex items-baseline leading-none" style={{ fontSize: size }} aria-hidden="true">
-      <span className={`font-extrabold tracking-[-0.045em] ${onDark ? "text-white" : "text-ink"}`}>cal</span>
-      <span
-        className={`font-display italic tracking-[-0.01em] ${onDark ? "text-[#9CC2FF]" : "text-brand"}`}
-        style={{ fontSize: "1.22em", marginLeft: "0.02em" }}
-      >
-        buz
-      </span>
+    <span
+      className={`font-sans font-bold leading-none tracking-[-0.045em] ${WORD_CLASS[tone]}`}
+      style={{ fontSize: size }}
+      aria-hidden="true"
+    >
+      CalBuz
     </span>
   );
 }
 
-export function Logo({ size = 28, onDark = false }: { size?: number; onDark?: boolean }) {
+/**
+ * The horizontal logo. `size` is the height of the C; the lettering and the
+ * gap scale from it, so the proportions never change.
+ */
+export function Logo({
+  size = 28,
+  tone,
+  onDark = false,
+}: {
+  size?: number;
+  tone?: LogoTone;
+  /** Shorthand for tone="dark". */
+  onDark?: boolean;
+}) {
+  const t = tone ?? (onDark ? "dark" : "light");
   return (
-    <span className="inline-flex items-center gap-2" aria-label="CalBuz">
-      <LogoMark size={size} onDark={onDark} />
-      <Wordmark size={size * 0.8} onDark={onDark} />
+    <span role="img" aria-label="CalBuz" className="inline-flex items-center" style={{ gap: size * 0.15 }}>
+      <LogoMark size={size} tone={t} />
+      <Wordmark size={size * 1.1} tone={t} />
     </span>
   );
 }

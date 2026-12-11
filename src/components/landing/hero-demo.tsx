@@ -47,9 +47,9 @@ export function HeroDemo() {
   return (
     <div className="relative mx-auto w-full max-w-[460px]" aria-label="Animated preview of a client booking" role="img">
       {/* soft glow */}
-      <div className="absolute -inset-10 -z-10 rounded-full bg-gradient-to-br from-brand/25 via-tint to-accent/20 blur-3xl" />
+      <div className="absolute -inset-10 -z-10 rounded-full bg-gradient-to-br from-brand/25 via-tint to-iris/30 blur-3xl" />
 
-      <div className="relative overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_30px_80px_rgb(11_37_69/0.18)]">
+      <div className="relative overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_30px_80px_rgb(14_15_23/0.18)]">
         {/* header */}
         <div className="flex items-center gap-3 border-b border-line px-5 py-4">
           <Avatar name="aisha" size={40} />
@@ -78,7 +78,7 @@ export function HeroDemo() {
                         }`}
                       >
                         <span className="block text-[11px] font-semibold opacity-80">{x.d}</span>
-                        <span className="block text-lg font-extrabold leading-tight">{x.n}</span>
+                        <span className="block text-lg font-bold leading-tight">{x.n}</span>
                       </div>
                     );
                   })}
@@ -89,10 +89,11 @@ export function HeroDemo() {
                     return (
                       <div
                         key={t}
-                        className={`relative rounded-full border py-2 text-center text-sm font-semibold transition-all duration-300 ${
-                          active ? "scale-[1.04] border-brand bg-brand text-white shadow-lg shadow-brand/30" : "border-line text-ink"
+                        className={`relative rounded-[12px] py-2 text-center font-mono text-sm transition-all duration-300 ${
+                          active ? "border-2 border-brand bg-tint text-brand" : "border border-edge/60 text-ink"
                         }`}
                       >
+                        {active ? <Check size={13} strokeWidth={2.5} className="-mt-0.5 mr-1 inline" aria-hidden /> : null}
                         {t}
                         {active ? (
                           <MousePointer2
@@ -125,7 +126,7 @@ export function HeroDemo() {
                   <p className="mb-1 text-xs font-semibold text-ink">Your skin type</p>
                   <div className="rounded-[10px] border border-line px-3 py-2 text-[15px] text-ink">Combination</div>
                 </div>
-                <div className="rounded-full bg-brand py-2.5 text-center text-sm font-bold text-white">Confirm booking</div>
+                <div className="rounded-[12px] bg-brand py-2.5 text-center text-sm font-bold text-white">Confirm booking</div>
               </div>
             )
           ) : (
@@ -136,7 +137,7 @@ export function HeroDemo() {
                   <Check size={32} strokeWidth={3} />
                 </span>
               </span>
-              <p className="mt-4 text-xl font-extrabold text-ink">You&rsquo;re booked, Sara!</p>
+              <p className="mt-4 text-xl font-bold text-ink">You&rsquo;re booked, Sara!</p>
               <p className="mt-1 text-sm text-muted">Thu, 17 Dec at 1:00 PM · invite sent</p>
               <div className="mt-4 flex items-center gap-2 text-xs text-muted">
                 <AvatarStack names={["james", "nadia", "claire"]} size={24} />

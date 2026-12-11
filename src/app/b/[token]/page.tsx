@@ -6,7 +6,7 @@ import { CalendarPlus, CheckCircle2, Hourglass, MapPin, XCircle } from "lucide-r
 import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
-import { formatDate, formatTime } from "@/lib/time";
+import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { getBookingByToken, hasEnded } from "@/server/bookings";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
@@ -48,13 +48,13 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         ) : (
           <CheckCircle2 className="mx-auto text-success" size={48} />
         )}
-        <h1 className="mt-3 text-2xl font-extrabold">
+        <h1 className="mt-3 text-2xl font-bold">
           {cancelled
             ? "This booking is cancelled"
             : pending
               ? "Request sent!"
               : isNew
-                ? `You're booked! See you ${formatDate(booking.startAt, tz).split(",")[0]} at ${formatTime(booking.startAt, tz)}.`
+                ? `You’re booked for ${formatLongDate(booking.startAt, tz)} at ${formatTime(booking.startAt, tz)} (${zoneLabel(booking.startAt, tz)}).`
                 : "Your booking"}
         </h1>
         {pending ? (
@@ -76,7 +76,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             <dd className="text-right font-semibold">
               {formatDate(booking.startAt, tz)}, {formatTime(booking.startAt, tz)}
               <span className="block text-xs font-normal text-muted">
-                {tz.replace(/_/g, " ")}
+                <span className="font-mono">{zoneLabel(booking.startAt, tz)}</span>
                 {otherZone ? ` · ${formatTime(booking.startAt, business.timezone)} for ${business.name}` : ""}
               </span>
             </dd>

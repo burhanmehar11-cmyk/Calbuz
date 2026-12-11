@@ -109,7 +109,7 @@ function ServiceCard({ s, origin, flash }: { s: ServiceCardData; origin: string;
 
   return (
     <li
-      className={`group flex flex-col overflow-hidden rounded-[16px] border border-line bg-white transition-shadow hover:shadow-[0_12px_32px_rgb(11_37_69/0.08)] ${
+      className={`group flex flex-col overflow-hidden rounded-[16px] border border-line bg-white transition-shadow hover:shadow-[0_12px_32px_rgb(14_15_23/0.08)] ${
         active ? "" : "bg-canvas/60"
       }`}
     >
@@ -117,7 +117,7 @@ function ServiceCard({ s, origin, flash }: { s: ServiceCardData; origin: string;
       <div className="flex-1 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className={`truncate text-[17px] font-extrabold ${active ? "text-ink" : "text-muted"}`}>{s.name}</h3>
+            <h3 className={`truncate text-[17px] font-bold ${active ? "text-ink" : "text-muted"}`}>{s.name}</h3>
             <p className="mt-0.5 text-sm text-muted">{s.meta}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">

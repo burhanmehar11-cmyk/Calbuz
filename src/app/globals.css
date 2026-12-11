@@ -1,25 +1,33 @@
 @import "tailwindcss";
 
-/* CalBuz tokens: navy and bright blue on white, the category's familiar look,
-   with our own values. Change colours here only. */
+/* CalBuz tokens, from the brand book (identity guidelines 1.0).
+   Indigo carries the brand on light surfaces; Iris is the C and actions on
+   dark ones. Accent amber is kept only for "needs attention" states.
+   Change colours here only. */
 @theme {
-  --color-brand: #0a64f5;
-  --color-brand-dark: #0650cc;
-  --color-ink: #0b2545;
+  --color-brand: #3b35e1; /* Indigo: primary C, actions, focus ring */
+  --color-brand-dark: #2c26c4; /* Indigo, pressed/hover */
+  --color-iris: #aaa6ff; /* Iris: the C and actions on dark surfaces */
+  --color-iris-soft: #c7c4ff; /* Selected time text on dark */
+  --color-ink: #0e0f17; /* Lettering and dark backgrounds */
+  --color-ink-card: #1a1b29; /* Card surface on dark */
   --color-accent: #ffb020;
-  --color-canvas: #f7f9fc;
-  --color-tint: #eaf1ff;
+  --color-canvas: #f6f7fc; /* Page background */
+  --color-tint: #ecebff; /* Selected time background */
   --color-success: #12805c;
   --color-alert: #d92d20;
   --color-whatsapp: #25d366;
-  --color-line: #e3e8ef;
-  --color-muted: #5a6b85;
+  --color-line: #dcdde9; /* Decorative divider */
+  --color-edge: #8689a1; /* Interactive border */
+  --color-muted: #56596d; /* Secondary text */
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  /* DM Sans: body 400, headings, dates and actions 700.
+     DM Mono: time slots, time zones and technical labels. */
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-urdu: var(--font-naskh), "Noto Naskh Arabic", serif;
-  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
 
-  --radius-card: 12px;
+  --radius-card: 16px;
 
   /* Landing page motion */
   --animate-float: float 7s ease-in-out infinite;
@@ -59,11 +67,17 @@
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
   }
-  --shadow-soft: 0 1px 2px rgb(11 37 69 / 0.06), 0 4px 16px rgb(11 37 69 / 0.06);
+  --shadow-soft: 0 1px 2px rgb(14 15 23 / 0.05), 0 4px 16px rgb(14 15 23 / 0.05);
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Focus: a 3px ring with a 4px gap, visible as guests move between controls. */
+:where(a, button, summary, [role="option"], [tabindex]):focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 4px;
 }
 
 body {
@@ -79,7 +93,7 @@ body {
 }
 
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] px-5 text-[15px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-brand text-white hover:bg-brand-dark;
@@ -100,10 +114,10 @@ body {
   @apply min-h-9 px-3.5 text-sm;
 }
 @utility card {
-  @apply rounded-[12px] border border-line bg-white shadow-soft;
+  @apply rounded-[16px] border border-line bg-white shadow-soft;
 }
 @utility field {
-  @apply block w-full rounded-[10px] border border-line bg-white px-3.5 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20;
+  @apply block w-full rounded-[12px] border border-edge/60 bg-white px-3.5 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20;
 }
 @utility label {
   @apply mb-1.5 block text-sm font-semibold text-ink;
@@ -118,13 +132,13 @@ body {
   @apply text-sm font-bold uppercase tracking-[0.1em];
 }
 @utility section-title {
-  @apply mt-3 text-[34px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[44px];
+  @apply mt-3 text-[34px] font-bold leading-tight tracking-[-0.03em] sm:text-[44px];
 }
 @utility bento {
-  @apply rounded-[24px] border border-line bg-white p-6 transition-shadow hover:shadow-[0_18px_50px_rgb(11_37_69/0.08)] sm:p-7;
+  @apply rounded-[24px] border border-line bg-white p-6 transition-shadow hover:shadow-[0_18px_50px_rgb(14_15_23/0.08)] sm:p-7;
 }
 @utility bento-title {
-  @apply mt-4 text-xl font-extrabold tracking-[-0.02em] text-ink;
+  @apply mt-4 text-xl font-bold tracking-[-0.02em] text-ink;
 }
 @utility bento-body {
   @apply mt-2 text-[15px] leading-relaxed text-muted;

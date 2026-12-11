@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CalendarDays, Clock, Globe, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Globe, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { formatMoney } from "@/lib/money";
-import { dateKeyInZone, dateKeyParts, formatDateKey, formatTime } from "@/lib/time";
+import { dateKeyInZone, dateKeyParts, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
@@ -137,10 +137,10 @@ export function BookingFlow(props: Props) {
           <p className="font-bold">{service.name}</p>
           <p className="mt-1 flex items-center gap-2 text-[15px]">
             <CalendarDays size={16} className="text-brand" />
-            {formatDateKey(dateKeyInZone(start, viewTz))} at {time(selectedStart)}
+            {formatDateKey(dateKeyInZone(start, viewTz))} at <span className="font-mono">{time(selectedStart)}</span>
           </p>
           <p className="mt-1 text-sm text-muted">
-            {viewTz.replace(/_/g, " ")}
+            <span className="font-mono">{zoneLabel(start, viewTz)}</span>
             {staffId ? ` · with ${staff.find((s) => s.id === staffId)?.name}` : ""}
           </p>
         </div>
@@ -226,7 +226,7 @@ export function BookingFlow(props: Props) {
                   setStaffId(s.id);
                   void load(null, s.id, false);
                 }}
-                className={`btn-sm btn ${staffId === s.id ? "bg-brand text-white" : "border border-line bg-white text-ink"}`}
+                className={`btn-sm btn ${staffId === s.id ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-white text-ink hover:border-brand"}`}
                 aria-pressed={staffId === s.id}
               >
                 {s.name}
@@ -236,8 +236,8 @@ export function BookingFlow(props: Props) {
         </div>
       ) : null}
 
-      <p className="label">Pick a date</p>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="listbox" aria-label="Dates">
+      <h2 className="mb-3 text-2xl font-bold tracking-[-0.03em]">Pick a time.</h2>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="listbox" aria-label="Dates">
         {shownDays.map((d) => {
           const parts = dateKeyParts(d.date);
           const open = d.slots.length > 0;
@@ -257,12 +257,12 @@ export function BookingFlow(props: Props) {
                 active
                   ? "border-brand bg-brand text-white"
                   : open
-                    ? "border-line bg-white hover:border-brand"
+                    ? "border-line bg-canvas hover:border-brand"
                     : "border-transparent bg-transparent text-muted/50"
               }`}
             >
-              <span className="text-xs font-semibold">{parts.weekday}</span>
-              <span className="text-xl font-extrabold leading-tight">{parts.day}</span>
+              <span className="text-xs">{parts.weekday}</span>
+              <span className="text-xl font-bold leading-tight">{parts.day}</span>
               <span className="text-xs">{parts.month}</span>
             </button>
           );
@@ -292,7 +292,7 @@ export function BookingFlow(props: Props) {
         ) : day ? (
           <>
             <p className="label flex items-center gap-1.5">
-              <Clock size={16} /> {formatDateKey(day.date)}
+              <Clock size={16} aria-hidden /> {formatDateKey(day.date)}
             </p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {day.slots.map((s) => {
@@ -302,13 +302,17 @@ export function BookingFlow(props: Props) {
                     key={s.start}
                     type="button"
                     onClick={() => setSelectedStart(s.start)}
-                    className={`min-h-11 rounded-full border text-[15px] font-semibold transition-colors ${
-                      active ? "border-brand bg-brand text-white" : "border-line bg-white hover:border-brand hover:bg-tint"
+                    aria-pressed={active}
+                    className={`min-h-11 rounded-[12px] font-mono text-[15px] transition-colors ${
+                      active
+                        ? "border-2 border-brand bg-tint text-brand"
+                        : "border border-edge/70 bg-white text-ink hover:border-brand"
                     }`}
                   >
+                    {active ? <Check size={15} strokeWidth={2.5} className="-mt-0.5 mr-1.5 inline" aria-hidden /> : null}
                     {time(s.start)}
                     {service.kind === "group" ? (
-                      <span className={`block text-[11px] font-medium ${active ? "text-white/80" : "text-muted"}`}>
+                      <span className="block font-sans text-[11px] text-muted">
                         {s.seatsLeft} left
                       </span>
                     ) : null}
@@ -326,7 +330,7 @@ export function BookingFlow(props: Props) {
             id="viewTz"
             value={viewTz}
             onChange={setViewTz}
-            className="field w-auto max-w-56 py-1.5 text-sm"
+            className="field w-auto max-w-56 py-1.5 font-mono text-sm"
           />
           <div className="ml-auto inline-flex rounded-full border border-line bg-white p-0.5" role="group" aria-label="Clock">
             {[true, false].map((h) => (
@@ -351,7 +355,7 @@ export function BookingFlow(props: Props) {
           disabled={!selectedStart}
           onClick={() => setStep("details")}
         >
-          {selectedStart ? `Next: ${time(selectedStart)}` : "Pick a time"}
+          Continue <ArrowRight size={18} aria-hidden />
         </button>
       </div>
     </div>

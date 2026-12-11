@@ -13,7 +13,7 @@ async function SingleUse({ params }: { params: PageProps<"/s/[token]">["params"]
     return (
       <div className="card p-6 text-center">
         <LinkIcon className="mx-auto mb-3 text-muted" />
-        <h1 className="text-xl font-extrabold">This link has been used</h1>
+        <h1 className="text-xl font-bold">This link has been used</h1>
         <p className="mt-2 text-muted">Single-use booking links work once. Ask the business for a new one.</p>
       </div>
     );

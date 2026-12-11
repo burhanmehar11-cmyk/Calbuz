@@ -44,7 +44,7 @@ function Tile({ label, value, children }: { label: string; value: string; childr
   return (
     <div className="rounded-[16px] border border-line bg-white p-5">
       <p className="text-sm font-semibold text-muted">{label}</p>
-      <p className="mt-1.5 text-[30px] font-extrabold leading-none tracking-[-0.02em] text-ink tabular-nums">{value}</p>
+      <p className="mt-1.5 text-[30px] font-bold leading-none tracking-[-0.02em] text-ink tabular-nums">{value}</p>
       <div className="mt-2 min-h-4">{children}</div>
     </div>
   );
@@ -53,7 +53,7 @@ function Tile({ label, value, children }: { label: string; value: string; childr
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-[16px] border border-line bg-white p-5 sm:p-6">
-      <h2 className="font-extrabold text-ink">{title}</h2>
+      <h2 className="font-bold text-ink">{title}</h2>
       {subtitle ? <p className="text-sm text-muted">{subtitle}</p> : null}
       <div className="mt-5">{children}</div>
     </section>

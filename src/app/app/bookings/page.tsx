@@ -135,9 +135,9 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
                     <li key={booking.id}>
                       <details className="group" open={view === "pending"}>
                         <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 hover:bg-canvas/60 [&::-webkit-details-marker]:hidden">
-                          <span className="hidden w-44 shrink-0 items-center gap-2.5 whitespace-nowrap sm:flex">
+                          <span className="hidden w-52 shrink-0 items-center gap-2.5 whitespace-nowrap sm:flex">
                             <span className="size-3 shrink-0 rounded-full" style={{ background: service.color }} />
-                            <span className="text-sm font-semibold text-ink tabular-nums">
+                            <span className="font-mono text-[13px] font-medium text-ink">
                               {formatTime(booking.startAt, tz)} – {formatTime(booking.endAt, tz)}
                             </span>
                           </span>
@@ -160,7 +160,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
                             <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
                           </span>
                         </summary>
-                        <div className="border-t border-dashed border-line bg-canvas/40 sm:pl-[12rem]">
+                        <div className="border-t border-dashed border-line bg-canvas/40 sm:pl-[14rem]">
                           <BookingCard
                             item={item}
                             business={business}

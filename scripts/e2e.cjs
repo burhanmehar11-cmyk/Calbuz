@@ -35,14 +35,14 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   const chosen = (await timeBtn.innerText()).trim();
   await timeBtn.click();
   await p.screenshot({ path: SHOTS + "/2-times.png", fullPage: true });
-  await p.getByRole("button", { name: /^Next:/ }).click();
+  await p.getByRole("button", { name: "Continue" }).click();
   await p.getByLabel("Your name").fill("Ayesha Test");
   await p.getByLabel("WhatsApp number").fill("0300 7654321");
   await p.getByLabel("Your skin type").selectOption("Oily");
   await p.screenshot({ path: SHOTS + "/3-details.png", fullPage: true });
   await p.getByRole("button", { name: "Confirm booking" }).click();
   await p.waitForURL("**/b/**");
-  await p.getByText("You're booked!").waitFor();
+  await p.getByText(/You’re booked for/).waitFor();
   await p.screenshot({ path: SHOTS + "/4-confirmed.png", fullPage: true });
   check(await p.getByText("deposit due").isVisible(), "confirmation shows deposit due");
   const wa = await p.getByRole("link", { name: /Message Glow Salon on WhatsApp/ }).getAttribute("href");
@@ -140,12 +140,12 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   const t2 = once.locator("button", { hasText: /^\d{1,2}:\d{2} (AM|PM)/ }).first();
   await t2.waitFor();
   await t2.click();
-  await once.getByRole("button", { name: /^Next:/ }).click();
+  await once.getByRole("button", { name: "Continue" }).click();
   await once.getByLabel("Your name").fill("Sana VIP");
   await once.getByLabel("WhatsApp number").fill("+44 7400 123456");
   await once.getByRole("button", { name: "Confirm booking" }).click();
   await once.waitForURL("**/b/**");
-  check(await seen(once.getByText("You're booked!")), "booked through one-time link (UK number accepted)");
+  check(await seen(once.getByText(/You’re booked for/)), "booked through one-time link (UK number accepted)");
   await once.goto(BASE + "/s/" + links[0]);
   check(await seen(once.getByText("This link has been used")), "one-time link works only once");
   await once.close();
@@ -222,14 +222,14 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   const t3 = visitor.locator("button", { hasText: /^\d{2}:\d{2}/ }).first();
   await t3.waitFor();
   await t3.click();
-  await visitor.getByRole("button", { name: /^Next:/ }).click();
+  await visitor.getByRole("button", { name: "Continue" }).click();
   check(await seen(visitor.getByLabel("Email")), "email asked first for UK business");
   await visitor.getByLabel("Your name").fill("Tom Client");
   await visitor.getByLabel("Email").fill("tom@example.com");
   await visitor.screenshot({ path: SHOTS + "/14-uk-details.png", fullPage: true });
   await visitor.getByRole("button", { name: "Confirm booking" }).click();
   await visitor.waitForURL("**/b/**");
-  check(await seen(visitor.getByText("You're booked!")), "email-only client booked");
+  check(await seen(visitor.getByText(/You’re booked for/)), "email-only client booked");
   await uk.close();
 
   await browser.close();

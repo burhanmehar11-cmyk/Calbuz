@@ -198,7 +198,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
                 {t.label}
                 <t.icon size={17} className="text-brand" />
               </span>
-              <span className="mt-1.5 block text-[26px] font-extrabold leading-none tracking-[-0.02em] text-ink tabular-nums">
+              <span className="mt-1.5 block text-[26px] font-bold leading-none tracking-[-0.02em] text-ink tabular-nums">
                 {t.value}
               </span>
               <span className={`mt-1.5 block text-xs font-semibold ${t.href ? "text-brand" : "text-muted"}`}>{t.note}</span>
@@ -217,7 +217,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
       </div>
 
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-extrabold">
+        <h2 className="text-lg font-bold">
           {agenda.length} booking{agenda.length === 1 ? "" : "s"}
         </h2>
         <Link href={`/app/calendar?date=${dateKey}`} className="text-sm font-bold text-brand">

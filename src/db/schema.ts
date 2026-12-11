@@ -237,7 +237,7 @@ export const services = pgTable(
     questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
     locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
     locationDetail: text("location_detail"),
-    color: text("color").notNull().default("#0A64F5"),
+    color: text("color").notNull().default("#3B35E1"),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

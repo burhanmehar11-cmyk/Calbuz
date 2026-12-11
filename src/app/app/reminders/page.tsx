@@ -99,7 +99,7 @@ async function Reminders({
                 key={booking.id}
                 className="card flex flex-wrap items-center gap-3 p-4"
               >
-                <div className="w-20 shrink-0 text-[17px] font-extrabold">
+                <div className="w-20 shrink-0 text-[17px] font-bold">
                   {formatTime(booking.startAt, tz)}
                 </div>
                 <div className="min-w-0 flex-1">

@@ -29,7 +29,7 @@ export function OneTimeLinkForm({ services, origin }: { services: { id: string; 
           <Link2 size={18} />
         </span>
         <div>
-          <h2 className="font-extrabold text-ink">Make a one-time link</h2>
+          <h2 className="font-bold text-ink">Make a one-time link</h2>
           <p className="text-sm text-muted">
             For a VIP, a rebooking or a hard-to-fit client. It works once, even for hidden services.
           </p>

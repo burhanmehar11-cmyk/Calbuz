@@ -32,15 +32,15 @@ interface Face {
 }
 
 export const FACES = {
-  sara: { bg: "#EAF1FF", skin: "#F1C7A5", hair: "#3B2416", style: "long", shirt: "#0A64F5" },
-  lucas: { bg: "#FFF3D6", skin: "#E8B48F", hair: "#6B4226", style: "short", shirt: "#0B2545", beard: true },
+  sara: { bg: "#ECEBFF", skin: "#F1C7A5", hair: "#3B2416", style: "long", shirt: "#3B35E1" },
+  lucas: { bg: "#FFF3D6", skin: "#E8B48F", hair: "#6B4226", style: "short", shirt: "#0E0F17", beard: true },
   amara: { bg: "#E3F6EE", skin: "#7A4A2C", hair: "#1B1210", style: "curly", shirt: "#FFB020" },
   hira: { bg: "#F3E8FF", skin: "#D9A27E", hair: "#2B1A12", style: "hijab", shirt: "#7C3AED" },
   kenji: { bg: "#E0F2FE", skin: "#EFC9A0", hair: "#111111", style: "fade", shirt: "#12805C", glasses: true },
   maya: { bg: "#FFE4E6", skin: "#C98B63", hair: "#4A2B1A", style: "bun", shirt: "#DB2777" },
-  omar: { bg: "#EAF1FF", skin: "#B97A55", hair: "#1F1410", style: "short", shirt: "#0650CC", beard: true },
-  lena: { bg: "#FEF9C3", skin: "#F6D2B8", hair: "#C9A15A", style: "bob", shirt: "#0B2545", glasses: true },
-  david: { bg: "#E3F6EE", skin: "#8D5A3B", hair: "#0F0B09", style: "bald", shirt: "#0A64F5", beard: true },
+  omar: { bg: "#ECEBFF", skin: "#B97A55", hair: "#1F1410", style: "short", shirt: "#2C26C4", beard: true },
+  lena: { bg: "#FEF9C3", skin: "#F6D2B8", hair: "#C9A15A", style: "bob", shirt: "#0E0F17", glasses: true },
+  david: { bg: "#E3F6EE", skin: "#8D5A3B", hair: "#0F0B09", style: "bald", shirt: "#3B35E1", beard: true },
 } satisfies Record<string, Face>;
 
 export type FaceName = keyof typeof FACES | PhotoName;

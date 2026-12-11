@@ -69,16 +69,16 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 /** A plain, readable email: heading, a few rows, one button. */
 function layout(heading: string, rows: [string, string][], button: { label: string; url: string }, footer: string) {
-  const html = `<!doctype html><html><body style="margin:0;background:#F7F9FC;font-family:Arial,Helvetica,sans-serif;color:#0B2545">
+  const html = `<!doctype html><html><body style="margin:0;background:#F6F7FC;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#0E0F17">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" style="max-width:520px;background:#fff;border:1px solid #E3E8EF;border-radius:12px" cellpadding="0" cellspacing="0">
+<table role="presentation" width="100%" style="max-width:520px;background:#fff;border:1px solid #DCDDE9;border-radius:24px" cellpadding="0" cellspacing="0">
 <tr><td style="padding:24px 24px 8px"><h1 style="margin:0;font-size:20px">${esc(heading)}</h1></td></tr>
 <tr><td style="padding:8px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5A6B85;font-size:14px;width:35%;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-size:15px;font-weight:bold">${esc(v)}</td></tr>`).join("")}
+${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14px;width:35%;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-size:15px;font-weight:bold">${esc(v)}</td></tr>`).join("")}
 </table></td></tr>
-<tr><td style="padding:16px 24px 24px"><a href="${esc(button.url)}" style="display:inline-block;background:#0A64F5;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">${esc(button.label)}</a></td></tr>
+<tr><td style="padding:16px 24px 24px"><a href="${esc(button.url)}" style="display:inline-block;background:#3B35E1;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:12px">${esc(button.label)}</a></td></tr>
 </table>
-<p style="color:#5A6B85;font-size:12px;margin:16px 0 0">${esc(footer)}</p>
+<p style="color:#56596D;font-size:12px;margin:16px 0 0">${esc(footer)}</p>
 </td></tr></table></body></html>`;
   const text = `${heading}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${button.label}: ${button.url}\n\n${footer}`;
   return { html, text };

@@ -159,7 +159,7 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
             <ChevronRight size={18} />
           </Link>
         </div>
-        <h2 className="text-xl font-extrabold text-ink">{rangeLabel}</h2>
+        <h2 className="text-xl font-bold text-ink">{rangeLabel}</h2>
         <span className="text-sm text-muted">
           {total} booking{total === 1 ? "" : "s"}
         </span>
@@ -192,7 +192,7 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
                     {p.weekday}
                   </span>
                   <span
-                    className={`mx-auto mt-0.5 inline-flex size-8 items-center justify-center rounded-full text-lg font-extrabold ${
+                    className={`mx-auto mt-0.5 inline-flex size-8 items-center justify-center rounded-full text-lg font-bold ${
                       isToday ? "bg-brand text-white" : "text-ink"
                     }`}
                   >
@@ -232,7 +232,7 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
               return (
                 <div
                   key={d.key}
-                  className="relative border-l border-line bg-[repeating-linear-gradient(135deg,#f7f9fc,#f7f9fc_6px,#eef2f7_6px,#eef2f7_7px)]"
+                  className="relative border-l border-line bg-[repeating-linear-gradient(135deg,#f6f7fc,#f6f7fc_6px,#ecedf5_6px,#ecedf5_7px)]"
                 >
                   {/* open hours */}
                   {d.open.map((o, i) => (
@@ -276,7 +276,7 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
           <span className="size-3 rounded border border-line bg-white" /> Open hours
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded bg-[repeating-linear-gradient(135deg,#f7f9fc,#f7f9fc_3px,#e3e8ef_3px,#e3e8ef_4px)]" />{" "}
+          <span className="size-3 rounded bg-[repeating-linear-gradient(135deg,#f6f7fc,#f6f7fc_3px,#dcdde9_3px,#dcdde9_4px)]" />{" "}
           Closed
         </span>
         <span>Times in {tz.replace(/_/g, " ")}. Click a day for check-in and payments.</span>

@@ -78,7 +78,7 @@ export function TimezoneDemo() {
                 className="flex animate-pop items-center justify-between gap-3 rounded-[12px] border border-line px-4 py-2.5 sm:flex-col sm:items-start sm:gap-0.5"
                 style={{ animationDelay: `${i * 60}ms` }}
               >
-                <span className="text-lg font-extrabold tabular-nums">{local}</span>
+                <span className="font-mono text-lg font-medium">{local}</span>
                 <span className="text-right text-xs text-muted sm:text-left">
                   {label ? <span className="mr-1.5 rounded-full bg-accent/20 px-2 py-0.5 font-bold text-ink">{label}</span> : null}
                   {city.tz === BUSINESS_TZ ? "same as clinic" : `${formatTime(instant, BUSINESS_TZ, hour12)} in Dubai`}

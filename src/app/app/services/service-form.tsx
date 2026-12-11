@@ -30,7 +30,7 @@ export interface ServiceFormValues {
 }
 
 const LENGTHS = [15, 30, 45, 60, 90];
-const COLORS = ["#0A64F5", "#7C3AED", "#DB2777", "#F97316", "#FFB020", "#12805C", "#0B2545"];
+const COLORS = ["#3B35E1", "#0284C7", "#DB2777", "#F97316", "#FFB020", "#12805C", "#0E0F17"];
 
 const KINDS = [
   { id: "one_on_one", title: "1:1", diagram: "You → 1 client", example: "Haircut, consultation, tuition" },

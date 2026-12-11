@@ -160,7 +160,7 @@ const serviceSchema = z.object({
   maxPerDay: z.string().optional(),
   locationKind: z.enum(["in_person", "google_meet", "phone", "custom"]).default("in_person"),
   locationDetail: z.string().trim().max(200).optional(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0A64F5"),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#3B35E1"),
   questions: z.string().optional(),
 });
 

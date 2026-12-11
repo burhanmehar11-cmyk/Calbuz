@@ -68,7 +68,7 @@ export function Pricing() {
               </button>
             );
           })}
-          <span className="absolute -right-3 -top-3 rotate-6 rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-ink shadow">
+          <span className="absolute -right-3 -top-3 rotate-6 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-ink shadow">
             2 months free
           </span>
         </div>
@@ -82,7 +82,7 @@ export function Pricing() {
               key={p.name}
               data-reveal
               style={{ "--reveal-delay": `${i * 90}ms` } as CSSProperties}
-              className={`relative flex flex-col rounded-[22px] border p-7 transition-shadow hover:shadow-[0_18px_50px_rgb(11_37_69/0.10)] ${
+              className={`relative flex flex-col rounded-[22px] border p-7 transition-shadow hover:shadow-[0_18px_50px_rgb(14_15_23/0.10)] ${
                 p.highlight ? "border-brand bg-white shadow-[0_18px_50px_rgb(10_100_245/0.16)] md:-translate-y-3" : "border-line bg-white"
               }`}
             >
@@ -91,10 +91,10 @@ export function Pricing() {
                   <Sparkles size={12} /> Most popular
                 </span>
               ) : null}
-              <p className="text-lg font-extrabold text-ink">{p.name}</p>
+              <p className="text-lg font-bold text-ink">{p.name}</p>
               <p className="mt-1 text-sm text-muted">{p.who}</p>
               <p className="mt-5 flex items-end gap-1.5">
-                <span key={`${p.name}-${yearly}`} className="animate-pop text-5xl font-extrabold tracking-[-0.03em] text-ink">
+                <span key={`${p.name}-${yearly}`} className="animate-pop text-5xl font-bold tracking-[-0.03em] text-ink">
                   ${price}
                 </span>
                 <span className="pb-1.5 text-sm font-medium text-muted">
