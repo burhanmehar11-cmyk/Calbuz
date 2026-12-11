@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "sh -c 'if [ -n \"$DATABASE_URL\" ]; then drizzle-kit migrate; else echo \"DATABASE_URL not set: skipping migrations\"; fi' && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
