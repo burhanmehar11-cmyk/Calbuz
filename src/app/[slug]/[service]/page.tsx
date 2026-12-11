@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getActiveService, getBusinessBySlug, resolveBookingTarget } from "@/server/public";
 import { BookingPage } from "./booking-page";
+import { BookingThemeFooter } from "@/components/booking-footer";
 
 type Params = PageProps<"/[slug]/[service]">["params"];
 
@@ -27,6 +28,7 @@ export default function Page({ params }: PageProps<"/[slug]/[service]">) {
       <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
         <ServiceBooking params={params} />
       </Suspense>
+      <BookingThemeFooter />
     </main>
   );
 }

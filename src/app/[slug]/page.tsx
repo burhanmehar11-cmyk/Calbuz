@@ -9,6 +9,7 @@ import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { DEFAULT_TEMPLATES, renderTemplate, waLink } from "@/lib/whatsapp";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
+import { BookingThemeFooter } from "@/components/booking-footer";
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -111,6 +112,7 @@ export default function Page({ params }: PageProps<"/[slug]">) {
       <Suspense fallback={<div className="h-64 animate-pulse rounded-[12px] bg-surface/60" />}>
         <BusinessPage params={params} />
       </Suspense>
+      <BookingThemeFooter />
     </main>
   );
 }

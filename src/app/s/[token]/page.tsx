@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { LinkIcon } from "lucide-react";
 import { getOpenSingleUseLink } from "@/server/public";
 import { BookingPage } from "../../[slug]/[service]/booking-page";
+import { BookingThemeFooter } from "@/components/booking-footer";
 
 export const metadata: Metadata = { title: "Book", robots: { index: false } };
 
@@ -27,6 +28,7 @@ export default function Page({ params }: PageProps<"/s/[token]">) {
       <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
         <SingleUse params={params} />
       </Suspense>
+      <BookingThemeFooter />
     </main>
   );
 }

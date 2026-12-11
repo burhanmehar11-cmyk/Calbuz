@@ -24,11 +24,22 @@ function current(): ThemeChoice {
   return t === "light" || t === "dark" ? t : "system";
 }
 
-/** System / Light / Dark, saved in this browser. */
-export function ThemeSwitch() {
+/**
+ * System / Light / Dark, saved in this browser.
+ * `compact` shows icons only, for the client-facing booking pages.
+ */
+export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const choice = useSyncExternalStore(subscribe, current, () => "system" as ThemeChoice);
   return (
-    <div role="radiogroup" aria-label="Appearance" className="grid grid-cols-3 gap-1 rounded-[12px] bg-canvas p-1">
+    <div
+      role="radiogroup"
+      aria-label="Appearance"
+      className={
+        compact
+          ? "inline-flex gap-0.5 rounded-[12px] border border-line bg-surface p-0.5"
+          : "grid grid-cols-3 gap-1 rounded-[12px] bg-canvas p-1"
+      }
+    >
       {OPTIONS.map(({ id, label, icon: Icon }) => {
         const on = choice === id;
         return (
@@ -37,15 +48,17 @@ export function ThemeSwitch() {
             type="button"
             role="radio"
             aria-checked={on}
+            aria-label={compact ? label : undefined}
+            title={compact ? label : undefined}
             onClick={() => {
               applyTheme(id);
               listeners.forEach((l) => l());
             }}
-            className={`flex items-center justify-center gap-1.5 rounded-[9px] px-2 py-1.5 text-xs font-bold transition-colors ${
-              on ? "bg-surface text-ink shadow-soft" : "text-muted hover:text-ink"
-            }`}
+            className={`flex items-center justify-center gap-1.5 rounded-[9px] text-xs font-bold transition-colors ${
+              compact ? "size-9" : "px-2 py-1.5"
+            } ${on ? (compact ? "bg-tint text-brand" : "bg-surface text-ink shadow-soft") : "text-muted hover:text-ink"}`}
           >
-            <Icon size={14} aria-hidden /> {label}
+            <Icon size={compact ? 16 : 14} aria-hidden /> {compact ? null : label}
           </button>
         );
       })}

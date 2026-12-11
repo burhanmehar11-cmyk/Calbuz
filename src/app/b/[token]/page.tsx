@@ -10,6 +10,7 @@ import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { getBookingByToken, hasEnded } from "@/server/bookings";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
+import { BookingThemeFooter } from "@/components/booking-footer";
 
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
@@ -163,6 +164,7 @@ export default function Page(props: PageProps<"/b/[token]">) {
       <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
         <Manage {...props} />
       </Suspense>
+      <BookingThemeFooter />
     </main>
   );
 }
