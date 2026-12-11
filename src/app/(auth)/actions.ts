@@ -44,7 +44,10 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const user = email ? await db.query.users.findFirst({ where: eq(users.email, email) }) : null;
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  if (user && !user.passwordHash) {
+    return { error: "This account signs in with Google. Use Continue with Google.", fields: fieldsOf(fd) };
+  }
+  if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
     return { error: "Email or password is wrong.", fields: fieldsOf(fd) };
   }
   await createSession(user.id);

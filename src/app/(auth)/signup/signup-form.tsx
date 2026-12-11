@@ -25,8 +25,8 @@ export function SignupForm() {
         <p className="hint">At least 8 characters.</p>
       </div>
       <SubmitButton pendingText="Creating account…">Create account</SubmitButton>
-      <p className="text-center text-sm text-muted">
-        Already have an account? <Link href="/login" className="font-semibold text-brand">Log in</Link>
+      <p className="pt-2 text-center text-sm text-muted">
+        <Link href="/login" className="font-bold text-brand">Already have an account?</Link>
       </p>
     </form>
   );

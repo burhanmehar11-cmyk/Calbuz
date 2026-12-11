@@ -20,8 +20,8 @@ export function LoginForm() {
         <input className="field" id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       <SubmitButton pendingText="Logging in…">Log in</SubmitButton>
-      <p className="text-center text-sm text-muted">
-        New to CalBuz? <Link href="/signup" className="font-semibold text-brand">Create an account</Link>
+      <p className="pt-2 text-center text-sm text-muted">
+        New to CalBuz? <Link href="/signup" className="font-bold text-brand">Create an account</Link>
       </p>
     </form>
   );

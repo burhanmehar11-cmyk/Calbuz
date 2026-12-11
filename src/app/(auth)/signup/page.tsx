@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { GoogleSignIn } from "../google-button";
 import { SignupForm } from "./signup-form";
 
-export const metadata: Metadata = { title: "Start free" };
+export const metadata: Metadata = { title: "Create an account" };
 
 export default function SignupPage() {
   return (
     <>
-      <h1 className="mb-1 text-2xl font-bold">Start free</h1>
-      <p className="mb-6 text-muted">Your booking page is ready in under 5 minutes.</p>
+      <h1 className="text-center text-2xl font-bold tracking-[-0.03em]">Create an account</h1>
+      <p className="mb-6 mt-1 text-center text-muted">Your booking page is ready in under 5 minutes.</p>
+      <GoogleSignIn />
       <SignupForm />
     </>
   );

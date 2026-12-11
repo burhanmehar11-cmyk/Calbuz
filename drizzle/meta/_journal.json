@@ -36,6 +36,13 @@
       "when": 1797003573076,
       "tag": "0004_brand_indigo",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797004558258,
+      "tag": "0005_google_sign_in",
+      "breakpoints": true
     }
   ]
 }
