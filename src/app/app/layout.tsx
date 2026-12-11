@@ -1,63 +1,103 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ExternalLink, LogOut } from "lucide-react";
+import { ExternalLink, Sparkles } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { requireBusiness } from "@/server/auth";
-import { logout } from "../(auth)/actions";
-import { OwnerNav, OwnerNavView } from "./nav";
+import { appUrl } from "@/server/messages";
+import { MobileBar, MobileBarView, SettingsLink, SettingsLinkView, SidebarNav, SidebarNavView } from "./nav";
+import { AccountMenu, CreateMenu } from "./shell-menus";
 
-async function BusinessBadge() {
-  const { business } = await requireBusiness();
+async function TopBarRight({ compact = false }: { compact?: boolean }) {
+  const { user, business } = await requireBusiness();
+  const path = `/${business.slug}`;
   return (
-    <div className="rounded-[12px] bg-canvas p-3">
-      <p className="truncate text-sm font-bold">{business.name}</p>
-      <Link
-        href={`/${business.slug}`}
-        target="_blank"
-        className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-brand"
-      >
-        calbuz.com/{business.slug} <ExternalLink size={12} />
-      </Link>
+    <div className="flex items-center gap-2">
+      {compact ? (
+        <CreateMenu compact />
+      ) : (
+        <Link href={path} target="_blank" className="btn-secondary btn-sm hidden lg:inline-flex">
+          <ExternalLink size={15} /> View booking page
+        </Link>
+      )}
+      <AccountMenu
+        userName={user.name}
+        userEmail={user.email}
+        businessName={business.name}
+        bookingUrl={appUrl(path)}
+        bookingPath={path}
+      />
     </div>
   );
 }
 
+async function PlanCard() {
+  const { business } = await requireBusiness();
+  const plan = business.plan === "free" ? "Free" : business.plan === "starter" ? "Pro" : "Team";
+  return (
+    <div className="rounded-[14px] border border-line bg-gradient-to-br from-tint to-white p-3.5">
+      <p className="text-xs font-semibold text-muted">
+        You&rsquo;re on the <span className="font-bold text-ink">{plan}</span> plan
+      </p>
+      {business.plan === "free" ? (
+        <Link href="/#pricing" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand">
+          <Sparkles size={14} /> Upgrade plan
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+const barFallback = <div className="size-9 rounded-full bg-canvas" />;
+
 export default function OwnerLayout({ children }: LayoutProps<"/app">) {
   return (
-    <div className="min-h-screen md:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white p-4 md:flex">
-        <Link href="/app" className="mb-6 px-2 pt-1">
+    <div className="min-h-screen bg-canvas md:flex">
+      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-white px-4 pb-4 pt-5 md:flex">
+        <Link href="/app" className="mb-5 px-2">
           <Logo />
         </Link>
-        <Suspense fallback={<OwnerNavView variant="rail" />}>
-          <OwnerNav variant="rail" />
-        </Suspense>
-        <div className="mt-auto space-y-3">
-          <Suspense fallback={<div className="h-16 rounded-[12px] bg-canvas" />}>
-            <BusinessBadge />
+        <div className="mb-5">
+          <CreateMenu />
+        </div>
+        <div className="-mx-4 flex-1 overflow-y-auto px-4">
+          <Suspense fallback={<SidebarNavView />}>
+            <SidebarNav />
           </Suspense>
-          <form action={logout}>
-            <button type="submit" className="btn-ghost btn-sm w-full justify-start text-muted">
-              <LogOut size={16} /> Log out
-            </button>
-          </form>
+        </div>
+        <div className="space-y-3 pt-4">
+          <Suspense fallback={<SettingsLinkView />}>
+            <SettingsLink />
+          </Suspense>
+          <Suspense fallback={<div className="h-16 rounded-[14px] bg-canvas" />}>
+            <PlanCard />
+          </Suspense>
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-white/95 px-4 py-3 backdrop-blur md:hidden">
-        <Logo size={24} />
-        <form action={logout}>
-          <button type="submit" className="btn-ghost btn-sm text-muted" aria-label="Log out">
-            <LogOut size={16} />
-          </button>
-        </form>
-      </header>
+      <div className="min-w-0 flex-1">
+        {/* desktop top bar */}
+        <header className="sticky top-0 z-30 hidden h-16 items-center justify-end border-b border-line bg-white/90 px-8 backdrop-blur md:flex">
+          <Suspense fallback={barFallback}>
+            <TopBarRight />
+          </Suspense>
+        </header>
+        {/* phone header */}
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur md:hidden">
+          <Link href="/app">
+            <Logo size={24} />
+          </Link>
+          <Suspense fallback={barFallback}>
+            <TopBarRight compact />
+          </Suspense>
+        </header>
 
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-10 md:pt-8">
-        <div className="mx-auto max-w-4xl">{children}</div>
-      </main>
-      <Suspense fallback={<OwnerNavView variant="bar" />}>
-        <OwnerNav variant="bar" />
+        <main className="px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
+
+      <Suspense fallback={<MobileBarView />}>
+        <MobileBar />
       </Suspense>
     </div>
   );

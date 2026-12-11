@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import {
+  CalendarOff,
+  ChevronDown,
+  Code2,
+  ExternalLink,
+  Link2,
+  LogOut,
+  MessageSquareText,
+  Plus,
+  Sparkles,
+  Store,
+  UserPlus,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
+import { Menu, menuItemClass } from "@/components/menu";
+import { initials } from "@/lib/initials";
+import { logout } from "../(auth)/actions";
+
+const CREATE = [
+  { href: "/app/services/new", icon: Sparkles, title: "Service", body: "Something clients can book online" },
+  { href: "/app/services?tab=links", icon: Link2, title: "One-time link", body: "A private link that works for one booking" },
+  { href: "/app/bookings/new", icon: Store, title: "Booking", body: "A walk-in or a phone booking" },
+  { href: "/app/settings/hours", icon: CalendarOff, title: "Time off", body: "Close a day or change its hours" },
+];
+
+export function CreateMenu({ compact = false }: { compact?: boolean }) {
+  return (
+    <Menu
+      label="Create"
+      triggerClassName={
+        compact
+          ? "inline-flex size-10 items-center justify-center rounded-full bg-brand text-white"
+          : "flex w-full items-center justify-center gap-2 rounded-full border-2 border-brand bg-white px-4 py-2 text-[15px] font-bold text-brand transition-colors hover:bg-tint"
+      }
+      trigger={
+        compact ? (
+          <Plus size={20} />
+        ) : (
+          <>
+            <Plus size={18} strokeWidth={2.6} /> Create
+          </>
+        )
+      }
+      align={compact ? "right" : "left"}
+      panelClassName="w-[300px]"
+    >
+      <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Create new</p>
+      {CREATE.map((c) => (
+        <Link key={c.title} href={c.href} role="menuitem" className="flex gap-3 rounded-[10px] px-3 py-2.5 hover:bg-tint">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-tint text-brand">
+            <c.icon size={16} />
+          </span>
+          <span>
+            <span className="block text-[14px] font-bold text-ink">{c.title}</span>
+            <span className="block text-xs text-muted">{c.body}</span>
+          </span>
+        </Link>
+      ))}
+    </Menu>
+  );
+}
+
+export function AccountMenu({
+  userName,
+  userEmail,
+  businessName,
+  bookingUrl,
+  bookingPath,
+}: {
+  userName: string;
+  userEmail: string;
+  businessName: string;
+  bookingUrl: string;
+  bookingPath: string;
+}) {
+  return (
+    <Menu
+      label="Account"
+      align="right"
+      panelClassName="w-72"
+      triggerClassName="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-canvas"
+      trigger={
+        <>
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-[13px] font-bold text-white">
+            {initials(userName)}
+          </span>
+          <ChevronDown size={16} className="text-muted" />
+        </>
+      }
+    >
+      <div className="border-b border-line px-3 pb-3 pt-2">
+        <p className="truncate font-bold text-ink">{userName}</p>
+        <p className="truncate text-xs text-muted">{userEmail}</p>
+        <p className="mt-2 truncate text-xs font-semibold text-ink">{businessName}</p>
+        <a href={bookingPath} target="_blank" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-brand">
+          {bookingUrl.replace(/^https?:\/\//, "")} <ExternalLink size={11} />
+        </a>
+      </div>
+      <div className="py-1">
+        <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Account settings</p>
+        <Link href="/app/settings" role="menuitem" className={menuItemClass}>
+          <UserRound size={16} className="text-muted" /> Business profile
+        </Link>
+        <Link href="/app/settings/messages" role="menuitem" className={menuItemClass}>
+          <MessageSquareText size={16} className="text-muted" /> Messages
+        </Link>
+        <Link href="/app/settings/team" role="menuitem" className={menuItemClass}>
+          <UsersRound size={16} className="text-muted" /> Team
+        </Link>
+        <Link href="/app/settings/share" role="menuitem" className={menuItemClass}>
+          <Code2 size={16} className="text-muted" /> Share &amp; embed
+        </Link>
+        <Link href="/#pricing" role="menuitem" className={menuItemClass}>
+          <UserPlus size={16} className="text-muted" /> Plans
+        </Link>
+      </div>
+      <form action={logout} className="border-t border-line pt-1">
+        <button type="submit" role="menuitem" className={`${menuItemClass} text-muted`}>
+          <LogOut size={16} /> Log out
+        </button>
+      </form>
+    </Menu>
+  );
+}

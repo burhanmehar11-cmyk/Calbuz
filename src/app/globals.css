@@ -17,6 +17,7 @@
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-urdu: var(--font-naskh), "Noto Naskh Arabic", serif;
+  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
 
   --radius-card: 12px;
 

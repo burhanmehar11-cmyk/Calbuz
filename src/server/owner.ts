@@ -120,3 +120,39 @@ export async function noShowCounts(businessId: string, clientIds: string[]) {
     .groupBy(bookings.clientId);
   return new Map(rows.filter((r) => clientIds.includes(r.clientId)).map((r) => [r.clientId, r.n]));
 }
+
+export const BOOKING_VIEWS = [
+  { id: "upcoming", label: "Upcoming" },
+  { id: "pending", label: "To approve" },
+  { id: "past", label: "Past" },
+  { id: "cancelled", label: "Cancelled" },
+] as const;
+export type BookingView = (typeof BOOKING_VIEWS)[number]["id"];
+
+export function parseBookingView(v: unknown): BookingView {
+  return BOOKING_VIEWS.some((x) => x.id === v) ? (v as BookingView) : "upcoming";
+}
+
+/** The bookings behind each tab of the Bookings page (and its CSV export). */
+export async function bookingsForView(businessId: string, view: BookingView, now: Date, q?: string) {
+  const DAY = 86_400_000;
+  let items: AgendaItem[];
+  if (view === "pending") items = await pendingApprovals(businessId, now);
+  else if (view === "past") items = await agendaBetween(businessId, new Date(now.getTime() - 90 * DAY), now, { order: "desc" });
+  else if (view === "cancelled")
+    items = (
+      await agendaBetween(businessId, new Date(now.getTime() - 90 * DAY), new Date(now.getTime() + 365 * DAY), {
+        includeCancelled: true,
+        order: "desc",
+      })
+    ).filter((i) => i.booking.status === "cancelled");
+  else items = await agendaBetween(businessId, now, new Date(now.getTime() + 90 * DAY));
+
+  const needle = q?.trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter((i) =>
+    [i.client.name, i.client.phone, i.client.email, i.service.name, String(i.booking.code)]
+      .filter(Boolean)
+      .some((v) => v!.toLowerCase().includes(needle)),
+  );
+}

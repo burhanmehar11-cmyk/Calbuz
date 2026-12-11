@@ -281,6 +281,34 @@ export async function toggleService(serviceId: string, active: boolean) {
   refresh();
 }
 
+/** Copies a service (settings, questions and staff) and opens the copy in the editor. */
+export async function duplicateService(serviceId: string) {
+  const { business } = await requireBusiness();
+  const original = await db.query.services.findFirst({
+    where: and(eq(services.id, serviceId), eq(services.businessId, business.id)),
+  });
+  if (!original) throw new Error("Service not found");
+  const taken = new Set(
+    (await db.select({ slug: services.slug }).from(services).where(eq(services.businessId, business.id))).map(
+      (r) => r.slug,
+    ),
+  );
+  const base = `${original.slug}-copy`;
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- drop the id and timestamps from the copy
+  const { id, createdAt, ...rest } = original;
+  const [copy] = await db
+    .insert(services)
+    .values({ ...rest, name: `${original.name} (copy)`.slice(0, 80), slug, sortOrder: taken.size })
+    .returning();
+  const staffRows = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, original.id));
+  if (staffRows.length > 0) {
+    await db.insert(serviceStaff).values(staffRows.map((r) => ({ serviceId: copy.id, staffId: r.staffId })));
+  }
+  redirect(`/app/services/${copy.id}`);
+}
+
 /* ---------- Settings: profile and rules ---------- */
 
 const profileSchema = z.object({

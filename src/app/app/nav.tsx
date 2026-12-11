@@ -1,71 +1,207 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BellRing, CalendarDays, LayoutList, Settings, Sparkles, Users } from "lucide-react";
+import {
+  BarChart3,
+  BellRing,
+  Blocks,
+  CalendarCheck,
+  CalendarDays,
+  Clock,
+  Home,
+  Link2,
+  MoreHorizontal,
+  Settings,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
-const items = [
-  { href: "/app", label: "Today", icon: CalendarDays, exact: true },
-  { href: "/app/bookings", label: "Bookings", icon: LayoutList },
-  { href: "/app/reminders", label: "Reminders", icon: BellRing },
-  { href: "/app/services", label: "Services", icon: Sparkles },
-  { href: "/app/clients", label: "Clients", icon: Users },
-  { href: "/app/settings", label: "Settings", icon: Settings },
+type Item = { href: string; label: string; icon: LucideIcon; match?: (p: string) => boolean };
+
+const startsWith = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
+
+export const NAV: { group?: string; items: Item[] }[] = [
+  {
+    items: [
+      { href: "/app", label: "Today", icon: Home, match: (p) => p === "/app" },
+      { href: "/app/services", label: "Scheduling", icon: Link2 },
+      { href: "/app/bookings", label: "Bookings", icon: CalendarCheck },
+      { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
+      { href: "/app/settings/hours", label: "Availability", icon: Clock },
+    ],
+  },
+  {
+    group: "Clients",
+    items: [
+      { href: "/app/clients", label: "Clients", icon: Users },
+      { href: "/app/reminders", label: "Reminders", icon: BellRing },
+    ],
+  },
+  {
+    group: "Grow",
+    items: [
+      { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
+      { href: "/app/integrations", label: "Integrations", icon: Blocks },
+    ],
+  },
 ];
 
-export function OwnerNav({ variant }: { variant: "rail" | "bar" }) {
-  return <OwnerNavView variant={variant} pathname={usePathname()} />;
+export const SETTINGS_ITEM: Item = {
+  href: "/app/settings",
+  label: "Settings",
+  icon: Settings,
+  match: (p) => startsWith("/app/settings")(p) && !p.startsWith("/app/settings/hours"),
+};
+
+const isActive = (item: Item, pathname: string) => (item.match ?? startsWith(item.href))(pathname);
+
+export function SidebarNav() {
+  return <SidebarNavView pathname={usePathname()} />;
 }
 
-/** Renders the nav for a given path; with no path, nothing is highlighted (prerender fallback). */
-export function OwnerNavView({ variant, pathname = "" }: { variant: "rail" | "bar"; pathname?: string }) {
-  const isActive = (href: string, exact?: boolean) =>
-    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+/** With no path nothing is highlighted (used as the prerender fallback). */
+export function SidebarNavView({ pathname = "" }: { pathname?: string }) {
+  return (
+    <nav aria-label="Main" className="space-y-5">
+      {NAV.map((section, i) => (
+        <div key={section.group ?? i}>
+          {section.group ? (
+            <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.08em] text-muted/80">{section.group}</p>
+          ) : null}
+          <ul className="space-y-0.5">
+            {section.items.map((item) => (
+              <li key={item.href}>
+                <SideLink item={item} active={isActive(item, pathname)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
 
-  if (variant === "bar") {
-    return (
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <ul className="grid grid-cols-6">
-          {items.map(({ href, label, icon: Icon, exact }) => {
-            const active = isActive(href, exact);
+export function SettingsLink() {
+  return <SideLink item={SETTINGS_ITEM} active={isActive(SETTINGS_ITEM, usePathname())} />;
+}
+
+export function SettingsLinkView() {
+  return <SideLink item={SETTINGS_ITEM} active={false} />;
+}
+
+function SideLink({ item, active }: { item: Item; active: boolean }) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`group relative flex items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-semibold transition-colors ${
+        active ? "bg-tint text-brand" : "text-ink/85 hover:bg-canvas hover:text-ink"
+      }`}
+    >
+      {active ? <span className="absolute -left-4 top-1.5 bottom-1.5 w-1 rounded-r-full bg-brand" /> : null}
+      <Icon size={19} strokeWidth={active ? 2.4 : 2} className={active ? "" : "text-muted group-hover:text-ink"} />
+      {item.label}
+    </Link>
+  );
+}
+
+/* ---------- Phone: bottom bar with a "More" sheet ---------- */
+
+const BAR = ["/app", "/app/bookings", "/app/calendar", "/app/services"];
+
+export function MobileBar() {
+  return <MobileBarView pathname={usePathname()} />;
+}
+
+export function MobileBarView({ pathname = "" }: { pathname?: string }) {
+  const [more, setMore] = useState(false);
+  const all = [...NAV.flatMap((s) => s.items), SETTINGS_ITEM];
+  const bar = BAR.map((h) => all.find((i) => i.href === h)!);
+  const rest = all.filter((i) => !BAR.includes(i.href));
+  const moreActive = rest.some((i) => isActive(i, pathname));
+
+  // Close the sheet after navigating.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- route changed, hide the sheet
+    setMore(false);
+  }, [pathname]);
+
+  return (
+    <>
+      {more ? (
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="More pages">
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={() => setMore(false)} />
+          <div className="absolute inset-x-0 bottom-0 animate-fade-up rounded-t-[24px] bg-white p-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+            <div className="mb-3 flex items-center justify-between px-1">
+              <p className="font-extrabold">More</p>
+              <button type="button" onClick={() => setMore(false)} className="btn-ghost btn-sm" aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <ul className="grid grid-cols-3 gap-2">
+              {rest.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item, pathname);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className={`flex flex-col items-center gap-1.5 rounded-[14px] border px-2 py-3 text-xs font-bold ${
+                        active ? "border-brand bg-tint text-brand" : "border-line text-ink"
+                      }`}
+                    >
+                      <Icon size={20} />
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {bar.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item, pathname);
             return (
-              <li key={href}>
+              <li key={item.href}>
                 <Link
-                  href={href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
                     active ? "text-brand" : "text-muted"
                   }`}
-                  aria-current={active ? "page" : undefined}
                 >
                   <Icon size={20} strokeWidth={active ? 2.5 : 2} />
-                  {label}
+                  {item.label}
                 </Link>
               </li>
             );
           })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setMore((m) => !m)}
+              aria-expanded={more}
+              className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+                more || moreActive ? "text-brand" : "text-muted"
+              }`}
+            >
+              <MoreHorizontal size={20} />
+              More
+            </button>
+          </li>
         </ul>
       </nav>
-    );
-  }
-
-  return (
-    <nav className="space-y-1">
-      {items.map(({ href, label, icon: Icon, exact }) => {
-        const active = isActive(href, exact);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] font-semibold transition-colors ${
-              active ? "bg-tint text-brand" : "text-ink hover:bg-tint/60"
-            }`}
-          >
-            <Icon size={19} strokeWidth={active ? 2.5 : 2} />
-            {label}
-          </Link>
-        );
-      })}
-    </nav>
+    </>
   );
 }

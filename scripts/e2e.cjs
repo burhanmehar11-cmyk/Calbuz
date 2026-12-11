@@ -124,9 +124,10 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   await o.screenshot({ path: SHOTS + "/9-services.png", fullPage: true });
 
   // One-time link: create, book through it, then it stops working.
-  o.once("dialog", (d) => d.accept("VIP Sana"));
-  await o.getByRole("button", { name: "One-time link" }).first().click();
-  await o.getByText("Unused one-time links").waitFor();
+  await o.goto(BASE + "/app/services?tab=links");
+  await o.getByLabel("Who is it for?").fill("VIP Sana");
+  await o.getByRole("button", { name: "Create link" }).click();
+  await o.getByText("for VIP Sana").waitFor();
   check(await seen(o.getByText("for VIP Sana")), "one-time link created and listed");
   const links = await o.evaluate(async () => {
     const r = await fetch(location.href);

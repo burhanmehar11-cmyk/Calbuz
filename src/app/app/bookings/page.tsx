@@ -1,115 +1,204 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, Download, Plus, Search } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
-import { dateKeyInZone, formatDateKey } from "@/lib/time";
+import { Tabs } from "@/components/tabs";
+import { formatMoney } from "@/lib/money";
+import { dateKeyInZone, formatDateKey, formatTime } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { loadTemplates } from "@/server/messages";
-import { agendaBetween, noShowCounts, pendingApprovals, type AgendaItem } from "@/server/owner";
+import {
+  BOOKING_VIEWS,
+  bookingsForView,
+  noShowCounts,
+  parseBookingView,
+  pendingApprovals,
+  type AgendaItem,
+} from "@/server/owner";
 import { BookingCard } from "../booking-card";
 
 export const metadata: Metadata = { title: "Bookings" };
 
-const VIEWS = [
-  { id: "upcoming", label: "Upcoming" },
-  { id: "pending", label: "To approve" },
-  { id: "past", label: "Past 30 days" },
-  { id: "cancelled", label: "Cancelled" },
-] as const;
-type View = (typeof VIEWS)[number]["id"];
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
+
+function dayHeading(key: string, todayKey: string) {
+  if (key === todayKey) return "Today";
+  const [y, m, d] = key.split("-").map(Number);
+  const weekday = WEEKDAY.format(new Date(Date.UTC(y, m - 1, d, 12)));
+  return `${weekday}, ${formatDateKey(key).split(", ")[1]}`;
+}
+
+function StatusPill({ item }: { item: AgendaItem }) {
+  const { booking } = item;
+  if (booking.status === "cancelled") return <span className="badge bg-line text-ink">Cancelled</span>;
+  if (booking.status === "pending_approval") return <span className="badge bg-accent text-ink">To approve</span>;
+  if (booking.attendance === "no_show") return <span className="badge bg-alert text-white">No-show</span>;
+  if (booking.attendance === "arrived") return <span className="badge bg-success text-white">Arrived</span>;
+  if (booking.paymentStatus === "due") return <span className="badge bg-accent/20 text-ink">Deposit due</span>;
+  return null;
+}
 
 async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookings">["searchParams"] }) {
   const { business } = await requireBusiness();
   const sp = await searchParams;
-  const view: View = VIEWS.some((v) => v.id === sp.view) ? (sp.view as View) : "upcoming";
+  const view = parseBookingView(sp.view);
+  const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const now = new Date();
-  const DAY = 86_400_000;
+  const tz = business.timezone;
 
-  let items: AgendaItem[];
-  if (view === "pending") items = await pendingApprovals(business.id, now);
-  else if (view === "past")
-    items = await agendaBetween(business.id, new Date(now.getTime() - 30 * DAY), now, { order: "desc" });
-  else if (view === "cancelled")
-    items = (
-      await agendaBetween(business.id, new Date(now.getTime() - 30 * DAY), new Date(now.getTime() + 90 * DAY), {
-        includeCancelled: true,
-        order: "desc",
-      })
-    ).filter((i) => i.booking.status === "cancelled");
-  else items = await agendaBetween(business.id, now, new Date(now.getTime() + 60 * DAY));
-
-  const [templates, noShows] = await Promise.all([
+  const [items, pending, templates] = await Promise.all([
+    bookingsForView(business.id, view, now, q),
+    pendingApprovals(business.id, now),
     loadTemplates(business.id),
-    noShowCounts(business.id, items.map((i) => i.client.id)),
   ]);
+  const noShows = await noShowCounts(business.id, items.map((i) => i.client.id));
 
   const groups = new Map<string, AgendaItem[]>();
   for (const item of items) {
-    const key = dateKeyInZone(item.booking.startAt, business.timezone);
+    const key = dateKeyInZone(item.booking.startAt, tz);
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  const todayKey = dateKeyInZone(now, business.timezone);
+  const todayKey = dateKeyInZone(now, tz);
+  const hrefFor = (v: string) => `/app/bookings${v === "upcoming" ? "" : `?view=${v}`}`;
+  const exportHref = `/app/bookings/export?view=${view}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
   return (
     <>
-      <PageHeader
-        title="Bookings"
-        actions={
-          <Link href="/app/bookings/new" className="btn-primary btn-sm">
-            <Plus size={16} /> Add booking
+      <Tabs
+        label="Bookings"
+        tabs={BOOKING_VIEWS.map((v) => ({
+          href: hrefFor(v.id),
+          label: v.label,
+          active: view === v.id,
+          count: v.id === "pending" ? pending.length : undefined,
+        }))}
+        right={
+          <Link href="/app/calendar" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand">
+            <CalendarDays size={16} /> Calendar view
           </Link>
         }
       />
-      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4" role="tablist">
-        {VIEWS.map((v) => (
-          <Link
-            key={v.id}
-            href={v.id === "upcoming" ? "/app/bookings" : `/app/bookings?view=${v.id}`}
-            role="tab"
-            aria-selected={view === v.id}
-            className={`btn-sm btn shrink-0 ${view === v.id ? "bg-ink text-white" : "border border-line bg-white text-ink"}`}
-          >
-            {v.label}
-          </Link>
-        ))}
-      </div>
-      {items.length === 0 ? (
-        <p className="card p-6 text-center text-muted">
-          {view === "pending" ? "No requests waiting for approval." : "Nothing here yet."}
-        </p>
-      ) : (
-        <div className="space-y-6">
-          {[...groups.entries()].map(([date, list]) => (
+
+      <div className="overflow-hidden rounded-[16px] border border-line bg-white">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
+          <form className="relative w-full max-w-xs" action="/app/bookings">
+            {view !== "upcoming" ? <input type="hidden" name="view" value={view} /> : null}
+            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder="Search name, phone, service or #code"
+              aria-label="Search bookings"
+              className="field rounded-full py-2 pl-10 text-sm"
+            />
+          </form>
+          <p className="text-sm text-muted">
+            {items.length === 0 ? "No bookings" : `Showing ${items.length} booking${items.length === 1 ? "" : "s"}`}
+            {view === "past" ? " from the last 90 days" : view === "upcoming" ? " in the next 90 days" : ""}
+          </p>
+          <a href={exportHref} className="btn-secondary btn-sm ml-auto">
+            <Download size={15} /> Export
+          </a>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <p className="font-bold text-ink">
+              {q
+                ? `Nothing matches “${q}”.`
+                : view === "pending"
+                  ? "No requests waiting for approval."
+                  : view === "upcoming"
+                    ? "No upcoming bookings yet."
+                    : "Nothing here."}
+            </p>
+            {view === "upcoming" && !q ? (
+              <p className="mt-1 text-sm text-muted">Share your booking link, or add a walk-in yourself.</p>
+            ) : null}
+          </div>
+        ) : (
+          [...groups.entries()].map(([date, list]) => (
             <section key={date}>
-              <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">
-                {date === todayKey ? "Today" : formatDateKey(date)}
+              <h2 className="flex items-center justify-between border-b border-line bg-canvas px-5 py-2.5 text-sm font-bold text-ink">
+                {dayHeading(date, todayKey)}
+                <span className="font-semibold text-muted">
+                  {list.length} booking{list.length === 1 ? "" : "s"}
+                </span>
               </h2>
-              <ul className="space-y-3">
-                {list.map((item) => (
-                  <BookingCard
-                    key={item.booking.id}
-                    item={item}
-                    business={business}
-                    templates={templates}
-                    language={business.defaultLanguage}
-                    noShows={noShows.get(item.client.id) ?? 0}
-                    showAttendance={date <= todayKey}
-                  />
-                ))}
+              <ul className="divide-y divide-line">
+                {list.map((item) => {
+                  const { booking, client, service, staffName } = item;
+                  const due = Math.max(0, booking.amountDueMinor - booking.amountPaidMinor);
+                  return (
+                    <li key={booking.id}>
+                      <details className="group" open={view === "pending"}>
+                        <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 hover:bg-canvas/60 [&::-webkit-details-marker]:hidden">
+                          <span className="hidden w-44 shrink-0 items-center gap-2.5 whitespace-nowrap sm:flex">
+                            <span className="size-3 shrink-0 rounded-full" style={{ background: service.color }} />
+                            <span className="text-sm font-semibold text-ink tabular-nums">
+                              {formatTime(booking.startAt, tz)} – {formatTime(booking.endAt, tz)}
+                            </span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-ink">{client.name}</span>
+                              <StatusPill item={item} />
+                            </span>
+                            <span className="block truncate text-sm text-muted">
+                              <span className="sm:hidden">{formatTime(booking.startAt, tz)} · </span>
+                              {service.name}
+                              {staffName ? ` with ${staffName}` : ""}
+                              {due > 0 && booking.status !== "cancelled"
+                                ? ` · ${formatMoney(due, business.currency)} to collect`
+                                : ""}
+                            </span>
+                          </span>
+                          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-muted group-open:text-brand">
+                            <span className="hidden sm:inline">Details</span>
+                            <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+                          </span>
+                        </summary>
+                        <div className="border-t border-dashed border-line bg-canvas/40 sm:pl-[12rem]">
+                          <BookingCard
+                            item={item}
+                            business={business}
+                            templates={templates}
+                            language={business.defaultLanguage}
+                            noShows={noShows.get(client.id) ?? 0}
+                            showAttendance={date <= todayKey}
+                            bare
+                          />
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
     </>
   );
 }
 
 export default function BookingsPage(props: PageProps<"/app/bookings">) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <Bookings searchParams={props.searchParams} />
-    </Suspense>
+    <>
+      <PageHeader
+        title="Bookings"
+        subtitle="Everything booked online, by phone or at the desk."
+        actions={
+          <Link href="/app/bookings/new" className="btn-primary btn-sm">
+            <Plus size={16} /> Add booking
+          </Link>
+        }
+      />
+      <Suspense fallback={<PageSkeleton />}>
+        <Bookings searchParams={props.searchParams} />
+      </Suspense>
+    </>
   );
 }

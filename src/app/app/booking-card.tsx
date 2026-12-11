@@ -46,6 +46,7 @@ export function BookingCard({
   noShows = 0,
   showDate = false,
   showAttendance = true,
+  bare = false,
 }: {
   item: AgendaItem;
   business: Business;
@@ -54,6 +55,8 @@ export function BookingCard({
   noShows?: number;
   showDate?: boolean;
   showAttendance?: boolean;
+  /** Inside an expanded list row: no card frame and no time column. */
+  bare?: boolean;
 }) {
   const { booking, client, service, staffName } = item;
   const tz = business.timezone;
@@ -64,15 +67,16 @@ export function BookingCard({
   const payLink =
     booking.paymentStatus === "due" ? messageLink("payment_due", vars, client.phone, templates, language) : null;
 
+  const Root = bare ? "div" : "li";
   return (
-    <li className={`card overflow-hidden ${cancelled ? "opacity-60" : ""}`}>
+    <Root className={bare ? "" : `card overflow-hidden ${cancelled ? "opacity-60" : ""}`}>
       <div className="flex gap-3 p-4">
-        <div className="w-20 shrink-0">
+        <div className={bare ? "hidden" : "w-20 shrink-0"}>
           <p className="text-[17px] font-extrabold leading-tight">{formatTime(booking.startAt, tz)}</p>
           <p className="text-xs text-muted">to {formatTime(booking.endAt, tz)}</p>
           {showDate ? <p className="mt-1 text-xs font-semibold text-brand">{formatDate(booking.startAt, tz)}</p> : null}
         </div>
-        <span className="w-1 shrink-0 rounded-full" style={{ background: service.color }} />
+        {bare ? null : <span className="w-1 shrink-0 rounded-full" style={{ background: service.color }} />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="font-bold">{client.name}</p>
@@ -205,6 +209,6 @@ export function BookingCard({
           ) : null}
         </div>
       ) : null}
-    </li>
+    </Root>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { and, count, eq } from "drizzle-orm";
-import { BellRing, Check, ChevronLeft, ChevronRight, Hourglass, Plus, Share2 } from "lucide-react";
+import { BellRing, CalendarCheck, Check, ChevronLeft, ChevronRight, Hourglass, Plus, Share2, Wallet } from "lucide-react";
 import { db } from "@/db";
 import { services } from "@/db/schema";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
@@ -161,40 +161,68 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
         paidBookings={counts.paid}
       />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        {pending.length > 0 ? (
-          <Link href="/app/bookings?view=pending" className="card flex items-center gap-3 p-4 hover:border-brand">
-            <Hourglass className="text-accent" />
-            <span>
-              <span className="block font-bold">
-                {pending.length} request{pending.length > 1 ? "s" : ""} to approve
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: isToday ? "Bookings today" : "Bookings this day",
+            value: String(agenda.length),
+            note: `${agenda.filter((a) => a.booking.attendance === "arrived").length} checked in`,
+            href: null,
+            icon: CalendarCheck,
+          },
+          {
+            label: "To approve",
+            value: String(pending.length),
+            note: pending.length ? "Approve or decline" : "All clear",
+            href: pending.length ? "/app/bookings?view=pending" : null,
+            icon: Hourglass,
+          },
+          {
+            label: "Reminders for tomorrow",
+            value: String(toRemind),
+            note: toRemind ? "Send on WhatsApp" : "All sent",
+            href: toRemind ? "/app/reminders" : null,
+            icon: BellRing,
+          },
+          {
+            label: "Still to collect",
+            value: formatMoney(expected, business.currency),
+            note: isToday ? "From today's bookings" : "From this day's bookings",
+            href: null,
+            icon: Wallet,
+          },
+        ].map((t) => {
+          const body = (
+            <>
+              <span className="flex items-center justify-between text-sm font-semibold text-muted">
+                {t.label}
+                <t.icon size={17} className="text-brand" />
               </span>
-              <span className="text-sm text-muted">Approve or decline</span>
-            </span>
-          </Link>
-        ) : null}
-        {toRemind > 0 ? (
-          <Link href="/app/reminders" className="card flex items-center gap-3 p-4 hover:border-brand">
-            <BellRing className="text-brand" />
-            <span>
-              <span className="block font-bold">
-                {toRemind} reminder{toRemind > 1 ? "s" : ""} to send for tomorrow
+              <span className="mt-1.5 block text-[26px] font-extrabold leading-none tracking-[-0.02em] text-ink tabular-nums">
+                {t.value}
               </span>
-              <span className="text-sm text-muted">
-                {toRemind <= 10 ? "About a minute" : `About ${Math.round(toRemind / 10)} minutes`} on WhatsApp
-              </span>
-            </span>
-          </Link>
-        ) : null}
+              <span className={`mt-1.5 block text-xs font-semibold ${t.href ? "text-brand" : "text-muted"}`}>{t.note}</span>
+            </>
+          );
+          return t.href ? (
+            <Link key={t.label} href={t.href} className="rounded-[16px] border border-line bg-white p-4 hover:border-brand">
+              {body}
+            </Link>
+          ) : (
+            <div key={t.label} className="rounded-[16px] border border-line bg-white p-4">
+              {body}
+            </div>
+          );
+        })}
       </div>
 
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-lg font-extrabold">
           {agenda.length} booking{agenda.length === 1 ? "" : "s"}
         </h2>
-        {expected > 0 ? (
-          <p className="text-sm text-muted">{formatMoney(expected, business.currency)} still to collect</p>
-        ) : null}
+        <Link href={`/app/calendar?date=${dateKey}`} className="text-sm font-bold text-brand">
+          Week view
+        </Link>
       </div>
       {agenda.length === 0 ? (
         <div className="card p-6 text-center">
