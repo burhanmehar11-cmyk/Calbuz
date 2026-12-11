@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { randomToken } from "@/lib/password";
+import { dbErrorCode } from "@/server/db-check";
 
 /**
  * "Continue with Google": OAuth 2.0 authorization code flow with PKCE and a
@@ -149,7 +150,11 @@ export async function upsertGoogleUser(profile: GoogleProfile) {
   try {
     return await findOrCreateGoogleUser(profile);
   } catch (err) {
-    throw new GoogleSignInError("account", "db", `Saving the Google account failed: ${err instanceof Error ? err.message : err}`);
+    throw new GoogleSignInError(
+      "account",
+      `db_${dbErrorCode(err)}`,
+      `Saving the Google account failed: ${err instanceof Error ? err.message : err}`,
+    );
   }
 }
 
