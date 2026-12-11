@@ -14,6 +14,7 @@ import {
   Link2,
   MoreHorizontal,
   Settings,
+  Ticket,
   Users,
   X,
   type LucideIcon,
@@ -29,6 +30,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
       { href: "/app", label: "Today", icon: Home, match: (p) => p === "/app" },
       { href: "/app/services", label: "Scheduling", icon: Link2 },
       { href: "/app/bookings", label: "Bookings", icon: CalendarCheck },
+      { href: "/app/queue", label: "Clinic queue", icon: Ticket },
       { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/app/settings/hours", label: "Availability", icon: Clock },
     ],
@@ -58,12 +60,15 @@ export const SETTINGS_ITEM: Item = {
 
 const isActive = (item: Item, pathname: string) => (item.match ?? startsWith(item.href))(pathname);
 
-export function SidebarNav() {
-  return <SidebarNavView pathname={usePathname()} />;
+/** The clinic queue page is listed only for businesses that turned it on. */
+const visible = (item: Item, clinicQueue: boolean) => clinicQueue || item.href !== "/app/queue";
+
+export function SidebarNav({ clinicQueue = false }: { clinicQueue?: boolean }) {
+  return <SidebarNavView pathname={usePathname()} clinicQueue={clinicQueue} />;
 }
 
 /** With no path nothing is highlighted (used as the prerender fallback). */
-export function SidebarNavView({ pathname = "" }: { pathname?: string }) {
+export function SidebarNavView({ pathname = "", clinicQueue = false }: { pathname?: string; clinicQueue?: boolean }) {
   return (
     <nav aria-label="Main" className="space-y-5">
       {NAV.map((section, i) => (
@@ -72,7 +77,7 @@ export function SidebarNavView({ pathname = "" }: { pathname?: string }) {
             <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.08em] text-muted/80">{section.group}</p>
           ) : null}
           <ul className="space-y-0.5">
-            {section.items.map((item) => (
+            {section.items.filter((item) => visible(item, clinicQueue)).map((item) => (
               <li key={item.href}>
                 <SideLink item={item} active={isActive(item, pathname)} />
               </li>
@@ -113,13 +118,13 @@ function SideLink({ item, active }: { item: Item; active: boolean }) {
 
 const BAR = ["/app", "/app/bookings", "/app/calendar", "/app/services"];
 
-export function MobileBar() {
-  return <MobileBarView pathname={usePathname()} />;
+export function MobileBar({ clinicQueue = false }: { clinicQueue?: boolean }) {
+  return <MobileBarView pathname={usePathname()} clinicQueue={clinicQueue} />;
 }
 
-export function MobileBarView({ pathname = "" }: { pathname?: string }) {
+export function MobileBarView({ pathname = "", clinicQueue = false }: { pathname?: string; clinicQueue?: boolean }) {
   const [more, setMore] = useState(false);
-  const all = [...NAV.flatMap((s) => s.items), SETTINGS_ITEM];
+  const all = [...NAV.flatMap((s) => s.items), SETTINGS_ITEM].filter((item) => visible(item, clinicQueue));
   const bar = BAR.map((h) => all.find((i) => i.href === h)!);
   const rest = all.filter((i) => !BAR.includes(i.href));
   const moreActive = rest.some((i) => isActive(i, pathname));

@@ -25,6 +25,7 @@ export interface ProfileValues {
   slotIncrementMinutes: number;
   allowPayAtVisit: boolean;
   fridayBreakEnabled: boolean;
+  clinicQueueEnabled: boolean;
   fridayBreakStart: string;
   fridayBreakEnd: string;
 }
@@ -132,6 +133,20 @@ export function ProfileForm({
           <span>
             <span className="block font-semibold">Allow pay at visit</span>
             <span className="text-sm text-muted">For services without a deposit, clients pay when they come.</span>
+          </span>
+        </label>
+      </section>
+
+      <section className="card space-y-4 p-5">
+        <h2 className="font-bold">Clinic queue</h2>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="clinicQueueEnabled" defaultChecked={initial.clinicQueueEnabled} className="mt-1 size-5 accent-brand" />
+          <span>
+            <span className="block font-semibold">Run a live queue for 1:1 appointments</span>
+            <span className="text-sm text-muted">
+              Confirmed patients get a ticket per doctor per day and a live wait on their booking link. Adds a Clinic queue
+              page for the desk, and optional WhatsApp ticket, turn and follow-up messages.
+            </span>
           </span>
         </label>
       </section>

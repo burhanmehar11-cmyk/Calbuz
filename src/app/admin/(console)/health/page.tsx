@@ -8,6 +8,8 @@ import { attentionQueue, eventCounts, lastEvent } from "@/server/admin/queries";
 import { checkDatabase } from "@/server/db-check";
 import { mailTransportName } from "@/server/email";
 import { adminEmails, requireStaff } from "@/server/staff";
+import { schedulerStatus } from "@/server/message-jobs";
+import { senderStatus } from "@/server/whatsapp";
 import { Freshness, Panel, Pill, Stat, ago, td, th, type Tone } from "../ui";
 
 export const metadata: Metadata = { title: "System health" };
@@ -16,12 +18,14 @@ async function Health() {
   await requireStaff("health.view", "admin.health");
   const now = new Date();
   const dayAgo = new Date(now.getTime() - 24 * 3_600_000);
-  const [db, job, counts, queue] = await Promise.all([
+  const [db, job, counts, queue, scheduler] = await Promise.all([
     checkDatabase(),
     lastEvent("job.reminders.run"),
     eventCounts(["messaging.confirmation_email", "messaging.reminder_email", "account.login"], dayAgo),
     attentionQueue(now),
+    schedulerStatus(now),
   ]);
+  const sender = senderStatus();
   const n = (key: string, result: string) => counts.find((c) => c.key === key && c.result === result)?.n ?? 0;
   const failedSends = n("messaging.confirmation_email", "failed") + n("messaging.reminder_email", "failed");
   const sent = n("messaging.confirmation_email", "ok") + n("messaging.reminder_email", "ok");
@@ -49,6 +53,24 @@ async function Health() {
       last: job ? ago(job.at, now) : "never ran",
       next: jobAgeMin === null || jobAgeMin > 30 ? "Schedule /api/cron/reminders every 10–15 min with CRON_SECRET" : "—",
       href: "/admin/bookings?issue=overdue_reminder",
+    },
+    {
+      service: "WhatsApp sender",
+      tone: sender.mode === "cloud" ? "good" : sender.mode === "mock" ? "neutral" : "warn",
+      status: sender.mode === "cloud" ? "Configured" : sender.mode === "mock" ? "Mock (test mode)" : "Setup required",
+      affected: "Clinic queue messages",
+      last: "—",
+      next: sender.mode === "cloud" ? "—" : "Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID (docs/clinic-queue.md)",
+      href: "/admin/queue",
+    },
+    {
+      service: "Message scheduler",
+      tone: scheduler.ok ? "good" : "warn",
+      status: scheduler.ok ? "Healthy" : !scheduler.configured ? "Setup required" : scheduler.lastRun ? "Stale" : "Never ran",
+      affected: "Turn alerts and follow-ups",
+      last: scheduler.lastRun ? ago(scheduler.lastRun, now) : "never ran",
+      next: scheduler.ok ? "—" : "Call /api/cron/messages every minute with CRON_SECRET",
+      href: "/admin/queue",
     },
     { service: "Google sign-in", tone: googleConfigured() ? "good" : "bad", status: googleConfigured() ? "Configured" : "Not configured", affected: `${n("account.login", "failed")} failed sign-ins (24 h)`, last: "—", next: googleConfigured() ? "—" : "Required for admin sign-in", href: "/admin/activity?view=security" },
     { service: "Admin access", tone: adminEmails().size ? "good" : "bad", status: adminEmails().size ? "Configured" : "Missing", affected: `${adminEmails().size} admin address${adminEmails().size === 1 ? "" : "es"}`, last: "—", next: adminEmails().size ? "—" : "Set ADMIN_EMAILS" },

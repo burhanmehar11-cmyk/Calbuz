@@ -47,6 +47,17 @@ async function PlanCard() {
   );
 }
 
+/** The nav, with the Clinic queue page for businesses that run one. */
+async function OwnerSidebarNav() {
+  const { business } = await requireBusiness();
+  return <SidebarNav clinicQueue={business.clinicQueueEnabled} />;
+}
+
+async function OwnerMobileBar() {
+  const { business } = await requireBusiness();
+  return <MobileBar clinicQueue={business.clinicQueueEnabled} />;
+}
+
 const barFallback = <div className="size-9 rounded-full bg-canvas" />;
 
 export default function OwnerLayout({ children }: LayoutProps<"/app">) {
@@ -61,7 +72,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
         </div>
         <div className="-mx-4 flex-1 overflow-y-auto px-4">
           <Suspense fallback={<SidebarNavView />}>
-            <SidebarNav />
+            <OwnerSidebarNav />
           </Suspense>
         </div>
         <div className="space-y-3 pt-4">
@@ -97,7 +108,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
       </div>
 
       <Suspense fallback={<MobileBarView />}>
-        <MobileBar />
+        <OwnerMobileBar />
       </Suspense>
     </div>
   );

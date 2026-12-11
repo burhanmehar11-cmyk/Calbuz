@@ -44,6 +44,9 @@ export const attendanceEnum = pgEnum("attendance", [
   "no_show",
 ]);
 
+/** Where a ticket is in the clinic queue. Null on bookings outside a clinic queue. */
+export const queueStatusEnum = pgEnum("queue_status", ["waiting", "serving", "completed", "no_show"]);
+
 export const bookingSourceEnum = pgEnum("booking_source", [
   "online",
   "walk_in",
@@ -148,6 +151,8 @@ export const businesses = pgTable("businesses", {
   fridayBreakEnabled: boolean("friday_break_enabled").notNull().default(true),
   fridayBreakStart: smallint("friday_break_start").notNull().default(13 * 60),
   fridayBreakEnd: smallint("friday_break_end").notNull().default(14 * 60 + 30),
+  /** Clinic queue: confirmed one-to-one bookings get a ticket per doctor per day, with a live queue. */
+  clinicQueueEnabled: boolean("clinic_queue_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -248,6 +253,8 @@ export const services = pgTable(
     locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
     locationDetail: text("location_detail"),
     color: text("color").notNull().default("#3B35E1"),
+    /** Clinic queue: days after a completed visit to offer a follow-up on WhatsApp. Null = off. */
+    followUpDays: integer("follow_up_days").default(7),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -325,11 +332,22 @@ export const bookings = pgTable(
     confirmationEmailAt: timestamp("confirmation_email_at", { withTimezone: true }),
     reminderEmailAt: timestamp("reminder_email_at", { withTimezone: true }),
     clientConfirmedAt: timestamp("client_confirmed_at", { withTimezone: true }),
+    // Clinic queue (see src/server/queue.ts)
+    /** Ticket number for this doctor and clinic day, given when the booking is confirmed. */
+    queueTicket: integer("queue_ticket"),
+    /** The clinic day (business time zone) the ticket belongs to. */
+    queueDate: date("queue_date"),
+    queueStatus: queueStatusEnum("queue_status"),
+    queueCalledAt: timestamp("queue_called_at", { withTimezone: true }),
+    queueCompletedAt: timestamp("queue_completed_at", { withTimezone: true }),
+    /** The patient ticked "send me WhatsApp updates" (unchecked by default). */
+    whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   },
   (t) => [
     index("bookings_business_start_idx").on(t.businessId, t.startAt),
+    index("bookings_queue_idx").on(t.businessId, t.queueDate),
     index("bookings_client_idx").on(t.clientId),
     uniqueIndex("bookings_business_code_idx").on(t.businessId, t.code),
   ],
@@ -469,3 +487,90 @@ export type SingleUseLink = typeof singleUseLinks.$inferSelect;
 export type PlatformStaff = typeof platformStaff.$inferSelect;
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
 export type ActivityEvent = typeof activityEvents.$inferSelect;
+
+/* ---------- Clinic queue and WhatsApp automation ---------- */
+
+/**
+ * One line per doctor per clinic day. resource_key is the staff id, or
+ * "business" when the business itself takes the bookings. Ticket numbers are
+ * handed out from next_ticket; version changes on every queue action.
+ */
+export const clinicQueues = pgTable(
+  "clinic_queues",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    resourceKey: text("resource_key").notNull(),
+    date: date("date").notNull(),
+    nextTicket: integer("next_ticket").notNull().default(1),
+    /** "Running late" minutes the desk added, on top of the live estimate. */
+    delayMinutes: integer("delay_minutes").notNull().default(0),
+    version: integer("version").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("clinic_queues_key_idx").on(t.businessId, t.resourceKey, t.date)],
+);
+
+export const messageJobKindEnum = pgEnum("message_job_kind", ["queue_ticket", "turn_alert", "follow_up"]);
+export const messageJobStatusEnum = pgEnum("message_job_status", ["pending", "sending", "sent", "failed", "skipped"]);
+
+/**
+ * Persistent WhatsApp send queue. dedupe_key is unique, so a message is queued
+ * once per booking and kind however often the scheduling code runs; a job is
+ * claimed (pending → sending) before it is sent and never re-sent after.
+ */
+export const messageJobs = pgTable(
+  "message_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    kind: messageJobKindEnum("kind").notNull(),
+    dedupeKey: text("dedupe_key").notNull().unique(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    status: messageJobStatusEnum("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    /** A reason code only (never message text or contact details). */
+    reason: text("reason"),
+    provider: text("provider"),
+    providerMessageId: text("provider_message_id"),
+    /** Latest delivery status reported by WhatsApp (sent, delivered, read, failed). */
+    deliveryStatus: text("delivery_status"),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("message_jobs_due_idx").on(t.status, t.dueAt),
+    index("message_jobs_booking_idx").on(t.bookingId),
+  ],
+);
+
+/**
+ * WhatsApp opt-outs. business_id null = every CalBuz message to this number
+ * (they replied STOP); otherwise only this business (opted out on the booking page).
+ */
+export const whatsappOptOuts = pgTable(
+  "whatsapp_opt_outs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** E.164 */
+    phone: text("phone").notNull(),
+    businessId: uuid("business_id").references(() => businesses.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("whatsapp_opt_outs_phone_idx").on(t.phone)],
+);
+
+export type ClinicQueue = typeof clinicQueues.$inferSelect;
+export type MessageJob = typeof messageJobs.$inferSelect;
+export type MessageJobKind = (typeof messageJobKindEnum.enumValues)[number];
+export type QueueStatus = (typeof queueStatusEnum.enumValues)[number];

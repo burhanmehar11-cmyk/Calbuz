@@ -7,6 +7,7 @@ import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { BookingError, createOnlineBooking } from "@/server/bookings";
 import { sendBookingEmails } from "@/server/email";
+import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { resolveBookingTarget } from "@/server/public";
 
 export type BookState = { error?: string; slotTaken?: boolean } | undefined;
@@ -66,10 +67,18 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       answers: Object.keys(answers).length ? answers : undefined,
       inviteeTimezone: data.inviteeTimezone && isTimeZone(data.inviteeTimezone) ? data.inviteeTimezone : null,
       singleUseLinkId: link?.id ?? null,
+      whatsappOptIn: business.clinicQueueEnabled && fd.get("whatsappOptIn") === "on",
     });
     token = booking.manageToken;
     // Sent after the response; the reminders job retries any that don't go out.
     after(() => sendBookingEmails(booking.id).catch((e) => console.error("[email] confirmation failed", e)));
+    if (booking.queueTicket && booking.whatsappOptIn) {
+      // Ticket message now; the turn alert is queued for later.
+      after(async () => {
+        await scheduleForConfirmed(booking.id);
+        await kickDispatch(booking.businessId, true);
+      });
+    }
   } catch (err) {
     if (err instanceof BookingError) return { error: err.message, slotTaken: err.code === "slot_taken" };
     throw err;

@@ -16,6 +16,7 @@ import { pickResourceForSlot } from "@/lib/availability";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "./availability";
+import { issueTicket, recordQueueEvent, touchLineOf } from "./queue";
 
 /** Records a booking-lifecycle event (best effort, never blocks the booking). */
 export async function recordBookingEvent(
@@ -126,6 +127,8 @@ export async function createOnlineBooking(args: {
   inviteeTimezone?: string | null;
   /** Books through a single-use link; it is spent with this booking. */
   singleUseLinkId?: string | null;
+  /** Clinic queue: the patient ticked "send me WhatsApp updates". */
+  whatsappOptIn?: boolean;
 }): Promise<Booking> {
   const { business, service } = args;
   const created = await db.transaction(async (tx) => {
@@ -165,6 +168,7 @@ export async function createOnlineBooking(args: {
         source: "online",
         answers: args.answers ?? null,
         inviteeTimezone: args.inviteeTimezone ?? null,
+        whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
         ...initialPayment(service, business),
       })
       .returning();
@@ -174,13 +178,14 @@ export async function createOnlineBooking(args: {
         .set({ usedAt: new Date(), bookingId: booking.id })
         .where(eq(singleUseLinks.id, args.singleUseLinkId));
     }
-    return booking;
+    return issueTicket(tx, booking, business, service);
   });
   await recordBookingEvent(created, "booking.created", { type: "client", id: created.clientId }, {
     service_kind: service.kind,
     one_time_link: !!args.singleUseLinkId,
     needs_approval: service.requiresApproval,
   });
+  if (created.queueTicket) await recordQueueEvent(created, "queue.ticket_issued", null, { ticket: created.queueTicket, source: "online" });
   return created;
 }
 
@@ -196,6 +201,8 @@ export async function createFrontDeskBooking(args: {
   client: NewBookingClient;
   source: "walk_in" | "phone";
   notes?: string | null;
+  /** Clinic queue: the patient agreed to WhatsApp updates at the desk. */
+  whatsappOptIn?: boolean;
 }): Promise<Booking> {
   const { business, service, start } = args;
   const end = new Date(start.getTime() + service.durationMinutes * 60_000);
@@ -255,14 +262,16 @@ export async function createFrontDeskBooking(args: {
         status: "confirmed",
         source: args.source,
         notes: args.notes || null,
+        whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
         ...(service.priceMinor === 0
           ? { paymentStatus: "none" as const, amountDueMinor: 0 }
           : { paymentStatus: "pay_at_visit" as const, amountDueMinor: service.priceMinor }),
       })
       .returning();
-    return booking;
+    return issueTicket(tx, booking, business, service);
   });
   await recordBookingEvent(created, "booking.created", { type: "user", id: business.ownerId }, { service_kind: service.kind });
+  if (created.queueTicket) await recordQueueEvent(created, "queue.ticket_issued", null, { ticket: created.queueTicket, source: args.source });
   return created;
 }
 
@@ -307,7 +316,10 @@ export async function cancelByClient(token: string) {
     .set({ status: "cancelled", cancelledAt: new Date() })
     .where(and(eq(bookings.manageToken, token), ne(bookings.status, "cancelled")))
     .returning();
-  if (row) await recordBookingEvent(row, "booking.cancelled", { type: "client", id: row.clientId }, { by: "client" });
+  if (row) {
+    await recordBookingEvent(row, "booking.cancelled", { type: "client", id: row.clientId }, { by: "client" });
+    await touchLineOf(row);
+  }
   return row ?? null;
 }
 

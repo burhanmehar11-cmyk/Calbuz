@@ -24,6 +24,7 @@ const NAV: { label: string; items: { href: string; label: string; icon: string; 
       { href: "/admin", label: "Overview", icon: "overview", permission: "overview.view" },
       { href: "/admin/customers", label: "Customers", icon: "customers", permission: "customers.view" },
       { href: "/admin/bookings", label: "Bookings", icon: "bookings", permission: "bookings.view" },
+      { href: "/admin/queue", label: "Clinic queue", icon: "queue", permission: "bookings.view" },
     ],
   },
   {
