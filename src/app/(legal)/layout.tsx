@@ -1,0 +1,23 @@
+import Link from "next/link";
+import { Logo } from "@/components/logo";
+
+export default function LegalLayout({ children }: LayoutProps<"/">) {
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
+          <Link href="/" aria-label="CalBuz home">
+            <Logo size={28} />
+          </Link>
+          <nav className="flex gap-5 text-sm font-bold text-muted" aria-label="Legal">
+            <Link href="/privacy" className="hover:text-brand">Privacy</Link>
+            <Link href="/terms" className="hover:text-brand">Terms</Link>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-5 py-12 text-[16px] leading-relaxed text-ink [&_a]:font-semibold [&_a]:text-brand [&_h1]:text-4xl [&_h1]:font-bold [&_h1]:tracking-[-0.03em] [&_h2]:mb-2 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-1 [&_h3]:mt-6 [&_h3]:font-bold [&_li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6">
+        {children}
+      </main>
+    </div>
+  );
+}

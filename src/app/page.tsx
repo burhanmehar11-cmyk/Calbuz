@@ -669,7 +669,11 @@ export default function Home() {
         </div>
         <div className="border-t border-line">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-muted">
-            <p>© 2026 CalBuz</p>
+            <p className="flex items-center gap-4">
+              <span>© 2026 CalBuz</span>
+              <Link href="/privacy" className="hover:text-brand">Privacy policy</Link>
+              <Link href="/terms" className="hover:text-brand">Terms of service</Link>
+            </p>
             <p className="flex items-center gap-1.5">
               <Globe size={13} /> Made for appointment businesses everywhere
             </p>
