@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   try {
     const profile = await finishSignIn(appOrigin(request.url), code, pending.verifier);
     const { user, created } = await upsertGoogleUser(profile);
-    await createSession(user.id);
+    await createSession(user.id, { method: "google", verifiedEmail: profile.email });
     await recordEventSafe({
       key: created ? "account.signed_up" : "account.login",
       category: "customer",
@@ -52,7 +52,8 @@ export async function GET(request: Request) {
       result: "ok",
       metadata: { method: "google" },
     });
-    destination = created ? "/onboarding" : (pending.next ?? "/app");
+    // Staff heading to /admin go straight there, even on a first sign-in.
+    destination = pending.next?.startsWith("/admin") ? pending.next : created ? "/onboarding" : (pending.next ?? "/app");
   } catch (err) {
     console.error("Google sign-in failed:", err instanceof Error ? err.message : err);
     const code = err instanceof GoogleSignInError ? err.code : "session";

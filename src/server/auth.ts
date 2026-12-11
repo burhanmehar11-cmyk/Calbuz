@@ -11,10 +11,16 @@ import { randomToken, sha256 } from "@/lib/password";
 const COOKIE = "calbuz_session";
 const SESSION_DAYS = 30;
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, via: { method: "password" } | { method: "google"; verifiedEmail: string } = { method: "password" }) {
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  await db.insert(sessions).values({ id: sha256(token), userId, expiresAt });
+  await db.insert(sessions).values({
+    id: sha256(token),
+    userId,
+    expiresAt,
+    authMethod: via.method,
+    verifiedEmail: via.method === "google" ? via.verifiedEmail.trim().toLowerCase() : null,
+  });
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

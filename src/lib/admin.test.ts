@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { changeLabel, parseRange, rangeDays, rangeQuery } from "./admin-range";
 import { looksLikeEmail, maskEmail, maskPhone, shortId } from "./mask";
 import { safeNext } from "./safe-next";
-import { PERMISSIONS, ROLE_PERMISSIONS, roleCan } from "./staff-roles";
-import { base32Decode, base32Encode, generateTotpSecret, totpAt, totpStep, totpUri, verifyTotp } from "./totp";
+import { PERMISSIONS, ROLE_PERMISSIONS, parseAdminEmails, roleCan } from "./staff-roles";
 import { explainSlot } from "./slot-explain";
 import type { AvailabilityInput } from "./availability";
 
@@ -32,39 +31,19 @@ describe("staff roles", () => {
   });
 });
 
-describe("TOTP (RFC 6238)", () => {
-  const secret = base32Encode(Buffer.from("12345678901234567890"));
-  it("encodes the RFC secret", () => {
-    expect(secret).toBe("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
-    expect(base32Decode(secret).toString()).toBe("12345678901234567890");
-    expect(base32Decode("gezd gnbv-gy3t qojq gezdgnbvgy3tqojq").toString()).toBe("12345678901234567890");
+describe("ADMIN_EMAILS", () => {
+  it("reads commas, semicolons and spaces, ignoring case", () => {
+    expect([...parseAdminEmails(" Owner@Gmail.com, ops@example.org;x@y.co  z@w.io ")]).toEqual([
+      "owner@gmail.com",
+      "ops@example.org",
+      "x@y.co",
+      "z@w.io",
+    ]);
   });
-  it("matches the RFC test vectors (last 6 digits)", () => {
-    expect(totpAt(secret, totpStep(new Date(59_000)))).toBe("287082");
-    expect(totpAt(secret, totpStep(new Date(1_111_111_109_000)))).toBe("081804");
-    expect(totpAt(secret, totpStep(new Date(1_234_567_890_000)))).toBe("005924");
-    expect(totpAt(secret, totpStep(new Date(2_000_000_000_000)))).toBe("279037");
-  });
-  it("accepts one step of clock drift either side, and nothing further", () => {
-    const now = new Date(1_234_567_890_000);
-    const step = totpStep(now);
-    expect(verifyTotp(secret, totpAt(secret, step - 1), now, 0)).toBe(step - 1);
-    expect(verifyTotp(secret, totpAt(secret, step + 1), now, 0)).toBe(step + 1);
-    expect(verifyTotp(secret, totpAt(secret, step - 2), now, 0)).toBeNull();
-    expect(verifyTotp(secret, "12345", now, 0)).toBeNull();
-    expect(verifyTotp(secret, "abcdef", now, 0)).toBeNull();
-  });
-  it("refuses a code that was already used", () => {
-    const now = new Date(1_234_567_890_000);
-    const step = totpStep(now);
-    const code = totpAt(secret, step);
-    expect(verifyTotp(secret, code, now, step)).toBeNull();
-    expect(verifyTotp(secret, code, now, step - 1)).toBe(step);
-  });
-  it("makes 160-bit secrets and an authenticator link", () => {
-    const s = generateTotpSecret();
-    expect(base32Decode(s)).toHaveLength(20);
-    expect(totpUri(s, "Ops")).toMatch(/^otpauth:\/\/totp\/.+secret=[A-Z2-7]+.*issuer=CalBuz/);
+  it("is empty when unset and drops things that aren't addresses", () => {
+    expect(parseAdminEmails(undefined).size).toBe(0);
+    expect(parseAdminEmails("").size).toBe(0);
+    expect([...parseAdminEmails("admin, @gmail.com, a@b, *@gmail.com, gmail.com x@y.co")]).toEqual(["x@y.co"]);
   });
 });
 

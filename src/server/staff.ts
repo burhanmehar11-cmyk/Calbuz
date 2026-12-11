@@ -1,66 +1,95 @@
 import "server-only";
 import { cache } from "react";
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { notFound, redirect } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { platformStaff, sessions, type PlatformStaff, type User } from "@/db/schema";
-import { roleCan, type Permission } from "@/lib/staff-roles";
-import { verifyTotp } from "@/lib/totp";
+import { platformStaff, type PlatformStaff, type User } from "@/db/schema";
+import { parseAdminEmails, roleCan, type Permission } from "@/lib/staff-roles";
 import { recordEventSafe } from "./activity";
 import { getCurrentSession } from "./auth";
 
 /**
  * The access boundary for /admin. Every staff page, server action and route
  * handler calls one of the require* functions below; nothing relies on the
- * sidebar hiding links. A user is staff only while an unrevoked platform_staff
- * row exists, read fresh on every request, so removing a role takes effect on
- * the next request. Staff must pass a TOTP code once per session (and again
- * after MFA_SESSION_HOURS) before any admin data loads.
+ * sidebar hiding links.
+ *
+ * Staff must be signed in WITH GOOGLE in this session: a password session never
+ * opens the console, even for an admin address (a password account could have
+ * been registered with someone else's email before they first used Google).
+ *
+ *  - Addresses in the ADMIN_EMAILS setting are platform owners when the
+ *    session's Google-verified address matches. Removing an address takes
+ *    effect on the next request.
+ *  - Other roles come from an unrevoked platform_staff row (npm run admin).
  */
-
-export const MFA_SESSION_HOURS = 12;
-export const MFA_MAX_FAILURES = 5;
-export const MFA_LOCK_MINUTES = 15;
 
 export interface StaffContext {
   user: User;
   staff: PlatformStaff;
   sessionId: string;
-  mfaVerifiedAt: Date | null;
+  /** "admin_emails": owner through the ADMIN_EMAILS setting; "granted": a platform_staff row. */
+  source: "admin_emails" | "granted";
 }
 
 type Gate =
   | { status: "anonymous" }
+  | { status: "needs_google" }
   | { status: "not_staff"; userId: string }
-  | { status: "needs_enrolment"; ctx: StaffContext }
-  | { status: "needs_mfa"; ctx: StaffContext }
   | { status: "forbidden"; ctx: StaffContext }
   | { status: "ok"; ctx: StaffContext };
 
-/** The signed-in user's staff record and session, read once per request. */
-export const getStaffContext = cache(async (): Promise<StaffContext | { userId: string } | null> => {
+type Found = { kind: "staff"; ctx: StaffContext } | { kind: "needs_google" } | { kind: "not_staff"; userId: string } | null;
+
+export function adminEmails(): Set<string> {
+  return parseAdminEmails(process.env.ADMIN_EMAILS);
+}
+
+export const GOOGLE_ADMIN_SIGN_IN = "/api/auth/google/start?next=/admin";
+
+/** The signed-in user's staff standing for this session, read once per request. */
+export const getStaffContext = cache(async (): Promise<Found> => {
   const current = await getCurrentSession();
   if (!current) return null;
-  const staff = await db.query.platformStaff.findFirst({
-    where: and(eq(platformStaff.userId, current.user.id), isNull(platformStaff.revokedAt)),
+  const { user, session } = current;
+  const viaGoogle = session.authMethod === "google" && !!session.verifiedEmail;
+  const admins = adminEmails();
+  const row = await db.query.platformStaff.findFirst({
+    where: and(eq(platformStaff.userId, user.id), isNull(platformStaff.revokedAt)),
   });
-  if (!staff) return { userId: current.user.id };
-  return { user: current.user, staff, sessionId: current.session.id, mfaVerifiedAt: current.session.staffVerifiedAt };
-});
 
-export function mfaFresh(verifiedAt: Date | null, now = new Date()) {
-  return !!verifiedAt && now.getTime() - verifiedAt.getTime() < MFA_SESSION_HOURS * 3_600_000;
-}
+  if (viaGoogle && admins.has(session.verifiedEmail!)) {
+    const staff: PlatformStaff = row
+      ? { ...row, role: "owner" }
+      : {
+          userId: user.id,
+          role: "owner",
+          totpSecret: null,
+          totpPendingSecret: null,
+          totpEnrolledAt: null,
+          totpLastStep: null,
+          mfaFailures: 0,
+          mfaLockedUntil: null,
+          grantedBy: null,
+          grantedAt: session.createdAt,
+          revokedAt: null,
+        };
+    return { kind: "staff", ctx: { user, staff, sessionId: session.id, source: "admin_emails" } };
+  }
+  if (row) {
+    return viaGoogle ? { kind: "staff", ctx: { user, staff: row, sessionId: session.id, source: "granted" } } : { kind: "needs_google" };
+  }
+  // An admin address signed in with a password: ask for Google, reveal nothing else.
+  if (!viaGoogle && admins.has(user.email.toLowerCase())) return { kind: "needs_google" };
+  return { kind: "not_staff", userId: user.id };
+});
 
 export async function staffGate(permission?: Permission): Promise<Gate> {
   const found = await getStaffContext();
   if (!found) return { status: "anonymous" };
-  if (!("staff" in found)) return { status: "not_staff", userId: found.userId };
-  if (!found.staff.totpSecret) return { status: "needs_enrolment", ctx: found };
-  if (!mfaFresh(found.mfaVerifiedAt)) return { status: "needs_mfa", ctx: found };
-  if (permission && !roleCan(found.staff.role, permission)) return { status: "forbidden", ctx: found };
-  return { status: "ok", ctx: found };
+  if (found.kind === "needs_google") return { status: "needs_google" };
+  if (found.kind === "not_staff") return { status: "not_staff", userId: found.userId };
+  if (permission && !roleCan(found.ctx.staff.role, permission)) return { status: "forbidden", ctx: found.ctx };
+  return { status: "ok", ctx: found.ctx };
 }
 
 /** One denial record per request, though the layout and the page both check. */
@@ -84,25 +113,16 @@ async function logDenial(gate: Gate, where: string, permission?: Permission) {
 }
 
 /**
- * For staff pages. Visitors are sent to log in; customers and staff without the
- * permission get a plain 404 (nothing reveals that the console exists) and the
- * attempt is logged; staff without a verified MFA code go to the MFA step.
+ * For staff pages. Visitors, and staff on a password session, are sent to sign
+ * in with Google; customers and staff without the permission get a plain 404
+ * (nothing reveals that the console exists) and the attempt is logged.
  */
 export async function requireStaff(permission: Permission, where: string): Promise<StaffContext> {
   const gate = await staffGate(permission);
-  switch (gate.status) {
-    case "ok":
-      return gate.ctx;
-    case "anonymous":
-      redirect("/login?next=/admin");
-    case "needs_enrolment":
-      redirect("/admin/mfa/setup");
-    case "needs_mfa":
-      redirect("/admin/mfa");
-    default:
-      await logDenial(gate, where, permission);
-      notFound();
-  }
+  if (gate.status === "ok") return gate.ctx;
+  if (gate.status === "anonymous" || gate.status === "needs_google") redirect(GOOGLE_ADMIN_SIGN_IN);
+  await logDenial(gate, where, permission);
+  notFound();
 }
 
 /** For server actions: same checks, but a refusal is an error, never a redirect into data. */
@@ -125,100 +145,4 @@ export async function requireStaffApi(
     ok: false,
     response: Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } }),
   };
-}
-
-/* ---------- MFA secrets at rest ---------- */
-
-export function mfaKeyConfigured(): boolean {
-  return (process.env.STAFF_MFA_KEY?.trim().length ?? 0) >= 32;
-}
-
-function mfaKey(): Buffer {
-  const raw = process.env.STAFF_MFA_KEY?.trim();
-  if (!raw || raw.length < 32) throw new Error("STAFF_MFA_KEY is not set (32+ characters).");
-  return createHash("sha256").update(raw).digest();
-}
-
-export function sealSecret(plain: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", mfaKey(), iv);
-  const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), body.toString("base64url")].join(".");
-}
-
-export function openSecret(sealed: string): string {
-  const [version, iv, tag, body] = sealed.split(".");
-  if (version !== "v1" || !iv || !tag || !body) throw new Error("Unreadable secret");
-  const decipher = createDecipheriv("aes-256-gcm", mfaKey(), Buffer.from(iv, "base64url"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
-}
-
-/* ---------- MFA checks ---------- */
-
-export type MfaResult = { ok: true } | { ok: false; error: string };
-
-/**
- * Checks a code for this staff member. Counts failures and locks for
- * MFA_LOCK_MINUTES after MFA_MAX_FAILURES; rejects a code already used.
- * `pending` checks the enrolment secret and, on success, makes it the active one.
- */
-export async function checkStaffCode(ctx: StaffContext, code: string, pending: boolean, now = new Date()): Promise<MfaResult> {
-  const row = await db.query.platformStaff.findFirst({
-    where: and(eq(platformStaff.userId, ctx.user.id), isNull(platformStaff.revokedAt)),
-  });
-  if (!row) return { ok: false, error: "Not found" };
-  if (row.mfaLockedUntil && row.mfaLockedUntil > now) {
-    return { ok: false, error: "Too many wrong codes. Try again in a few minutes." };
-  }
-  const sealed = pending ? row.totpPendingSecret : row.totpSecret;
-  if (!sealed) return { ok: false, error: pending ? "Start the setup again." : "Set up your authenticator first." };
-
-  const step = verifyTotp(openSecret(sealed), code, now, pending ? null : row.totpLastStep);
-  if (step === null) {
-    const failures = row.mfaFailures + 1;
-    const lock = failures >= MFA_MAX_FAILURES;
-    await db
-      .update(platformStaff)
-      .set({
-        mfaFailures: lock ? 0 : failures,
-        mfaLockedUntil: lock ? new Date(now.getTime() + MFA_LOCK_MINUTES * 60_000) : row.mfaLockedUntil,
-      })
-      .where(eq(platformStaff.userId, row.userId));
-    await recordEventSafe({
-      key: pending ? "staff.mfa_enrolment" : "staff.mfa_check",
-      category: "security",
-      actor: { type: "staff", id: row.userId },
-      channel: "web",
-      result: "failed",
-      reasonCode: lock ? "locked" : "wrong_code",
-    });
-    return { ok: false, error: lock ? "Too many wrong codes. Try again in 15 minutes." : "That code didn't match. Check the time on your phone and try again." };
-  }
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(platformStaff)
-      .set({
-        totpLastStep: step,
-        mfaFailures: 0,
-        mfaLockedUntil: null,
-        ...(pending ? { totpSecret: sealed, totpPendingSecret: null, totpEnrolledAt: now } : {}),
-      })
-      .where(eq(platformStaff.userId, row.userId));
-    await tx.update(sessions).set({ staffVerifiedAt: now }).where(eq(sessions.id, ctx.sessionId));
-  });
-  // The action redirects to /admin and that page renders in this same request,
-  // reading the per-request cached context: bring it up to date.
-  ctx.mfaVerifiedAt = now;
-  if (pending) ctx.staff = { ...ctx.staff, totpSecret: sealed, totpPendingSecret: null, totpEnrolledAt: now };
-  ctx.staff.totpLastStep = step;
-  await recordEventSafe({
-    key: pending ? "staff.mfa_enrolment" : "staff.mfa_check",
-    category: "staff",
-    actor: { type: "staff", id: row.userId },
-    channel: "web",
-    result: "ok",
-  });
-  return { ok: true };
 }

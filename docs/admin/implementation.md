@@ -29,8 +29,14 @@ integrations, alerts, reports and exports.
 
 - **Route:** `/admin` (not occupied). Customer team settings stay in `/app/settings/team`, scoped to the owner's own business.
 - **Staff are explicit rows** in `platform_staff`, denied by default, checked on every request (no cached role), separate from business ownership.
-- **MFA:** TOTP (RFC 6238) built on `node:crypto`, secrets encrypted with AES-256-GCM using `STAFF_MFA_KEY`. A staff session must pass a code before any admin data loads. Codes cannot be replayed; 5 failures lock for 15 minutes.
-- **Bootstrap:** one-time, server-side. Either `npm run admin -- bootstrap --email …` with database access, or `/admin/bootstrap` with `ADMIN_BOOTSTRAP_TOKEN`. Both require a Google-verified account and refuse once an owner exists. No hardcoded emails.
+- **Sign-in (changed 11 Dec 2026, at the owner's request):** no authenticator app. `/admin` opens only for a session
+  that was **started with Google**; the session stores the method and the address Google verified
+  (`sessions.auth_method`, `sessions.verified_email`, migration `0007`). A password session never opens the console,
+  even for an admin address, because Google sign-in links to an existing account by email and that account's password
+  keeps working (someone could register an admin's address with a password first).
+- **Owners:** the `ADMIN_EMAILS` setting (exact addresses, comma separated). Not hardcoded; removing an address takes
+  effect on the next request. Other roles: `platform_staff` rows via `npm run admin -- grant`, also Google-only.
+  The earlier TOTP and token-claim pages were removed; their unused columns stay (the migration is additive).
 - **Audit store:** `activity_events`, append-only (database triggers reject UPDATE, DELETE and TRUNCATE). Metadata is allowlisted; personal data keys are dropped. No foreign key to businesses, so history survives a deleted workspace.
 - **Not connected, never faked:** MRR, subscriptions, invoices and calendar health show "Not connected" with the reason. Host payments are shown separately and labelled as money the host received.
 - **Test/staff exclusion:** workspaces owned by active staff are excluded from overview counts by default (toggle to include).
@@ -41,8 +47,8 @@ integrations, alerts, reports and exports.
 ### Stage 1: access boundary, audit, first diagnostic slice
 - [x] Migration `0006_platform_admin`: `platform_staff`, session MFA columns, `activity_events` + immutability triggers, `support_notes`
 - [x] Role → permission matrix, server-side `requireStaff` for pages, actions and route handlers; denials logged as security events
-- [x] TOTP enrolment and per-session verification; replay and lockout protection
-- [x] Owner bootstrap (CLI and token page); staff grant/revoke/list CLI
+- [x] Google-only staff sessions; owners from `ADMIN_EMAILS` (TOTP removed 11 Dec at the owner's request)
+- [x] Staff grant/revoke/list CLI
 - [x] Event writer with metadata allowlist; best-effort writer for customer flows
 - [x] Overview (real counts, chart, attention queue, growth funnel, latest activity)
 - [x] Workspace detail (six tabs), booking detail with history, filtered lists that keep their filters
@@ -50,7 +56,7 @@ integrations, alerts, reports and exports.
 ### Stage 2: operations (in this build)
 - [x] Customers (Workspaces and Users tabs), Bookings list and filters
 - [x] Activity page (category views, filters, cursor pagination)
-- [x] System health (database, email, reminder job, sign-in, MFA key, billing and calendar "Not connected")
+- [x] System health (database, email, reminder job, Google sign-in, admin addresses, billing and calendar "Not connected")
 - [x] "Why is this slot unavailable?" read-only diagnostic on the real slot engine
 - [x] Support notes; logged, reasoned reveal of an owner email
 - [x] Domain events from signup, sign-in, workspace, service, booking, payment-record, email and cron code
@@ -74,26 +80,28 @@ Run on 11 Dec 2026 against a fresh local Postgres 16 with the demo seed, `next b
 |---|---|---|
 | Types | `npx tsc --noEmit` | pass |
 | Lint | `npx eslint src scripts` | pass |
-| Unit tests | `npm test` | 85/85 pass (26 new: roles, TOTP RFC 6238 vectors, replay, masking, safe redirects, report ranges, slot explanations, metadata allowlist) |
+| Unit tests | `npm test` | 82/82 pass (roles, `ADMIN_EMAILS` parsing, masking, safe redirects, report ranges, slot explanations, metadata allowlist) |
 | Build | `npm run build` | pass; 14 `/admin` routes |
 | Customer e2e | `npm run test:e2e` | ALL GOOD (unchanged flows still work with event logging added) |
-| Admin e2e | `npm run test:e2e:admin` | ALL GOOD, 29 checks |
+| Admin e2e | `npm run test:e2e:admin` | ALL GOOD, 30 checks (rerun after the sign-in change) |
 | Append-only audit | `UPDATE`, `DELETE`, `TRUNCATE` on `activity_events` in psql | all rejected: "activity_events is append-only" |
 | Layout | every console page at 390 px and 820 px | no sideways overflow, no page errors |
 
-The admin e2e covers: visitors sent to sign-in; the bootstrap page closed to visitors; a customer owner gets a 404
-on `/admin` and `/admin/bookings`; CLI bootstrap, and a second bootstrap refused; MFA enrolment with a code computed
-independently; Overview with MRR "Not connected"; alert → filtered list → booking history → workspace → back to the
-same filtered list; reveal needs a reason and lands in the staff audit; an email search keeps the email out of the URL;
-health, billing, host payments and slot check pages; unbuilt sections aren't links; `grant` refuses an unverified
-account; support staff can't open billing (404) but can open bookings; revoking takes effect on the next request; the
-last owner can't be revoked. Screenshots: Overview, booking and health in light and dark at 1440, 820 and 390 px.
+The admin e2e covers: visitors sent to Google sign-in; the old authenticator URL is a 404; a customer owner gets a 404
+on `/admin` and `/admin/bookings`; **the admin address on a password login is sent to Google, not let in**; a Google
+login for a non-admin address gets a 404; the admin address signed in with Google lands on Overview with no code;
+MRR "Not connected"; alert → filtered list → booking history → workspace → back to the same filtered list; reveal needs
+a reason and lands in the staff audit; an email search keeps the email out of the URL; health (admin access
+configured), billing, host payments and slot check pages; unbuilt sections aren't links; a CLI-granted support member
+on a password login is sent to Google, and with Google can open bookings but not billing; revoking takes effect on the
+next request. Google itself can't run in the test container, so the test writes the same session row the Google
+callback writes. Screenshots: Overview, booking and health in light and dark at 1440, 820 and 390 px.
 
 ## 6. Evidence log
 
-- **Bug found by e2e, fixed:** after the MFA code was accepted, the redirect rendered `/admin` in the same request
+- **Bug found by e2e, fixed (before MFA was removed):** after the MFA code was accepted, the redirect rendered `/admin` in the same request
   with the per-request staff context cached from before verification, and the router then landed on `/admin/mfa`.
-  The context is now updated in place on success, and both MFA pages send an already-verified session on to `/admin`.
+  The context is now updated in place on success, and both MFA pages sent an already-verified session on to `/admin` (pages since removed).
 - **Bug found by review, fixed:** correlated subqueries (growth funnel, workspace list counts, "no live service")
   referred to the outer `businesses`/`users` row through Drizzle columns, which print without a table name in select
   fields, so they bound to the inner table and counted 0. They now use explicitly qualified references
@@ -111,25 +119,19 @@ last owner can't be revoked. Screenshots: Overview, booking and health in light 
 
 Environment variables (Vercel → Project → Settings → Environment Variables, Production):
 
-- `STAFF_MFA_KEY`: required for staff MFA, 32+ random characters. Changing it makes staff enrol again.
-- `ADMIN_BOOTSTRAP_TOKEN`: optional, 24+ random characters, only to claim the first owner in the browser. Remove after.
-- Existing: `DATABASE_URL` (must be connected), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (owner must use a Google-verified account), `SMTP_URL`, `CRON_SECRET`.
+- `ADMIN_EMAILS`: the Google addresses that are platform owners, comma separated. Required for anyone to use `/admin`.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: required, since admin sign-in is Google only.
+- Existing: `DATABASE_URL` (must be connected), `SMTP_URL`, `CRON_SECRET`.
 
-First owner, either way:
+To get in: set `ADMIN_EMAILS`, redeploy, open `/admin`, choose the admin Google account. That's all.
 
-1. **Browser:** set both variables, deploy, sign in with Google, open `/admin/bootstrap`, enter the token, scan the QR
-   code with an authenticator app, enter a code. Then delete `ADMIN_BOOTSTRAP_TOKEN` and redeploy.
-2. **CLI** (with the production `DATABASE_URL` in `.env`): `npm run admin -- bootstrap --email <address>`; the account
-   must have signed in with Google once. Then sign in and open `/admin` to set up the authenticator.
-
-More staff: `npm run admin -- grant --email <address> --role operations|support|finance|analyst|owner`;
+More staff (they sign in with Google once first): `npm run admin -- grant --email <address> --role operations|support|finance|analyst|owner`;
 `npm run admin -- revoke --email <address>`; `npm run admin -- list`. Every change is written to the audit log.
 
 ## 8. Rollback
 
-The admin is additive. To shut the console off without a deploy, revoke staff with `npm run admin -- revoke`; the
-CLI keeps the last owner, so for that one run `UPDATE platform_staff SET revoked_at = now();` and the console is a 404
-for everyone on the next request. To remove it, revert the commit; migration `0006` only adds tables, columns, a type, a
+The admin is additive. To shut the console off without a deploy, empty `ADMIN_EMAILS` (Vercel applies it on the next
+deployment) and revoke granted staff with `npm run admin -- revoke`. To remove it, revert the commit; migration `0006` only adds tables, columns, a type, a
 function and triggers, and can stay. To drop it as well:
 
 ```sql
@@ -138,8 +140,8 @@ DROP TRIGGER IF EXISTS activity_events_no_truncate ON activity_events;
 DROP FUNCTION IF EXISTS activity_events_append_only();
 DROP TABLE support_notes, activity_events, platform_staff;
 DROP TYPE staff_role;
-ALTER TABLE sessions DROP COLUMN staff_verified_at, DROP COLUMN created_at;
-DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations);
+ALTER TABLE sessions DROP COLUMN auth_method, DROP COLUMN verified_email, DROP COLUMN staff_verified_at, DROP COLUMN created_at;
+-- then delete the last two rows (0006, 0007) from drizzle.__drizzle_migrations
 ```
 
-New dependency: `qrcode` (QR for authenticator enrolment; MIT). TOTP and encryption use `node:crypto`.
+No new dependencies.

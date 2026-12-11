@@ -7,7 +7,7 @@ import { googleConfigured } from "@/server/google";
 import { attentionQueue, eventCounts, lastEvent } from "@/server/admin/queries";
 import { checkDatabase } from "@/server/db-check";
 import { mailTransportName } from "@/server/email";
-import { mfaKeyConfigured, requireStaff } from "@/server/staff";
+import { adminEmails, requireStaff } from "@/server/staff";
 import { Freshness, Panel, Pill, Stat, ago, td, th, type Tone } from "../ui";
 
 export const metadata: Metadata = { title: "System health" };
@@ -50,8 +50,8 @@ async function Health() {
       next: jobAgeMin === null || jobAgeMin > 30 ? "Schedule /api/cron/reminders every 10–15 min with CRON_SECRET" : "—",
       href: "/admin/bookings?issue=overdue_reminder",
     },
-    { service: "Google sign-in", tone: googleConfigured() ? "good" : "neutral", status: googleConfigured() ? "Configured" : "Not configured", affected: `${n("account.login", "failed")} failed sign-ins (24 h)`, last: "—", next: "—", href: "/admin/activity?view=security" },
-    { service: "Staff MFA key", tone: mfaKeyConfigured() ? "good" : "bad", status: mfaKeyConfigured() ? "Configured" : "Missing", affected: "—", last: "—", next: mfaKeyConfigured() ? "—" : "Set STAFF_MFA_KEY" },
+    { service: "Google sign-in", tone: googleConfigured() ? "good" : "bad", status: googleConfigured() ? "Configured" : "Not configured", affected: `${n("account.login", "failed")} failed sign-ins (24 h)`, last: "—", next: googleConfigured() ? "—" : "Required for admin sign-in", href: "/admin/activity?view=security" },
+    { service: "Admin access", tone: adminEmails().size ? "good" : "bad", status: adminEmails().size ? "Configured" : "Missing", affected: `${adminEmails().size} admin address${adminEmails().size === 1 ? "" : "es"}`, last: "—", next: adminEmails().size ? "—" : "Set ADMIN_EMAILS" },
     { service: "Billing events", tone: "neutral", status: "Not connected", affected: "—", last: "—", next: "Choose a billing provider (stage 4)" },
     { service: "Calendar sync", tone: "neutral", status: "Not connected", affected: "—", last: "—", next: "No calendar integration; .ics files only" },
     { service: "API latency, error rates", tone: "neutral", status: "Unknown", affected: "—", last: "—", next: "No request metrics collected; see Vercel's dashboard" },

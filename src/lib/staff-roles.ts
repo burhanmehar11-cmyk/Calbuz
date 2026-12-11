@@ -57,3 +57,17 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   finance: "Finance",
   analyst: "Analyst",
 };
+
+/**
+ * The ADMIN_EMAILS setting: addresses that are platform owners when they sign
+ * in with Google. Comma, semicolon or space separated; case is ignored.
+ */
+export function parseAdminEmails(raw: string | undefined | null): Set<string> {
+  return new Set(
+    (raw ?? "")
+      .split(/[\s,;]+/)
+      .map((e) => e.trim().toLowerCase())
+      // Exact addresses only: no wildcards or whole domains.
+      .filter((e) => /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(e)),
+  );
+}

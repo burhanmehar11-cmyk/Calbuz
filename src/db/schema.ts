@@ -106,8 +106,12 @@ export const sessions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    /** When this session last passed the platform-staff MFA check. Null for customers. */
+    /** No longer used (staff MFA was removed); kept so the migration stays additive. */
     staffVerifiedAt: timestamp("staff_verified_at", { withTimezone: true }),
+    /** How this session was started: "password" or "google". Admin access needs "google". */
+    authMethod: text("auth_method"),
+    /** The address Google verified when this session started (Google sign-ins only). */
+    verifiedEmail: text("verified_email"),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
 );

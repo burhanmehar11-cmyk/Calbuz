@@ -1,59 +1,64 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- plain Node script */
 /**
  * End-to-end test of the platform admin console, against a running server
- * on a LOCAL database with the demo seed and no staff yet.
- *   npm run db:seed && npm run build && STAFF_MFA_KEY=<32+ chars> npm start
+ * on a LOCAL database with the demo seed:
+ *   npm run db:seed && npm run build && ADMIN_EMAILS=demo@calbuz.com npm start
  *   BASE_URL=http://localhost:3000 npm run test:e2e:admin
- * It makes the seed owner a platform owner with `npm run admin -- bootstrap --local`,
- * signs up a second customer, and revokes that customer's staff access at the end.
+ * Real Google sign-in can't run here, so "signed in with Google" sessions are
+ * written straight to the database exactly as the Google callback writes them
+ * (auth_method google + the verified address). Password logins go through the UI.
  * Screenshots (light and dark, three widths) go to ./e2e-shots/admin (or $SHOTS_DIR/admin).
  */
+require("dotenv/config");
 const { chromium } = require("playwright");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
+const postgresModule = require("postgres");
+const postgres = postgresModule.default ?? postgresModule;
 
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 const SHOTS = (process.env.SHOTS_DIR || "e2e-shots") + "/admin";
 fs.mkdirSync(SHOTS, { recursive: true });
-const OWNER = "demo@calbuz.com";
+const OWNER = "demo@calbuz.com"; // must be in the server's ADMIN_EMAILS
 const OTHER = `other.${Date.now()}@example.com`;
+if (!/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(process.env.DATABASE_URL || "")) {
+  console.error("Refusing to run: DATABASE_URL must point at a local database.");
+  process.exit(1);
+}
+const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 const errors = [];
 const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:", msg); } else console.log("ok:", msg); };
 const seen = (loc, timeout = 8000) => loc.first().waitFor({ timeout }).then(() => true, () => false);
 const cli = (...args) => execFileSync("npx", ["tsx", "scripts/admin.ts", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
-// RFC 6238 TOTP, independent of the app's own code.
-function totp(secretB32, now = Date.now()) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const c of secretB32.replace(/[\s=-]/g, "").toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const msg = Buffer.alloc(8);
-  msg.writeBigUInt64BE(BigInt(Math.floor(now / 30000)));
-  const h = crypto.createHmac("sha1", key).update(msg).digest();
-  const o = h[h.length - 1] & 15;
-  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+/** A browser context signed in "with Google" as this address (as the callback would do). */
+async function googleContext(browser, email, options = {}) {
+  const [user] = await sql`select id from users where email = ${email}`;
+  if (!user) throw new Error("no user " + email);
+  const token = crypto.randomBytes(32).toString("base64url");
+  await sql`insert into sessions (id, user_id, expires_at, auth_method, verified_email)
+            values (${crypto.createHash("sha256").update(token).digest("hex")}, ${user.id}, now() + interval '1 day', 'google', ${email})`;
+  const ctx = await browser.newContext(options);
+  await ctx.addCookies([{ name: "calbuz_session", value: token, url: BASE, httpOnly: true, sameSite: "Lax" }]);
+  return ctx;
 }
 // A 404 page: the console never says "you aren't allowed", it shows nothing.
-const isNotFound = async (page) => (await seen(page.getByText(/could not be found|not found|404/i), 6000)) && !(await page.getByRole("navigation", { name: "Admin" }).count());
+const isNotFound = async (page) =>
+  (await seen(page.locator("h1, h2").filter({ hasText: /could not be found|not found|404/i }), 6000)) &&
+  !(await page.getByRole("navigation", { name: "Admin" }).count());
+// Sent to Google sign-in (locally Google isn't configured, so the start route lands on /login?error=google_off).
+const sentToGoogle = async (page) => {
+  await page.waitForURL((u) => u.hostname === "accounts.google.com" || u.pathname === "/login", { timeout: 8000 }).catch(() => {});
+  const u = new URL(page.url());
+  return u.hostname === "accounts.google.com" || (u.pathname === "/login" && u.searchParams.get("error") === "google_off");
+};
 
 async function login(page, email, password, next = "/admin") {
   await page.goto(`${BASE}/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
-}
-async function enrol(page) {
-  await page.waitForURL("**/admin/mfa/setup");
-  await page.getByRole("button", { name: "Start setup" }).click();
-  const secretEl = page.getByTestId("totp-secret");
-  await secretEl.waitFor();
-  const secret = (await secretEl.innerText()).replace(/\s/g, "");
-  await page.getByLabel("6-digit code").fill(totp(secret));
-  await page.getByRole("button", { name: "Confirm and continue" }).click();
-  await page.waitForURL((u) => new URL(u).pathname === "/admin", { timeout: 15000 });
-  return secret;
 }
 
 (async () => {
@@ -63,15 +68,12 @@ async function enrol(page) {
     p.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load resource/.test(m.text())) errors.push("console: " + m.text()); });
   };
 
-  // ---------- Signed out: sent to sign-in, and back after ----------
+  // ---------- Signed out: sent to Google ----------
   const anon = await browser.newContext();
   const a = await anon.newPage();
   await a.goto(BASE + "/admin/customers");
-  await a.waitForURL("**/login?**", { timeout: 8000 }).catch(() => {});
-  check(new URL(a.url()).pathname === "/login" && (new URL(a.url()).searchParams.get("next") || "").startsWith("/admin"), "signed-out visitor is sent to sign in");
-  await a.goto(BASE + "/admin/bootstrap");
-  await a.waitForURL("**/login?**", { timeout: 8000 }).catch(() => {});
-  check(new URL(a.url()).pathname === "/login", "bootstrap page isn't open to visitors");
+  check(await sentToGoogle(a), "signed-out visitor is sent to Google sign-in");
+  check((await a.goto(BASE + "/admin/mfa")).status() === 404 || (await isNotFound(a)), "no authenticator page any more");
   await anon.close();
 
   // ---------- A second customer (not staff) ----------
@@ -89,20 +91,27 @@ async function enrol(page) {
   await o.goto(BASE + "/admin/bookings");
   check(await isNotFound(o), "customer owner gets a 404 on /admin/bookings");
 
-  // ---------- Bootstrap the first owner (CLI, local only) ----------
-  let out = cli("bootstrap", "--email", OWNER, "--local");
-  check(/owner/i.test(out), "CLI makes the seed owner a platform owner");
-  let refused = false;
-  try { cli("bootstrap", "--email", OTHER, "--local"); } catch { refused = true; }
-  check(refused, "a second bootstrap is refused once an owner exists");
+  // ---------- The admin address with a PASSWORD login doesn't get in ----------
+  const pwCtx = await browser.newContext();
+  const pw = await pwCtx.newPage();
+  await login(pw, OWNER, "calbuz123");
+  await pw.waitForLoadState("networkidle");
+  check(await sentToGoogle(pw), "admin address on a password login is sent to Google, not let in");
+  await pwCtx.close();
 
-  // ---------- Owner: MFA, then the first working slice ----------
-  const desk = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  // ---------- A Google login for an address that isn't an admin ----------
+  const notAdmin = await googleContext(browser, OTHER);
+  const na = await notAdmin.newPage();
+  await na.goto(BASE + "/admin");
+  check(await isNotFound(na), "Google login for a non-admin address gets a 404");
+  await notAdmin.close();
+
+  // ---------- Admin Gmail login: straight in, no authenticator ----------
+  const desk = await googleContext(browser, OWNER, { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   const p = await desk.newPage();
   watch(p);
-  await login(p, OWNER, "calbuz123");
-  await enrol(p);
-  check(await seen(p.getByRole("heading", { name: "Overview" })), "owner lands on Overview after MFA");
+  await p.goto(BASE + "/admin");
+  check(await seen(p.getByRole("heading", { name: "Overview" })), "admin address signed in with Google lands on Overview, no code asked");
   check(await seen(p.getByText("Not connected")), "MRR shows Not connected, not a made-up number");
   await p.screenshot({ path: SHOTS + "/overview-light.png", fullPage: true });
 
@@ -178,24 +187,27 @@ async function enrol(page) {
   // Disabled nav items aren't links
   check((await p.locator('a[href="/admin/plans"]').count()) === 0, "unbuilt sections are not dead links");
 
+  await p.goto(BASE + "/admin/health");
+  check(await seen(p.getByRole("row", { name: /Admin access.*Configured.*1 admin address/ })), "health shows admin access configured");
+
   // ---------- Grant support to the second customer; then revoke ----------
-  refused = false;
-  try { cli("grant", "--email", OTHER, "--role", "support"); } catch { refused = true; }
-  check(refused, "granting needs a Google-verified account");
-  cli("grant", "--email", OTHER, "--role", "support", "--local");
+  const out = cli("grant", "--email", OTHER, "--role", "support");
+  check(/support access granted/.test(out), "CLI grants a support role");
   await o.goto(BASE + "/admin");
-  await enrol(o);
-  check(await seen(o.getByRole("heading", { name: "Overview" })), "support staff reach Overview after MFA");
-  await o.goto(BASE + "/admin/billing");
-  check(await isNotFound(o), "support can't open billing (404)");
-  await o.goto(BASE + "/admin/bookings");
-  check(await seen(o.getByRole("heading", { name: "Bookings" })), "support can open bookings");
-  out = cli("revoke", "--email", OTHER);
-  await o.goto(BASE + "/admin/bookings");
-  check(await isNotFound(o), "revoked staff lose access on the next request");
-  let lastOwner = false;
-  try { cli("revoke", "--email", OWNER); } catch { lastOwner = true; }
-  check(lastOwner, "the last owner can't be revoked");
+  check(await sentToGoogle(o), "granted staff on a password login are sent to Google");
+  const supCtx = await googleContext(browser, OTHER);
+  const sp = await supCtx.newPage();
+  watch(sp);
+  await sp.goto(BASE + "/admin");
+  check(await seen(sp.getByRole("heading", { name: "Overview" })), "support staff signed in with Google reach Overview");
+  await sp.goto(BASE + "/admin/billing");
+  check(await isNotFound(sp), "support can't open billing (404)");
+  await sp.goto(BASE + "/admin/bookings");
+  check(await seen(sp.getByRole("heading", { name: "Bookings" })), "support can open bookings");
+  cli("revoke", "--email", OTHER);
+  await sp.goto(BASE + "/admin/bookings");
+  check(await isNotFound(sp), "revoked staff lose access on the next request");
+  await supCtx.close();
 
   // ---------- Screenshots: light and dark, desktop / tablet / phone ----------
   const state = await desk.storageState();
@@ -214,6 +226,7 @@ async function enrol(page) {
   }
 
   await browser.close();
+  await sql.end();
   if (errors.length) {
     console.log("\nPROBLEMS:\n" + errors.join("\n"));
     process.exit(1);
