@@ -1,11 +1,12 @@
 import "server-only";
 import { createDb, type Db } from "./create";
+import { resolveDatabaseUrl } from "./url";
 
 const globalForDb = globalThis as unknown as { calbuzDb?: Db };
 
 function getDb(): Db {
   if (globalForDb.calbuzDb) return globalForDb.calbuzDb;
-  const url = process.env.DATABASE_URL;
+  const url = resolveDatabaseUrl();
   if (!url) {
     throw new Error("DATABASE_URL is not set. Add it to .env locally, or to your host's environment variables.");
   }

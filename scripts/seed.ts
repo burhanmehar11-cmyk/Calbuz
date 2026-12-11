@@ -6,6 +6,7 @@
 import "dotenv/config";
 import { eq } from "drizzle-orm";
 import { createDb } from "../src/db/create";
+import { resolveDatabaseUrl } from "../src/db/url";
 import {
   bookings,
   businesses,
@@ -22,7 +23,7 @@ import { addDaysToKey, dateKeyInZone, zonedToUtc } from "../src/lib/time";
 const TZ = "Asia/Karachi";
 
 async function main() {
-  const { db, sql } = createDb(process.env.DATABASE_URL!, 1);
+  const { db, sql } = createDb(resolveDatabaseUrl() ?? "", 1);
 
   const existing = await db.query.users.findFirst({ where: eq(users.email, "demo@calbuz.com") });
   if (existing) {
