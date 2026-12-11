@@ -65,6 +65,10 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   a.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   await a.goto(BASE + "/glow-salon/haircut");
   await a.locator("button", { hasText: /^\d{2}:\d{2}/ }).first().waitFor();
+  // The visitor's zone is applied just after the page hydrates; give it a moment.
+  await a
+    .waitForFunction(() => document.getElementById("viewTz")?.value === "Europe/London", null, { timeout: 5000 })
+    .catch(() => {});
   check((await a.getByLabel("Time zone").inputValue()) === "Europe/London", "visitor's own time zone picked");
   const londonFirst = (await a.locator("button", { hasText: /^\d{2}:\d{2}/ }).first().innerText()).trim();
   check(/^0[5-9]:|^1[0-5]:/.test(londonFirst), `24-hour London times shown (first ${londonFirst})`);
