@@ -72,7 +72,7 @@ const PERSONAS: {
   icon: typeof Scissors;
 }[] = [
   {
-    face: "maya",
+    face: "aisha",
     role: "Salon owner",
     place: "4 staff · Lahore",
     service: "Bridal makeup",
@@ -81,7 +81,7 @@ const PERSONAS: {
     icon: Scissors,
   },
   {
-    face: "lucas",
+    face: "claire",
     role: "Physiotherapist",
     place: "Solo · Manchester",
     service: "Initial assessment",
@@ -90,7 +90,7 @@ const PERSONAS: {
     icon: HeartPulse,
   },
   {
-    face: "amara",
+    face: "nadia",
     role: "Online tutor",
     place: "Students in 9 countries",
     service: "Maths lesson",
@@ -99,7 +99,7 @@ const PERSONAS: {
     icon: GraduationCap,
   },
   {
-    face: "kenji",
+    face: "james",
     role: "Business coach",
     place: "Solo · Dubai",
     service: "Strategy call",
@@ -236,7 +236,7 @@ export default function Home() {
                 </Link>
               </div>
               <div className="mt-8 flex animate-fade-up items-center gap-3 [animation-delay:320ms]">
-                <AvatarStack names={["sara", "omar", "lena", "david", "hira"]} size={36} />
+                <AvatarStack names={["aisha", "james", "sophie", "nadia", "claire"]} size={40} />
                 <p className="text-sm leading-snug text-muted">
                   Built for salons, clinics, tutors
                   <br className="hidden sm:block" /> and coaches, anywhere in the world
@@ -433,8 +433,8 @@ export default function Home() {
                 <div className="mt-5 space-y-2">
                   {(
                     [
-                      { f: "omar", n: "Omar R.", t: "3:00 PM", s: "Arrived", c: "bg-success/15 text-success" },
-                      { f: "lena", n: "Lena V.", t: "3:30 PM", s: "Running late", c: "bg-accent/25 text-ink" },
+                      { f: "james", n: "James R.", t: "3:00 PM", s: "Arrived", c: "bg-success/15 text-success" },
+                      { f: "claire", n: "Claire V.", t: "3:30 PM", s: "Running late", c: "bg-accent/25 text-ink" },
                     ] as const
                   ).map((r) => (
                     <div key={r.n} className="flex items-center gap-3 rounded-[12px] border border-line p-2.5">
@@ -498,7 +498,7 @@ export default function Home() {
             <div data-reveal className="mx-auto max-w-2xl text-center">
               <p className="eyebrow text-brand">Made for</p>
               <h2 className="section-title text-ink">People whose time is the product</h2>
-              <p className="mt-4 text-lg text-muted">A few ways to set CalBuz up. Illustrated examples, not customers.</p>
+              <p className="mt-4 text-lg text-muted">A few ways to set CalBuz up. Example setups, not customer stories.</p>
             </div>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {PERSONAS.map((p, i) => (
@@ -509,7 +509,7 @@ export default function Home() {
                   className="group flex flex-col rounded-[22px] border border-line bg-white p-6 hover:shadow-[0_18px_50px_rgb(11_37_69/0.10)]"
                 >
                   <div className="flex items-center gap-3">
-                    <Avatar name={p.face} size={52} />
+                    <Avatar name={p.face} size={60} />
                     <div>
                       <p className="font-extrabold text-ink">{p.role}</p>
                       <p className="text-xs text-muted">{p.place}</p>
@@ -614,16 +614,16 @@ export default function Home() {
           >
             <div className="pointer-events-none absolute inset-0 animate-gradient bg-[linear-gradient(120deg,#0650cc,#0a64f5,#2f7dff,#0b2545)] bg-[length:300%_300%]" />
             <div className="pointer-events-none absolute left-8 top-8 hidden animate-float sm:block">
-              <Avatar name="sara" size={64} ring />
+              <Avatar name="sophie" size={72} ring />
             </div>
             <div className="pointer-events-none absolute right-10 top-10 hidden animate-float-slow sm:block">
-              <Avatar name="omar" size={56} ring />
+              <Avatar name="james" size={60} ring />
             </div>
             <div className="pointer-events-none absolute bottom-8 left-[14%] hidden animate-float-slow lg:block">
-              <Avatar name="amara" size={48} ring />
+              <Avatar name="nadia" size={52} ring />
             </div>
             <div className="pointer-events-none absolute bottom-10 right-[14%] hidden animate-float lg:block">
-              <Avatar name="kenji" size={52} ring />
+              <Avatar name="aisha" size={56} ring />
             </div>
             <h2 className="relative mx-auto max-w-2xl text-[34px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[48px]">
               Your next client is looking for a time

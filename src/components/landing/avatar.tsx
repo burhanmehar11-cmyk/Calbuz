@@ -1,3 +1,19 @@
+import Image from "next/image";
+
+/**
+ * Portrait photos (public/faces) used across the marketing pages. Example
+ * people only: never shown as customers or with testimonials.
+ */
+const PHOTOS = {
+  aisha: "/faces/aisha.webp",
+  claire: "/faces/claire.webp",
+  james: "/faces/james.webp",
+  nadia: "/faces/nadia.webp",
+  sophie: "/faces/sophie.webp",
+} as const;
+
+export type PhotoName = keyof typeof PHOTOS;
+
 /**
  * Illustrated people for the marketing pages: flat SVG, no photos.
  * Each preset varies skin tone, hair and background so groups look diverse.
@@ -27,7 +43,7 @@ export const FACES = {
   david: { bg: "#E3F6EE", skin: "#8D5A3B", hair: "#0F0B09", style: "bald", shirt: "#0A64F5", beard: true },
 } satisfies Record<string, Face>;
 
-export type FaceName = keyof typeof FACES;
+export type FaceName = keyof typeof FACES | PhotoName;
 
 function HairBack({ f }: { f: Face }) {
   switch (f.style) {
@@ -86,7 +102,20 @@ export function Avatar({
   ring?: boolean;
   className?: string;
 }) {
-  const f: Face = FACES[name];
+  if (name in PHOTOS) {
+    return (
+      <Image
+        src={PHOTOS[name as PhotoName]}
+        alt=""
+        width={size}
+        height={size}
+        sizes={`${size}px`}
+        className={`shrink-0 rounded-full bg-tint object-cover ${ring ? "ring-2 ring-white" : ""} ${className}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  const f: Face = FACES[name as keyof typeof FACES];
   return (
     <svg
       width={size}

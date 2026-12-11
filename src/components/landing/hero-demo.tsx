@@ -52,7 +52,7 @@ export function HeroDemo() {
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_30px_80px_rgb(11_37_69/0.18)]">
         {/* header */}
         <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <Avatar name="maya" size={40} />
+          <Avatar name="aisha" size={40} />
           <div className="min-w-0">
             <p className="text-sm text-muted">Glow Studio</p>
             <p className="font-bold leading-tight text-ink">Signature facial</p>
@@ -139,7 +139,7 @@ export function HeroDemo() {
               <p className="mt-4 text-xl font-extrabold text-ink">You&rsquo;re booked, Sara!</p>
               <p className="mt-1 text-sm text-muted">Thu, 17 Dec at 1:00 PM · invite sent</p>
               <div className="mt-4 flex items-center gap-2 text-xs text-muted">
-                <AvatarStack names={["lucas", "amara", "hira"]} size={24} />
+                <AvatarStack names={["james", "nadia", "claire"]} size={24} />
                 <span>12 more bookings this week</span>
               </div>
             </div>

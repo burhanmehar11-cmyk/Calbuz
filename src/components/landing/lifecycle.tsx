@@ -13,7 +13,7 @@ import {
   Star,
   Wallet,
 } from "lucide-react";
-import { Avatar } from "./avatar";
+import { Avatar, type FaceName } from "./avatar";
 
 const TABS = [
   {
@@ -189,16 +189,16 @@ function Panel({ k }: { k: (typeof TABS)[number]["key"] }) {
       return (
         <div className="space-y-2.5">
           {[
-            { who: "sara", name: "Sara K.", t: "10:00 AM", s: "Signature facial" },
-            { who: "lucas", name: "Lucas M.", t: "11:30 AM", s: "Haircut" },
-            { who: "amara", name: "Amara O.", t: "2:00 PM", s: "Braids" },
+            { who: "sophie", name: "Sophie K.", t: "10:00 AM", s: "Signature facial" },
+            { who: "james", name: "James M.", t: "11:30 AM", s: "Haircut" },
+            { who: "nadia", name: "Nadia O.", t: "2:00 PM", s: "Braids" },
           ].map((b, i) => (
             <div
               key={b.name}
               className="flex animate-fade-up items-center gap-3 rounded-[12px] border border-line bg-white p-3"
               style={{ animationDelay: `${i * 180}ms` }}
             >
-              <Avatar name={b.who as "sara"} size={36} />
+              <Avatar name={b.who as FaceName} size={40} />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-ink">{b.name}</p>
                 <p className="truncate text-xs text-muted">{b.s}</p>
@@ -225,7 +225,7 @@ function Panel({ k }: { k: (typeof TABS)[number]["key"] }) {
             <p className="flex items-center gap-1.5 text-xs font-semibold text-[#128c7e]">
               <MessageCircle size={13} /> WhatsApp
             </p>
-            Hi Sara, a reminder of your facial tomorrow at 10:00 AM. Reply here to change it.
+            Hi Sophie, a reminder of your facial tomorrow at 10:00 AM. Reply here to change it.
             <span className="mt-1 flex justify-end text-[10px] text-muted">09:00 ✓✓</span>
           </div>
         </div>
@@ -262,9 +262,9 @@ function Panel({ k }: { k: (typeof TABS)[number]["key"] }) {
       return (
         <div className="space-y-3">
           <div className="flex items-center gap-3 rounded-[12px] border border-line bg-white p-3">
-            <Avatar name="hira" size={40} />
+            <Avatar name="aisha" size={44} />
             <div>
-              <p className="text-sm font-bold text-ink">Hira A.</p>
+              <p className="text-sm font-bold text-ink">Aisha A.</p>
               <p className="text-xs text-muted">6 visits · last one 5 weeks ago</p>
             </div>
             <span className="ml-auto flex text-accent">
