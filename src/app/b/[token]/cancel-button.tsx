@@ -14,7 +14,7 @@ export function CancelButton({ token }: { token: string }) {
     );
   }
   return (
-    <div className="rounded-[12px] border border-alert/30 bg-white p-4 text-center">
+    <div className="rounded-[12px] border border-alert/30 bg-surface p-4 text-center">
       <p className="font-semibold">Cancel this booking?</p>
       <div className="mt-3 flex justify-center gap-2">
         <button type="button" className="btn-secondary btn-sm" onClick={() => setConfirming(false)} disabled={pending}>

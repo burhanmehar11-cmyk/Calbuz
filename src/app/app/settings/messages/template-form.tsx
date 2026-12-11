@@ -39,7 +39,7 @@ export function TemplateForm({
         maxLength={1000}
         aria-label={label}
       />
-      <p className={`rounded-[10px] bg-[#e7fbe9] px-3 py-2 text-sm ${language === "ur" ? "urdu text-right" : ""}`}>{preview}</p>
+      <p className={`rounded-[10px] bg-whatsapp/15 px-3 py-2 text-sm ${language === "ur" ? "urdu text-right" : ""}`}>{preview}</p>
       <FormStatus state={state} />
       <div className="flex gap-2">
         <SubmitButton className="btn-primary btn-sm">Save</SubmitButton>

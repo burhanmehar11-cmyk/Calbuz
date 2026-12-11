@@ -67,7 +67,7 @@ async function Clients({
             <Link
               key={f.id}
               href={href}
-              className={`btn-sm btn ${filter === f.id ? "bg-ink text-white" : "border border-line bg-white text-ink"}`}
+              className={`btn-sm btn ${filter === f.id ? "bg-ink text-canvas" : "border border-line bg-surface text-ink"}`}
             >
               {f.label}
             </Link>

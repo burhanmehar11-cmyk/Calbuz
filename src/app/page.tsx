@@ -186,7 +186,7 @@ const FOOTER = [
 
 export default function Home() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-white">
+    <div className="theme-light min-h-screen overflow-x-clip bg-white">
       <RevealOnScroll />
 
       <a

@@ -184,7 +184,7 @@ export function BookingFlow(props: Props) {
           </div>
 
           {service.priceMinor > 0 ? (
-            <div className="rounded-[12px] border border-line bg-white p-4 text-[15px]">
+            <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
               <div className="flex justify-between">
                 <span>Price</span>
                 <span className="font-semibold">{formatMoney(service.priceMinor, currency)}</span>
@@ -226,7 +226,7 @@ export function BookingFlow(props: Props) {
                   setStaffId(s.id);
                   void load(null, s.id, false);
                 }}
-                className={`btn-sm btn ${staffId === s.id ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-white text-ink hover:border-brand"}`}
+                className={`btn-sm btn ${staffId === s.id ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-surface text-ink hover:border-brand"}`}
                 aria-pressed={staffId === s.id}
               >
                 {s.name}
@@ -255,7 +255,7 @@ export function BookingFlow(props: Props) {
               }}
               className={`flex w-16 shrink-0 flex-col items-center rounded-[12px] border py-2.5 transition-colors ${
                 active
-                  ? "border-brand bg-brand text-white"
+                  ? "border-brand bg-brand text-on-brand"
                   : open
                     ? "border-line bg-canvas hover:border-brand"
                     : "border-transparent bg-transparent text-muted/50"
@@ -306,7 +306,7 @@ export function BookingFlow(props: Props) {
                     className={`min-h-11 rounded-[12px] font-mono text-[15px] transition-colors ${
                       active
                         ? "border-2 border-brand bg-tint text-brand"
-                        : "border border-edge/70 bg-white text-ink hover:border-brand"
+                        : "border border-edge/70 bg-surface text-ink hover:border-brand"
                     }`}
                   >
                     {active ? <Check size={15} strokeWidth={2.5} className="-mt-0.5 mr-1.5 inline" aria-hidden /> : null}
@@ -332,14 +332,14 @@ export function BookingFlow(props: Props) {
             onChange={setViewTz}
             className="field w-auto max-w-56 py-1.5 font-mono text-sm"
           />
-          <div className="ml-auto inline-flex rounded-full border border-line bg-white p-0.5" role="group" aria-label="Clock">
+          <div className="ml-auto inline-flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Clock">
             {[true, false].map((h) => (
               <button
                 key={String(h)}
                 type="button"
                 aria-pressed={hour12 === h}
                 onClick={() => setHour12(h)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${hour12 === h ? "bg-ink text-white" : "text-muted"}`}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${hour12 === h ? "bg-ink text-canvas" : "text-muted"}`}
               >
                 {h ? "am/pm" : "24h"}
               </button>

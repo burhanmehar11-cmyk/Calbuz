@@ -20,7 +20,7 @@ function Snippet({ title, hint, code }: { title: string; hint: string; code: str
         </div>
         <CopyButton text={code} label="Copy code" />
       </div>
-      <pre className="overflow-x-auto rounded-[10px] bg-ink p-3 text-xs leading-relaxed text-white">
+      <pre className="overflow-x-auto rounded-[10px] bg-night p-3 text-xs leading-relaxed text-white">
         <code>{code}</code>
       </pre>
     </section>

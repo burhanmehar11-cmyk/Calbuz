@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Mono, DM_Sans, Noto_Naskh_Arabic } from "next/font/google";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Brand type: DM Sans for everything, DM Mono for times and time zones.
@@ -30,14 +31,25 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#3B35E1",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F6F7FC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0E0F17" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${dmMono.variable} ${naskh.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${dmSans.variable} ${dmMono.variable} ${naskh.variable} h-full antialiased`}
+      // The theme script adds .dark before React loads.
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

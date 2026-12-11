@@ -77,7 +77,7 @@ export function ServiceForm({
                   onClick={() => setKind(k.id as "one_on_one" | "group")}
                   aria-pressed={active}
                   className={`rounded-[12px] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                    active ? "border-brand bg-tint" : "border-line bg-white hover:border-brand"
+                    active ? "border-brand bg-tint" : "border-line bg-surface hover:border-brand"
                   }`}
                 >
                   <span className="block font-bold">{k.title}</span>
@@ -105,7 +105,7 @@ export function ServiceForm({
                   setLength(m);
                   setCustom(false);
                 }}
-                className={`btn-sm btn ${!custom && length === m ? "bg-brand text-white" : "border border-line bg-white"}`}
+                className={`btn-sm btn ${!custom && length === m ? "bg-brand text-on-brand" : "border border-line bg-surface"}`}
               >
                 {m} min
               </button>
@@ -113,7 +113,7 @@ export function ServiceForm({
             <button
               type="button"
               onClick={() => setCustom(true)}
-              className={`btn-sm btn ${custom ? "bg-brand text-white" : "border border-line bg-white"}`}
+              className={`btn-sm btn ${custom ? "bg-brand text-on-brand" : "border border-line bg-surface"}`}
             >
               Custom
             </button>
@@ -223,7 +223,7 @@ export function ServiceForm({
                       defaultChecked={initial.staffIds.length === 0 || initial.staffIds.includes(s.id)}
                       className="peer sr-only"
                     />
-                    <span className="btn-sm btn border border-line bg-white peer-checked:border-brand peer-checked:bg-tint peer-checked:text-brand">
+                    <span className="btn-sm btn border border-line bg-surface peer-checked:border-brand peer-checked:bg-tint peer-checked:text-brand">
                       {s.name}
                     </span>
                   </label>

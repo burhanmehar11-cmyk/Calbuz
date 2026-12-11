@@ -62,7 +62,7 @@ export function ServiceGrid({ services, origin }: { services: ServiceCardData[];
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-[16px] border border-dashed border-line bg-white p-8 text-center text-muted">
+        <p className="rounded-[16px] border border-dashed border-line bg-surface p-8 text-center text-muted">
           No services match &ldquo;{q}&rdquo;.
         </p>
       ) : (
@@ -76,7 +76,7 @@ export function ServiceGrid({ services, origin }: { services: ServiceCardData[];
       <div
         role="status"
         aria-live="polite"
-        className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-xl transition-all md:bottom-8 ${
+        className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-canvas shadow-xl transition-all md:bottom-8 ${
           toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
         }`}
       >
@@ -109,11 +109,11 @@ function ServiceCard({ s, origin, flash }: { s: ServiceCardData; origin: string;
 
   return (
     <li
-      className={`group flex flex-col overflow-hidden rounded-[16px] border border-line bg-white transition-shadow hover:shadow-[0_12px_32px_rgb(14_15_23/0.08)] ${
+      className={`group flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface transition-shadow hover:shadow-[0_12px_32px_rgb(14_15_23/0.08)] ${
         active ? "" : "bg-canvas/60"
       }`}
     >
-      <div className="h-1.5" style={{ background: active ? s.color : "#c7d0dc" }} />
+      <div className="h-1.5" style={{ background: active ? s.color : "var(--color-edge)" }} />
       <div className="flex-1 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -136,7 +136,7 @@ function ServiceCard({ s, origin, flash }: { s: ServiceCardData; origin: string;
               className={`relative h-6 w-11 rounded-full transition-colors ${active ? "bg-brand" : "bg-line"}`}
             >
               <span
-                className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${active ? "left-[22px]" : "left-0.5"}`}
+                className={`absolute top-0.5 size-5 rounded-full bg-surface shadow transition-all ${active ? "left-[22px]" : "left-0.5"}`}
               />
             </button>
             <Menu

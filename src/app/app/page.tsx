@@ -51,7 +51,7 @@ async function GettingStarted({ businessId, hasWhatsapp, totalBookings, paidBook
           <li key={s.label} className="flex items-center gap-2.5 text-[15px]">
             <span
               className={`inline-flex size-5 items-center justify-center rounded-full ${
-                s.done ? "bg-brand text-white" : "border border-line"
+                s.done ? "bg-brand text-on-brand" : "border border-line"
               }`}
             >
               {s.done ? <Check size={13} strokeWidth={3} /> : null}
@@ -108,11 +108,11 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
         title={isToday ? "Today" : formatDateKey(dateKey)}
         subtitle={
           <span className="inline-flex items-center gap-1">
-            <Link href={`/app?date=${addDaysToKey(dateKey, -1)}`} className="rounded-full p-1 hover:bg-white" aria-label="Previous day">
+            <Link href={`/app?date=${addDaysToKey(dateKey, -1)}`} className="rounded-full p-1 hover:bg-surface" aria-label="Previous day">
               <ChevronLeft size={18} />
             </Link>
             {formatDateKey(dateKey)}
-            <Link href={`/app?date=${addDaysToKey(dateKey, 1)}`} className="rounded-full p-1 hover:bg-white" aria-label="Next day">
+            <Link href={`/app?date=${addDaysToKey(dateKey, 1)}`} className="rounded-full p-1 hover:bg-surface" aria-label="Next day">
               <ChevronRight size={18} />
             </Link>
             {!isToday ? (
@@ -205,11 +205,11 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
             </>
           );
           return t.href ? (
-            <Link key={t.label} href={t.href} className="rounded-[16px] border border-line bg-white p-4 hover:border-brand">
+            <Link key={t.label} href={t.href} className="rounded-[16px] border border-line bg-surface p-4 hover:border-brand">
               {body}
             </Link>
           ) : (
-            <div key={t.label} className="rounded-[16px] border border-line bg-white p-4">
+            <div key={t.label} className="rounded-[16px] border border-line bg-surface p-4">
               {body}
             </div>
           );

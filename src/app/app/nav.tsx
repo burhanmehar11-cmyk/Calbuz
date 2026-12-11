@@ -134,8 +134,8 @@ export function MobileBarView({ pathname = "" }: { pathname?: string }) {
     <>
       {more ? (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="More pages">
-          <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={() => setMore(false)} />
-          <div className="absolute inset-x-0 bottom-0 animate-fade-up rounded-t-[24px] bg-white p-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-night/60" onClick={() => setMore(false)} />
+          <div className="absolute inset-x-0 bottom-0 animate-fade-up rounded-t-[24px] bg-surface p-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="font-bold">More</p>
               <button type="button" onClick={() => setMore(false)} className="btn-ghost btn-sm" aria-label="Close">
@@ -166,7 +166,7 @@ export function MobileBarView({ pathname = "" }: { pathname?: string }) {
       ) : null}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         <ul className="grid grid-cols-5">
           {bar.map((item) => {

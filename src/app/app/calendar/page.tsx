@@ -146,14 +146,14 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
         <div className="flex">
           <Link
             href={`/app/calendar?date=${addDaysToKey(weekStart, -7)}`}
-            className="inline-flex size-9 items-center justify-center rounded-full hover:bg-white"
+            className="inline-flex size-9 items-center justify-center rounded-full hover:bg-surface"
             aria-label="Previous week"
           >
             <ChevronLeft size={18} />
           </Link>
           <Link
             href={`/app/calendar?date=${addDaysToKey(weekStart, 7)}`}
-            className="inline-flex size-9 items-center justify-center rounded-full hover:bg-white"
+            className="inline-flex size-9 items-center justify-center rounded-full hover:bg-surface"
             aria-label="Next week"
           >
             <ChevronRight size={18} />
@@ -163,21 +163,21 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
         <span className="text-sm text-muted">
           {total} booking{total === 1 ? "" : "s"}
         </span>
-        <div className="ml-auto inline-flex rounded-full border border-line bg-white p-1 text-sm font-bold">
+        <div className="ml-auto inline-flex rounded-full border border-line bg-surface p-1 text-sm font-bold">
           <Link href={`/app?date=${anchor}`} className="rounded-full px-3.5 py-1.5 text-muted hover:text-ink">
             Day
           </Link>
-          <span className="rounded-full bg-ink px-3.5 py-1.5 text-white">Week</span>
+          <span className="rounded-full bg-ink px-3.5 py-1.5 text-canvas">Week</span>
           <Link href="/app/bookings" className="rounded-full px-3.5 py-1.5 text-muted hover:text-ink">
             List
           </Link>
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-[16px] border border-line bg-white">
+      <div className="overflow-x-auto rounded-[16px] border border-line bg-surface">
         <div className="min-w-[760px]">
           {/* day headers */}
-          <div className="sticky top-0 z-10 grid grid-cols-[56px_repeat(7,1fr)] border-b border-line bg-white">
+          <div className="sticky top-0 z-10 grid grid-cols-[56px_repeat(7,1fr)] border-b border-line bg-surface">
             <div />
             {dayInfo.map((d) => {
               const p = dateKeyParts(d.key);
@@ -193,7 +193,7 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
                   </span>
                   <span
                     className={`mx-auto mt-0.5 inline-flex size-8 items-center justify-center rounded-full text-lg font-bold ${
-                      isToday ? "bg-brand text-white" : "text-ink"
+                      isToday ? "bg-brand text-on-brand" : "text-ink"
                     }`}
                   >
                     {p.day}
@@ -232,13 +232,13 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
               return (
                 <div
                   key={d.key}
-                  className="relative border-l border-line bg-[repeating-linear-gradient(135deg,#f6f7fc,#f6f7fc_6px,#ecedf5_6px,#ecedf5_7px)]"
+                  className="relative border-l border-line bg-[repeating-linear-gradient(135deg,var(--color-canvas),var(--color-canvas)_6px,var(--color-line)_6px,var(--color-line)_7px)]"
                 >
                   {/* open hours */}
                   {d.open.map((o, i) => (
                     <div
                       key={i}
-                      className="absolute inset-x-0 bg-white"
+                      className="absolute inset-x-0 bg-surface"
                       style={{ top: top(o.start), height: (o.end - o.start) * PX }}
                     />
                   ))}
@@ -273,10 +273,10 @@ async function Week({ searchParams }: { searchParams: PageProps<"/app/calendar">
       </div>
       <p className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded border border-line bg-white" /> Open hours
+          <span className="size-3 rounded border border-line bg-surface" /> Open hours
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded bg-[repeating-linear-gradient(135deg,#f6f7fc,#f6f7fc_3px,#dcdde9_3px,#dcdde9_4px)]" />{" "}
+          <span className="size-3 rounded bg-[repeating-linear-gradient(135deg,var(--color-canvas),var(--color-canvas)_3px,var(--color-line)_3px,var(--color-line)_4px)]" />{" "}
           Closed
         </span>
         <span>Times in {tz.replace(/_/g, " ")}. Click a day for check-in and payments.</span>
@@ -319,7 +319,7 @@ function BookingBlock({
         left: `calc(${lane.lane * width}% + 2px)`,
         width: `calc(${width}% - 4px)`,
         borderLeftColor: service.color,
-        background: `color-mix(in srgb, ${service.color} 14%, white)`,
+        background: `color-mix(in srgb, ${service.color} 14%, var(--color-surface))`,
       }}
     >
       <span className="block truncate font-bold text-ink">{client.name}</span>

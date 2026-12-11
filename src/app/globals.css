@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: utilities follow the .dark class (set by the theme script), not only the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* CalBuz tokens, from the brand book (identity guidelines 1.0).
    Indigo carries the brand on light surfaces; Iris is the C and actions on
    dark ones. Accent amber is kept only for "needs attention" states.
@@ -14,6 +17,10 @@
   --color-accent: #ffb020;
   --color-canvas: #f6f7fc; /* Page background */
   --color-tint: #ecebff; /* Selected time background */
+  --color-surface: #ffffff; /* Card surface */
+  --color-on-brand: #ffffff; /* Action label on an action fill */
+  --color-chart: #3b35e1; /* Single-series chart marks (validated per surface) */
+  --color-night: #0e0f17; /* Always dark, in both modes (code blocks, overlays, labels on amber) */
   --color-success: #12805c;
   --color-alert: #d92d20;
   --color-whatsapp: #25d366;
@@ -72,6 +79,49 @@
 
 html {
   -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+}
+
+/* Dark mode, from the brand book's interface colours. The <html> element gets
+   .dark from the theme script in the root layout (device setting, or the
+   person's choice in the account menu). Utilities read these variables, so
+   bg-surface, text-ink, bg-brand and the rest switch on their own. */
+.dark {
+  color-scheme: dark;
+  --color-brand: #aaa6ff; /* Iris: action fill and focus ring */
+  --color-brand-dark: #c7c4ff;
+  --color-on-brand: #0e0f17; /* Ink label on Iris */
+  --color-chart: #8f8aff; /* Iris stepped down to sit in the dark-mode lightness band */
+  --color-ink: #ffffff; /* Primary text */
+  --color-muted: #b7b9ce; /* Secondary text */
+  --color-canvas: #0e0f17; /* Page background */
+  --color-surface: #1a1b29; /* Card surface */
+  --color-tint: #2c294f; /* Selected time background */
+  --color-line: #37394f; /* Decorative divider */
+  --color-edge: #7f819d; /* Interactive border */
+  --color-success: #2fa36f;
+  --color-alert: #f04438;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+/* Keeps a region in light colours whatever the theme (the marketing site). */
+.theme-light {
+  color-scheme: light;
+  --color-brand: #3b35e1;
+  --color-brand-dark: #2c26c4;
+  --color-on-brand: #ffffff;
+  --color-ink: #0e0f17;
+  --color-muted: #56596d;
+  --color-canvas: #f6f7fc;
+  --color-surface: #ffffff;
+  --color-tint: #ecebff;
+  --color-line: #dcdde9;
+  --color-edge: #8689a1;
+  --color-success: #12805c;
+  --color-alert: #d92d20;
+  --shadow-soft: 0 1px 2px rgb(14 15 23 / 0.05), 0 4px 16px rgb(14 15 23 / 0.05);
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 /* Focus: a 3px ring with a 4px gap, visible as guests move between controls. */
@@ -96,28 +146,28 @@ body {
   @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] px-5 text-[15px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white hover:bg-brand-dark;
+  @apply btn bg-brand text-on-brand hover:bg-brand-dark;
 }
 @utility btn-secondary {
-  @apply btn border border-line bg-white text-ink hover:bg-tint;
+  @apply btn border border-line bg-surface text-ink hover:bg-tint;
 }
 @utility btn-ghost {
   @apply btn text-brand hover:bg-tint;
 }
 @utility btn-danger {
-  @apply btn border border-alert/30 bg-white text-alert hover:bg-alert/5;
+  @apply btn border border-alert/30 bg-surface text-alert hover:bg-alert/5;
 }
 @utility btn-whatsapp {
-  @apply btn bg-whatsapp text-ink hover:brightness-95;
+  @apply btn bg-whatsapp text-night hover:brightness-95;
 }
 @utility btn-sm {
   @apply min-h-9 px-3.5 text-sm;
 }
 @utility card {
-  @apply rounded-[16px] border border-line bg-white shadow-soft;
+  @apply rounded-[16px] border border-line bg-surface shadow-soft;
 }
 @utility field {
-  @apply block w-full rounded-[12px] border border-edge/60 bg-white px-3.5 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20;
+  @apply block w-full rounded-[12px] border border-edge/60 bg-surface px-3.5 py-2.5 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20;
 }
 @utility label {
   @apply mb-1.5 block text-sm font-semibold text-ink;
@@ -135,7 +185,7 @@ body {
   @apply mt-3 text-[34px] font-bold leading-tight tracking-[-0.03em] sm:text-[44px];
 }
 @utility bento {
-  @apply rounded-[24px] border border-line bg-white p-6 transition-shadow hover:shadow-[0_18px_50px_rgb(14_15_23/0.08)] sm:p-7;
+  @apply rounded-[24px] border border-line bg-surface p-6 transition-shadow hover:shadow-[0_18px_50px_rgb(14_15_23/0.08)] sm:p-7;
 }
 @utility bento-title {
   @apply mt-4 text-xl font-bold tracking-[-0.02em] text-ink;

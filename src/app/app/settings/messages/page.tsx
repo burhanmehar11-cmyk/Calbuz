@@ -43,7 +43,7 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/app/settin
           <Link
             key={l}
             href={`/app/settings/messages?lang=${l}`}
-            className={`btn-sm btn ${l === language ? "bg-brand text-white" : "border border-line bg-white"}`}
+            className={`btn-sm btn ${l === language ? "bg-brand text-on-brand" : "border border-line bg-surface"}`}
           >
             {LANGUAGE_LABELS[l]}
           </Link>
@@ -52,7 +52,7 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/app/settin
       <p className="mb-5 text-sm text-muted">
         These open in WhatsApp already typed; you or your client tap send. Tags you can use:{" "}
         {TEMPLATE_TAGS.map((t) => (
-          <code key={t} className="mr-1 rounded bg-white px-1.5 py-0.5 text-xs">
+          <code key={t} className="mr-1 rounded bg-surface px-1.5 py-0.5 text-xs">
             [{t}]
           </code>
         ))}

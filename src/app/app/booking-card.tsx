@@ -33,7 +33,7 @@ function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }
 
 function AttendanceBadge({ attendance }: { attendance: AgendaItem["booking"]["attendance"] }) {
   if (attendance === "arrived") return <span className="badge bg-success text-white">Arrived</span>;
-  if (attendance === "late") return <span className="badge bg-accent text-ink">Late</span>;
+  if (attendance === "late") return <span className="badge bg-accent text-night">Late</span>;
   if (attendance === "no_show") return <span className="badge bg-alert text-white">No-show</span>;
   return null;
 }
@@ -97,7 +97,7 @@ export function BookingCard({
               : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {pending ? <span className="badge bg-accent text-ink">Awaiting approval</span> : null}
+            {pending ? <span className="badge bg-accent text-night">Awaiting approval</span> : null}
             {cancelled ? <span className="badge bg-line text-ink">Cancelled</span> : null}
             <AttendanceBadge attendance={booking.attendance} />
             <PaymentBadge item={item} currency={business.currency} />
@@ -154,7 +154,7 @@ export function BookingCard({
             booking.attendance === "unknown" ? (
               <>
                 <form action={setAttendance.bind(null, booking.id, "arrived")}>
-                  <button className="btn-sm btn border border-success/30 bg-white text-success hover:bg-success/5">
+                  <button className="btn-sm btn border border-success/30 bg-surface text-success hover:bg-success/5">
                     <Check size={15} /> Arrived
                   </button>
                 </form>

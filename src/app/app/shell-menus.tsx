@@ -17,6 +17,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/menu";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { initials } from "@/lib/initials";
 import { logout } from "../(auth)/actions";
 
@@ -33,8 +34,8 @@ export function CreateMenu({ compact = false }: { compact?: boolean }) {
       label="Create"
       triggerClassName={
         compact
-          ? "inline-flex size-10 items-center justify-center rounded-full bg-brand text-white"
-          : "flex w-full items-center justify-center gap-2 rounded-full border-2 border-brand bg-white px-4 py-2 text-[15px] font-bold text-brand transition-colors hover:bg-tint"
+          ? "inline-flex size-10 items-center justify-center rounded-full bg-brand text-on-brand"
+          : "flex w-full items-center justify-center gap-2 rounded-full border-2 border-brand bg-surface px-4 py-2 text-[15px] font-bold text-brand transition-colors hover:bg-tint"
       }
       trigger={
         compact ? (
@@ -85,7 +86,7 @@ export function AccountMenu({
       triggerClassName="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-canvas"
       trigger={
         <>
-          <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-[13px] font-bold text-white">
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-[13px] font-bold text-canvas">
             {initials(userName)}
           </span>
           <ChevronDown size={16} className="text-muted" />
@@ -117,6 +118,10 @@ export function AccountMenu({
         <Link href="/#pricing" role="menuitem" className={menuItemClass}>
           <UserPlus size={16} className="text-muted" /> Plans
         </Link>
+      </div>
+      <div className="border-t border-line px-2 py-2.5">
+        <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Appearance</p>
+        <ThemeSwitch />
       </div>
       <form action={logout} className="border-t border-line pt-1">
         <button type="submit" role="menuitem" className={`${menuItemClass} text-muted`}>

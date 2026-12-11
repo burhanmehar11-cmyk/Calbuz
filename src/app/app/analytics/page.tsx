@@ -42,7 +42,7 @@ function Delta({ now, before, goodWhenUp = true }: { now: number; before: number
 
 function Tile({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-[16px] border border-line bg-white p-5">
+    <div className="rounded-[16px] border border-line bg-surface p-5">
       <p className="text-sm font-semibold text-muted">{label}</p>
       <p className="mt-1.5 text-[30px] font-bold leading-none tracking-[-0.02em] text-ink tabular-nums">{value}</p>
       <div className="mt-2 min-h-4">{children}</div>
@@ -52,7 +52,7 @@ function Tile({ label, value, children }: { label: string; value: string; childr
 
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[16px] border border-line bg-white p-5 sm:p-6">
+    <section className="rounded-[16px] border border-line bg-surface p-5 sm:p-6">
       <h2 className="font-bold text-ink">{title}</h2>
       {subtitle ? <p className="text-sm text-muted">{subtitle}</p> : null}
       <div className="mt-5">{children}</div>
@@ -178,13 +178,13 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-full border border-line bg-white p-1 text-sm font-bold" role="group" aria-label="Date range">
+        <div className="inline-flex rounded-full border border-line bg-surface p-1 text-sm font-bold" role="group" aria-label="Date range">
           {RANGES.map((r) => (
             <Link
               key={r}
               href={r === 30 ? "/app/analytics" : `/app/analytics?range=${r}`}
               aria-current={r === range ? "page" : undefined}
-              className={`rounded-full px-4 py-1.5 ${r === range ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+              className={`rounded-full px-4 py-1.5 ${r === range ? "bg-ink text-canvas" : "text-muted hover:text-ink"}`}
             >
               Last {r} days
             </Link>

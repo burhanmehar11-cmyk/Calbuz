@@ -52,7 +52,7 @@ export function BusinessForm({
       </div>
       <div>
         <label className="label" htmlFor="slug">Your booking link</label>
-        <div className="flex items-center rounded-[10px] border border-line bg-white focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+        <div className="flex items-center rounded-[10px] border border-line bg-surface focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
           <span className="pl-3.5 text-muted">calbuz.com/</span>
           <input
             className="w-full bg-transparent py-2.5 pr-3.5 text-[16px] outline-none"

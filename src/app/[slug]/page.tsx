@@ -108,7 +108,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
 export default function Page({ params }: PageProps<"/[slug]">) {
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-[12px] bg-white/60" />}>
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-[12px] bg-surface/60" />}>
         <BusinessPage params={params} />
       </Suspense>
     </main>

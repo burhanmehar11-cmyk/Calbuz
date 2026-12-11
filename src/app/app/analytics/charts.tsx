@@ -61,7 +61,7 @@ export function ColumnChart({
           {ticks.map((t) => (
             <div
               key={t}
-              className={`absolute inset-x-0 h-px ${t === 0 ? "bg-[#c7d0dc]" : "bg-line/80"}`}
+              className={`absolute inset-x-0 h-px ${t === 0 ? "bg-edge/60" : "bg-line/80"}`}
               style={{ bottom: `${(t / top) * 100}%` }}
             />
           ))}
@@ -79,7 +79,7 @@ export function ColumnChart({
                 {hover === i ? <div className="absolute inset-0 rounded-[6px] bg-tint/70" /> : null}
                 <div
                   className={`relative w-full max-w-6 rounded-t-[4px] transition-colors ${
-                    hover === null || hover === i ? "bg-brand" : "bg-brand/45"
+                    hover === null || hover === i ? "bg-chart" : "bg-chart/45"
                   }`}
                   style={{ height: d.value > 0 ? `max(2px, ${(d.value / top) * 100}%)` : 0 }}
                 >
@@ -92,14 +92,14 @@ export function ColumnChart({
                 {hover === i ? (
                   <div
                     role="tooltip"
-                    className="pointer-events-none absolute bottom-full z-20 mb-1 whitespace-nowrap rounded-[10px] bg-ink px-3 py-2 text-xs text-white shadow-lg"
+                    className="pointer-events-none absolute bottom-full z-20 mb-1 whitespace-nowrap rounded-[10px] bg-ink px-3 py-2 text-xs text-canvas shadow-lg"
                     style={{
                       left: i > data.length * 0.75 ? "auto" : i < data.length * 0.25 ? 0 : "50%",
                       right: i > data.length * 0.75 ? 0 : "auto",
                       transform: i >= data.length * 0.25 && i <= data.length * 0.75 ? "translateX(-50%)" : undefined,
                     }}
                   >
-                    <span className="block font-semibold text-white/70">{d.title}</span>
+                    <span className="block font-semibold text-canvas/70">{d.title}</span>
                     <span className="block text-sm font-bold">{name(d.value)}</span>
                   </div>
                 ) : null}
@@ -134,7 +134,7 @@ export function BarList({ rows, unit }: { rows: { label: string; value: number; 
           <div className="flex items-center gap-2">
             <div className="h-3 flex-1">
               <div
-                className="h-full rounded-r-[4px] bg-brand"
+                className="h-full rounded-r-[4px] bg-chart"
                 style={{ width: r.value > 0 ? `max(2px, ${(r.value / max) * 100}%)` : 0 }}
                 aria-hidden
               />

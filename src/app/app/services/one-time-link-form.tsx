@@ -23,7 +23,7 @@ export function OneTimeLinkForm({ services, origin }: { services: { id: string; 
   };
 
   return (
-    <div className="rounded-[16px] border border-line bg-white p-5">
+    <div className="rounded-[16px] border border-line bg-surface p-5">
       <div className="flex items-start gap-3">
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-tint text-brand">
           <Link2 size={18} />

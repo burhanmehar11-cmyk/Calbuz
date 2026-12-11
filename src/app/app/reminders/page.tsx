@@ -46,7 +46,7 @@ async function Reminders({
           <span className="inline-flex items-center gap-1">
             <Link
               href={`/app/reminders?date=${addDaysToKey(dateKey, -1)}`}
-              className="rounded-full p-1 hover:bg-white"
+              className="rounded-full p-1 hover:bg-surface"
               aria-label="Previous day"
             >
               <ChevronLeft size={18} />
@@ -55,7 +55,7 @@ async function Reminders({
             {formatDateKey(dateKey)}
             <Link
               href={`/app/reminders?date=${addDaysToKey(dateKey, 1)}`}
-              className="rounded-full p-1 hover:bg-white"
+              className="rounded-full p-1 hover:bg-surface"
               aria-label="Next day"
             >
               <ChevronRight size={18} />

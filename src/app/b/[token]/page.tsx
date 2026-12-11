@@ -160,7 +160,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
 export default function Page(props: PageProps<"/b/[token]">) {
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-white/60" />}>
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
         <Manage {...props} />
       </Suspense>
     </main>

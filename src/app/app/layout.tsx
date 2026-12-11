@@ -34,7 +34,7 @@ async function PlanCard() {
   const { business } = await requireBusiness();
   const plan = business.plan === "free" ? "Free" : business.plan === "starter" ? "Pro" : "Team";
   return (
-    <div className="rounded-[14px] border border-line bg-gradient-to-br from-tint to-white p-3.5">
+    <div className="rounded-[14px] border border-line bg-gradient-to-br from-tint to-surface p-3.5">
       <p className="text-xs font-semibold text-muted">
         You&rsquo;re on the <span className="font-bold text-ink">{plan}</span> plan
       </p>
@@ -52,7 +52,7 @@ const barFallback = <div className="size-9 rounded-full bg-canvas" />;
 export default function OwnerLayout({ children }: LayoutProps<"/app">) {
   return (
     <div className="min-h-screen bg-canvas md:flex">
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-white px-4 pb-4 pt-5 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-surface px-4 pb-4 pt-5 md:flex">
         <Link href="/app" className="mb-5 px-2">
           <Logo />
         </Link>
@@ -76,13 +76,13 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
 
       <div className="min-w-0 flex-1">
         {/* desktop top bar */}
-        <header className="sticky top-0 z-30 hidden h-16 items-center justify-end border-b border-line bg-white/90 px-8 backdrop-blur md:flex">
+        <header className="sticky top-0 z-30 hidden h-16 items-center justify-end border-b border-line bg-surface/90 px-8 backdrop-blur md:flex">
           <Suspense fallback={barFallback}>
             <TopBarRight />
           </Suspense>
         </header>
         {/* phone header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden">
           <Link href="/app">
             <Logo size={24} />
           </Link>

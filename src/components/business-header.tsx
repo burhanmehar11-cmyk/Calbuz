@@ -8,7 +8,7 @@ export function BusinessAvatar({ name, size = 56 }: { name: string; size?: numbe
     .join("");
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand font-bold text-on-brand"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
       aria-hidden="true"
     >

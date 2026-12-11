@@ -25,7 +25,7 @@ export function Tabs({
             {t.label}
             {t.count !== undefined && t.count > 0 ? (
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] ${t.active ? "bg-brand text-white" : "bg-line text-ink"}`}
+                className={`rounded-full px-2 py-0.5 text-[11px] ${t.active ? "bg-brand text-on-brand" : "bg-line text-ink"}`}
               >
                 {t.count}
               </span>

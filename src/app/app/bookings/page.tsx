@@ -32,7 +32,7 @@ function dayHeading(key: string, todayKey: string) {
 function StatusPill({ item }: { item: AgendaItem }) {
   const { booking } = item;
   if (booking.status === "cancelled") return <span className="badge bg-line text-ink">Cancelled</span>;
-  if (booking.status === "pending_approval") return <span className="badge bg-accent text-ink">To approve</span>;
+  if (booking.status === "pending_approval") return <span className="badge bg-accent text-night">To approve</span>;
   if (booking.attendance === "no_show") return <span className="badge bg-alert text-white">No-show</span>;
   if (booking.attendance === "arrived") return <span className="badge bg-success text-white">Arrived</span>;
   if (booking.paymentStatus === "due") return <span className="badge bg-accent/20 text-ink">Deposit due</span>;
@@ -80,7 +80,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
         }
       />
 
-      <div className="overflow-hidden rounded-[16px] border border-line bg-white">
+      <div className="overflow-hidden rounded-[16px] border border-line bg-surface">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
           <form className="relative w-full max-w-xs" action="/app/bookings">
             {view !== "upcoming" ? <input type="hidden" name="view" value={view} /> : null}

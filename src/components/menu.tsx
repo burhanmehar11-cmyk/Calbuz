@@ -67,7 +67,7 @@ export function Menu({
             // function, so form submits aren't cut short by unmounting.
             if ((e.target as HTMLElement).closest("a")) close();
           }}
-          className={`absolute z-50 min-w-56 animate-pop rounded-[14px] border border-line bg-white p-1.5 shadow-[0_18px_50px_rgb(14_15_23/0.16)] ${
+          className={`absolute z-50 min-w-56 animate-pop rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_18px_50px_rgb(14_15_23/0.16)] ${
             align === "right" ? "right-0" : "left-0"
           } ${side === "top" ? "bottom-full mb-2" : "top-full mt-2"} ${panelClassName}`}
         >

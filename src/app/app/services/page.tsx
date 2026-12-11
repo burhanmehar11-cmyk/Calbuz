@@ -54,7 +54,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
       <>
         {tabs}
         {list.length === 0 ? (
-          <p className="rounded-[16px] border border-dashed border-line bg-white p-8 text-center text-muted">
+          <p className="rounded-[16px] border border-dashed border-line bg-surface p-8 text-center text-muted">
             Add a service first, then make one-time links for it.
           </p>
         ) : (
@@ -65,11 +65,11 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
             <Link2 size={18} /> Unused one-time links
           </h2>
           {openLinks.length === 0 ? (
-            <p className="rounded-[16px] border border-dashed border-line bg-white p-6 text-center text-muted">
+            <p className="rounded-[16px] border border-dashed border-line bg-surface p-6 text-center text-muted">
               No unused links. Links disappear from here once someone books with them.
             </p>
           ) : (
-            <ul className="divide-y divide-line overflow-hidden rounded-[16px] border border-line bg-white">
+            <ul className="divide-y divide-line overflow-hidden rounded-[16px] border border-line bg-surface">
               {openLinks.map((l) => {
                 const service = list.find((s) => s.id === l.serviceId);
                 const url = appUrl(`/s/${l.token}`);
@@ -137,8 +137,8 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
   return (
     <>
       {tabs}
-      <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-line bg-white p-4">
-        <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-base font-bold text-white">
+      <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-line bg-surface p-4">
+        <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-base font-bold text-on-brand">
           {initials(business.name)}
         </span>
         <div className="min-w-0 flex-1">
@@ -154,7 +154,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-[16px] border border-dashed border-line bg-white p-10 text-center">
+        <div className="rounded-[16px] border border-dashed border-line bg-surface p-10 text-center">
           <p className="text-lg font-bold">Add what you offer</p>
           <p className="mt-1 text-muted">A haircut, a consultation, a class. Clients pick one, then a time.</p>
           <Link href="/app/services/new" className="btn-primary mt-5">

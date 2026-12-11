@@ -114,7 +114,7 @@ async function Apps() {
           <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.08em] text-muted">{g.title}</h2>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {g.apps.map((a) => (
-              <li key={a.name} className="flex flex-col rounded-[16px] border border-line bg-white p-5">
+              <li key={a.name} className="flex flex-col rounded-[16px] border border-line bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className={`inline-flex size-11 items-center justify-center rounded-[12px] ${a.tint}`}>
                     {a.icon === "whatsapp" ? <WhatsAppIcon size={22} /> : <a.icon size={21} />}
@@ -141,8 +141,8 @@ async function Apps() {
       ))}
       {!emailOn ? (
         <p className="text-sm text-muted">
-          Email needs a mail server: set <code className="rounded bg-white px-1">SMTP_URL</code> and{" "}
-          <code className="rounded bg-white px-1">MAIL_FROM</code> where CalBuz is hosted. Until then emails are only
+          Email needs a mail server: set <code className="rounded bg-surface px-1">SMTP_URL</code> and{" "}
+          <code className="rounded bg-surface px-1">MAIL_FROM</code> where CalBuz is hosted. Until then emails are only
           logged.
         </p>
       ) : null}
