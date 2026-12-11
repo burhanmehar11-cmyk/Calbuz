@@ -1,129 +1,152 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   BellRing,
-  CalendarCheck,
+  Briefcase,
+  CalendarDays,
   Check,
-  Clock,
+  CircleCheck,
   Code2,
+  Dumbbell,
   Globe,
+  GraduationCap,
+  HeartPulse,
+  Languages,
   Link2,
   ListChecks,
   MessageCircle,
+  Music,
+  Palette,
+  PawPrint,
+  Scissors,
+  Sparkles,
+  Stethoscope,
   Store,
-  UserX,
+  UserCheck,
   Wallet,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { Avatar, AvatarStack, type FaceName } from "@/components/landing/avatar";
+import { HeroDemo } from "@/components/landing/hero-demo";
+import { Lifecycle } from "@/components/landing/lifecycle";
+import { Pricing } from "@/components/landing/pricing";
+import { RevealOnScroll } from "@/components/landing/reveal";
+import { RotatingWords } from "@/components/landing/rotating-words";
+import { SiteNav } from "@/components/landing/site-nav";
+import { TimezoneDemo } from "@/components/landing/timezone-demo";
 
-const steps = [
-  { title: "Create your page", body: "Name, country and hours. Your booking link is live straight away." },
-  { title: "Add your services", body: "Length, price, deposit and who does it. Free or paid, one-to-one or classes." },
-  { title: "Share the link", body: "Instagram bio, WhatsApp, Google profile, your website. Clients pick a time." },
+const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
+
+const TRADES = [
+  { icon: Scissors, label: "Hair salons" },
+  { icon: Sparkles, label: "Beauty and spa" },
+  { icon: Stethoscope, label: "Clinics" },
+  { icon: HeartPulse, label: "Physiotherapy" },
+  { icon: GraduationCap, label: "Tutors" },
+  { icon: Briefcase, label: "Consultants" },
+  { icon: Dumbbell, label: "Fitness studios" },
+  { icon: Palette, label: "Photographers" },
+  { icon: Music, label: "Music teachers" },
+  { icon: PawPrint, label: "Pet groomers" },
+  { icon: UserCheck, label: "Coaches" },
+  { icon: Store, label: "Barbers" },
 ];
 
-const features = [
-  {
-    icon: Globe,
-    title: "Every time zone",
-    body: "Clients see times in their own zone, in am/pm or 24-hour. You see them in yours.",
-  },
-  {
-    icon: MessageCircle,
-    title: "WhatsApp or email, your choice",
-    body: "Ask for a phone number first where clients live on WhatsApp, or email first where they don't.",
-  },
-  {
-    icon: BellRing,
-    title: "Reminders that cut no-shows",
-    body: "Automatic email confirmations with a calendar file, reminders the day before, and a one-tap WhatsApp queue.",
-  },
-  {
-    icon: Wallet,
-    title: "Deposits in any currency",
-    body: "Ask for a deposit, full price or pay at visit. 150+ currencies. Card checkout is coming.",
-  },
-  {
-    icon: ListChecks,
-    title: "Your own questions",
-    body: "Ask what you need to know before the visit: short answers, paragraphs or a list to pick from.",
-  },
-  {
-    icon: Link2,
-    title: "One-time links",
-    body: "Send a VIP a link that works for one booking, even for services you keep off your page.",
-  },
-  {
-    icon: Code2,
-    title: "On your website",
-    body: "Copy a snippet to show booking on WordPress, Wix, Squarespace or Shopify, or add a Book now button.",
-  },
-  {
-    icon: Store,
-    title: "Front desk mode",
-    body: "Book walk-ins and phone calls in a few taps. Mark arrived, late or no-show, and take payment.",
-  },
-  {
-    icon: CalendarCheck,
-    title: "Holidays done for you",
-    body: "Public holidays for 200+ countries are added to your calendar. Keep, move or remove each one.",
-  },
-];
+const BOOK_NOW = [
+  { text: "Book now", lang: "en" },
+  { text: "Reservar", lang: "es" },
+  { text: "Réserver", lang: "fr" },
+  { text: "احجز الآن", lang: "ar", dir: "rtl" },
+  { text: "ابھی بک کریں", lang: "ur", dir: "rtl" },
+  { text: "Abhi book karein", lang: "ur-Latn" },
+] as const;
 
-const plans = [
+const PERSONAS: {
+  face: FaceName;
+  role: string;
+  place: string;
+  service: string;
+  price: string;
+  quote: string;
+  icon: typeof Scissors;
+}[] = [
   {
-    name: "Free",
-    price: "$0",
-    note: "forever",
-    who: "1 person",
-    points: [
-      "Unlimited services and bookings",
-      "Email confirmations and reminders",
-      "WhatsApp links and reminder queue",
-      "Custom questions and one-time links",
-      "Small CalBuz badge",
-    ],
+    face: "maya",
+    role: "Salon owner",
+    place: "4 staff · Lahore",
+    service: "Bridal makeup",
+    price: "Rs 25,000 · Rs 5,000 deposit",
+    quote: "Deposits on big bookings, WhatsApp reminders for everyone and walk-ins at the front desk.",
+    icon: Scissors,
   },
   {
-    name: "Pro",
-    price: "$8",
-    note: "per month",
-    who: "1 person",
-    points: [
-      "Everything in Free",
-      "No CalBuz badge",
-      "Deposits and pay-at-visit tracking",
-      "Your own message templates",
-      "Packages and calendar sync (coming)",
-    ],
-    highlight: true,
+    face: "lucas",
+    role: "Physiotherapist",
+    place: "Solo · Manchester",
+    service: "Initial assessment",
+    price: "£55 · 45 min",
+    quote: "Intake questions before the first visit and email reminders with a calendar invite.",
+    icon: HeartPulse,
   },
   {
-    name: "Team",
-    price: "$16",
-    note: "per month, up to 5 staff",
-    who: "Salons, clinics, studios",
-    points: [
-      "Everything in Pro",
-      "Staff, each with their own services",
-      "Book with anyone available",
-      "Front desk and walk-ins",
-      "Round robin and roles (coming)",
-    ],
+    face: "amara",
+    role: "Online tutor",
+    place: "Students in 9 countries",
+    service: "Maths lesson",
+    price: "$30 · 60 min",
+    quote: "Every student sees lesson times in their own time zone, so nobody turns up an hour late.",
+    icon: GraduationCap,
+  },
+  {
+    face: "kenji",
+    role: "Business coach",
+    place: "Solo · Dubai",
+    service: "Strategy call",
+    price: "AED 400 · 30 min",
+    quote: "A one-time link for a VIP client and a booking page embedded on the coaching website.",
+    icon: Briefcase,
   },
 ];
 
-const faqs = [
+const INTEGRATIONS = [
+  { name: "WhatsApp", live: true },
+  { name: "Email + calendar invites", live: true },
+  { name: "Your website", live: true },
+  { name: "Google Calendar", live: false },
+  { name: "Outlook", live: false },
+  { name: "Zoom", live: false },
+  { name: "Stripe", live: false },
+  { name: "PayPal", live: false },
+];
+
+const STATS = [
+  { value: "200+", label: "countries' public holidays added for you" },
+  { value: "400+", label: "time zones, shown in the client's own" },
+  { value: "150+", label: "currencies for prices and deposits" },
+  { value: "6", label: "languages for client messages" },
+];
+
+const FAQS = [
   {
     q: "Is it really free?",
-    a: "Yes. One person can take unlimited bookings with email reminders and WhatsApp links at no cost. Pay only to remove the badge or add staff.",
+    a: "Yes. One person can take unlimited bookings with email reminders and WhatsApp links at no cost. You pay only to remove the badge or to add staff.",
   },
   {
-    q: "Do my clients need an account?",
-    a: "No. They pick a time and give their name and a phone number or email. That's it.",
+    q: "Do my clients need an account or an app?",
+    a: "No. They open your link, pick a time and give their name and a phone number or email. That's all.",
   },
   {
-    q: "Is there a local price in my country?",
-    a: "Yes. Prices are lower in many countries and shown in your currency at checkout. In Pakistan, Pro is Rs 1,500 a month.",
+    q: "Does it work in my country?",
+    a: "CalBuz works worldwide. You choose your country, time zone and currency when you sign up, and your country's public holidays are added to your calendar.",
+  },
+  {
+    q: "How do WhatsApp reminders work?",
+    a: "CalBuz prepares each message in your client's language. You send it with one tap from your own WhatsApp, so there are no message fees. Email reminders go out on their own.",
+  },
+  {
+    q: "Can clients in other countries book me?",
+    a: "Yes. Clients see your open times in their own time zone, in am/pm or 24-hour, and you always see bookings in yours.",
   },
   {
     q: "Can I move from another booking tool?",
@@ -131,252 +154,536 @@ const faqs = [
   },
 ];
 
+const FOOTER = [
+  {
+    h: "Product",
+    l: [
+      ["How it works", "#how"],
+      ["Features", "#features"],
+      ["Time zones", "#timezones"],
+      ["Pricing", "#pricing"],
+    ],
+  },
+  {
+    h: "Who it's for",
+    l: [
+      ["Salons and spas", "#who"],
+      ["Clinics and therapy", "#who"],
+      ["Tutors", "#who"],
+      ["Coaches", "#who"],
+    ],
+  },
+  {
+    h: "Get started",
+    l: [
+      ["Sign up free", "/signup"],
+      ["Log in", "/login"],
+      ["Example booking page", "/glow-salon"],
+      ["FAQ", "#faq"],
+    ],
+  },
+];
+
 export default function Home() {
   return (
-    <div className="min-h-screen bg-white">
-      <header className="sticky top-0 z-20 border-b border-line/60 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
-          <Logo />
-          <nav className="flex items-center gap-1 sm:gap-2">
-            <a href="#features" className="btn-ghost btn-sm hidden text-ink sm:inline-flex">
-              Features
-            </a>
-            <a href="#pricing" className="btn-ghost btn-sm hidden text-ink sm:inline-flex">
-              Pricing
-            </a>
-            <Link href="/login" className="btn-ghost btn-sm text-ink">
-              Log in
-            </Link>
-            <Link href="/signup" className="btn-primary btn-sm">
-              Start free
-            </Link>
-          </nav>
-        </div>
-      </header>
+    <div className="min-h-screen overflow-x-clip bg-white">
+      <RevealOnScroll />
+
+      <a
+        href="#timezones"
+        className="group flex items-center justify-center gap-2 bg-ink px-4 py-2.5 text-center text-[13px] font-semibold text-white sm:text-sm"
+      >
+        <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-ink">New</span>
+        Clients now see your times in their own time zone
+        <ArrowRight size={15} className="shrink-0 transition-transform group-hover:translate-x-1" />
+      </a>
+
+      <SiteNav />
 
       <main>
-        <section className="bg-gradient-to-b from-tint/70 to-white">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 md:grid-cols-[1.1fr_1fr] md:pt-20">
+        {/* HERO */}
+        <section className="relative isolate">
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_85%_10%,rgb(10_100_245/0.10),transparent_70%),radial-gradient(40%_40%_at_5%_90%,rgb(255_176_32/0.10),transparent_70%)]" />
+          <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-20">
             <div>
-              <h1 className="text-[42px] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink md:text-[60px]">
+              <p className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink shadow-sm">
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+                  <span className="relative inline-flex size-2 rounded-full bg-success" />
+                </span>
+                Free for one person, forever
+              </p>
+              <h1 className="mt-6 animate-fade-up text-[44px] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink [animation-delay:80ms] sm:text-[60px] lg:text-[68px]">
                 Get booked.
                 <br />
-                <span className="text-brand">Skip the back-and-forth.</span>
+                <span className="bg-gradient-to-r from-brand via-[#2f7dff] to-brand-dark bg-clip-text text-transparent">
+                  Skip the <span className="whitespace-nowrap">back-and-forth.</span>
+                </span>
               </h1>
-              <p className="mt-5 max-w-xl text-lg text-muted">
-                One link where clients pick a time, answer your questions and get reminded, in their own time zone.
-                Built for salons, clinics, tutors, coaches and consultants, anywhere.
+              <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-muted [animation-delay:160ms] sm:text-xl">
+                One link where clients pick a time, answer your questions, pay a deposit and get reminded, in their
+                own time zone and language. You just show up.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/signup" className="btn-primary px-7">
-                  Create your free page
+              <div className="mt-8 flex animate-fade-up flex-col gap-3 [animation-delay:240ms] sm:flex-row">
+                <Link
+                  href="/signup"
+                  className="btn-primary h-13 px-7 text-[17px] shadow-[0_10px_30px_rgb(10_100_245/0.35)]"
+                >
+                  Sign up free <ArrowRight size={18} />
                 </Link>
-                <Link href="/glow-salon" className="btn-secondary">
-                  See a live example
+                <Link href="/glow-salon" className="btn-secondary h-13 px-7 text-[17px]">
+                  See a live booking page
                 </Link>
               </div>
-              <p className="mt-4 text-sm text-muted">No card needed · Ready in 5 minutes · Works on any phone</p>
+              <div className="mt-8 flex animate-fade-up items-center gap-3 [animation-delay:320ms]">
+                <AvatarStack names={["sara", "omar", "lena", "david", "hira"]} size={36} />
+                <p className="text-sm leading-snug text-muted">
+                  Built for salons, clinics, tutors
+                  <br className="hidden sm:block" /> and coaches, anywhere in the world
+                </p>
+              </div>
             </div>
+            <HeroDemo />
+          </div>
+        </section>
 
-            <div className="relative mx-auto w-full max-w-sm">
-              <div className="card p-5">
-                <p className="text-sm font-semibold text-muted">Glow Studio</p>
-                <p className="mt-0.5 text-lg font-extrabold">Signature facial</p>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-                  <Clock size={14} /> 60 min · $45
-                </p>
-                <p className="mt-4 text-sm font-semibold">Thu, 17 Dec</p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {["9:00", "10:30", "1:00", "2:30", "4:00", "5:30"].map((t, i) => (
-                    <span
-                      key={t}
-                      className={`rounded-full border py-2 text-center text-sm font-semibold ${
-                        i === 2 ? "border-brand bg-brand text-white" : "border-line"
-                      }`}
-                    >
-                      {t}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
-                  <Globe size={13} /> Times in Europe / London
-                </p>
-              </div>
-              <div className="card absolute -bottom-8 -left-6 hidden w-60 p-3.5 sm:block">
-                <p className="flex items-center gap-2 text-sm font-bold">
-                  <span className="inline-flex size-6 items-center justify-center rounded-full bg-success/15 text-success">
-                    <Check size={14} />
-                  </span>
-                  New booking
-                </p>
-                <p className="mt-1 text-xs text-muted">Sara K. · Thu 1:00 PM · deposit $10 paid</p>
-              </div>
+        {/* TRADES MARQUEE */}
+        <section aria-label="Who uses CalBuz" className="border-y border-line bg-canvas py-5">
+          <div className="group relative flex overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
+            {[0, 1].map((copy) => (
+              <ul
+                key={copy}
+                aria-hidden={copy === 1}
+                className="flex shrink-0 animate-marquee items-center gap-10 pr-10 group-hover:[animation-play-state:paused]"
+              >
+                {TRADES.map((t) => (
+                  <li
+                    key={t.label}
+                    className="flex items-center gap-2 whitespace-nowrap text-[15px] font-bold text-ink/70"
+                  >
+                    <t.icon size={18} className="text-brand" />
+                    {t.label}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </section>
+
+        {/* HOW IT WORKS */}
+        <section id="how" className="scroll-mt-20 bg-canvas py-20 sm:py-28">
+          <div className="mx-auto max-w-6xl px-5">
+            <div data-reveal className="mx-auto max-w-2xl text-center">
+              <p className="eyebrow text-brand">From link to loyal client</p>
+              <h2 className="section-title text-ink">Your whole booking routine, on autopilot</h2>
+              <p className="mt-4 text-lg text-muted">
+                CalBuz takes care of every step between &ldquo;what times do you have?&rdquo; and &ldquo;see you
+                next month&rdquo;.
+              </p>
+            </div>
+            <Lifecycle />
+          </div>
+        </section>
+
+        {/* TIME ZONES */}
+        <section id="timezones" className="relative scroll-mt-20 overflow-hidden bg-ink py-20 text-white sm:py-28">
+          <div className="pointer-events-none absolute -right-40 -top-40 size-[520px] rounded-full bg-brand/30 blur-[120px]" />
+          <div className="pointer-events-none absolute -bottom-40 -left-40 size-[420px] rounded-full bg-accent/15 blur-[120px]" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-2">
+            <div data-reveal>
+              <p className="eyebrow inline-flex items-center gap-2 text-accent">
+                <Globe size={16} /> Worldwide by design
+              </p>
+              <h2 className="section-title text-white">Clients abroad see your hours in their time</h2>
+              <p className="mt-4 text-lg leading-relaxed text-white/70">
+                A client in London booking a clinic in Dubai sees London times. You see Dubai times. Nobody does the
+                maths, and nobody turns up an hour early. Try it.
+              </p>
+              <ul className="mt-6 space-y-2.5 text-[15px] text-white/85">
+                {[
+                  "Detects the visitor's time zone, which they can change",
+                  "am/pm or 24-hour, whichever they're used to",
+                  "Confirmations and reminders in their time, with yours alongside",
+                ].map((x) => (
+                  <li key={x} className="flex gap-2.5">
+                    <CircleCheck size={18} className="mt-0.5 shrink-0 text-accent" />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div data-reveal style={delay(120)}>
+              <TimezoneDemo />
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 py-16">
-          <h2 className="text-center text-[30px] font-extrabold tracking-[-0.015em]">Live in three steps</h2>
-          <ol className="mt-10 grid gap-6 md:grid-cols-3">
-            {steps.map((s, i) => (
-              <li key={s.title} className="rounded-[16px] border border-line p-6">
-                <span className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">
-                  {i + 1}
-                </span>
-                <h3 className="mt-4 text-lg font-bold">{s.title}</h3>
-                <p className="mt-1 text-[15px] text-muted">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section id="features" className="bg-canvas py-20">
+        {/* FEATURES BENTO */}
+        <section id="features" className="scroll-mt-20 py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-5">
-            <h2 className="text-[30px] font-extrabold tracking-[-0.015em]">Everything a booking needs</h2>
-            <p className="mt-2 max-w-2xl text-muted">
-              The scheduling tools busy professionals expect, plus the things local businesses actually ask for.
-            </p>
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map(({ icon: Icon, title, body }) => (
-                <div key={title} className="rounded-[16px] border border-line bg-white p-6">
-                  <span className="inline-flex size-10 items-center justify-center rounded-[12px] bg-tint text-brand">
-                    <Icon size={20} />
-                  </span>
-                  <h3 className="mt-4 font-bold">{title}</h3>
-                  <p className="mt-1 text-[15px] text-muted">{body}</p>
+            <div data-reveal className="max-w-2xl">
+              <p className="eyebrow text-brand">Features</p>
+              <h2 className="section-title text-ink">Everything a booking needs. Nothing it doesn&rsquo;t.</h2>
+            </div>
+
+            <div className="mt-12 grid gap-5 md:grid-cols-6">
+              {/* Questions */}
+              <div data-reveal className="bento md:col-span-4">
+                <div className="grid h-full gap-6 sm:grid-cols-2">
+                  <div>
+                    <FeatureIcon icon={ListChecks} />
+                    <h3 className="bento-title">Ask what you need to know</h3>
+                    <p className="bento-body">
+                      Add questions to any service: short answers, choices, yes or no. Answers arrive with the booking.
+                    </p>
+                  </div>
+                  <div className="space-y-2.5 rounded-[16px] bg-canvas p-4 text-sm">
+                    <p className="font-bold text-ink">What&rsquo;s your skin type?</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {["Dry", "Oily", "Combination", "Not sure"].map((o, i) => (
+                        <span
+                          key={o}
+                          className={`rounded-[10px] border px-3 py-2 font-semibold ${
+                            i === 2
+                              ? "border-brand bg-white text-brand ring-2 ring-brand/15"
+                              : "border-line bg-white text-ink"
+                          }`}
+                        >
+                          {o}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="pt-1 font-bold text-ink">Any allergies?</p>
+                    <span className="block rounded-[10px] border border-line bg-white px-3 py-2 text-muted">
+                      Nuts, fragrance
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* One-time link */}
+              <div data-reveal style={delay(80)} className="bento md:col-span-2">
+                <FeatureIcon icon={Link2} />
+                <h3 className="bento-title">One-time links</h3>
+                <p className="bento-body">
+                  A private link for a VIP or a hard-to-fit client that works for one booking only.
+                </p>
+                <div className="mt-5 flex items-center gap-2 rounded-full border border-dashed border-brand/50 bg-tint px-3 py-2 text-xs font-bold text-brand">
+                  <Link2 size={14} /> calbuz.app/s/k3Xq9…
+                  <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] text-ink">1 use</span>
+                </div>
+              </div>
+
+              {/* Languages */}
+              <div data-reveal className="bento md:col-span-2">
+                <FeatureIcon icon={Languages} />
+                <h3 className="bento-title">Messages in their language</h3>
+                <p className="bento-body">English, Spanish, French, Arabic, Urdu and Roman Urdu, set per client.</p>
+                <div className="mt-5 flex h-12 items-center justify-center overflow-hidden rounded-full bg-brand text-lg font-bold text-white">
+                  <RotatingWords words={BOOK_NOW} />
+                </div>
+              </div>
+
+              {/* Embed */}
+              <div data-reveal style={delay(80)} className="bento md:col-span-4">
+                <div className="grid h-full items-center gap-6 sm:grid-cols-[1fr_1.2fr]">
+                  <div>
+                    <FeatureIcon icon={Code2} />
+                    <h3 className="bento-title">Booking on your own website</h3>
+                    <p className="bento-body">
+                      Paste one line to embed your booking page, add a Book now button, or put your link in your email
+                      signature.
+                    </p>
+                  </div>
+                  <div className="overflow-hidden rounded-[14px] border border-line bg-white shadow-sm" aria-hidden>
+                    <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-3 py-2">
+                      <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+                      <span className="size-2.5 rounded-full bg-[#febc2e]" />
+                      <span className="size-2.5 rounded-full bg-[#28c840]" />
+                      <span className="ml-2 rounded-full bg-white px-3 py-0.5 text-[11px] text-muted">
+                        your-website.com
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-[1fr_1.3fr] gap-3 p-3">
+                      <div className="space-y-1.5">
+                        <span className="block h-2.5 w-3/4 rounded bg-ink/80" />
+                        <span className="block h-2 w-full rounded bg-line" />
+                        <span className="block h-2 w-5/6 rounded bg-line" />
+                        <span className="block h-2 w-2/3 rounded bg-line" />
+                        <span className="mt-3 block h-5 w-1/2 rounded-full bg-brand" />
+                      </div>
+                      <div className="rounded-[10px] border border-brand/40 p-2">
+                        <span className="block h-2 w-1/2 rounded bg-ink/70" />
+                        <div className="mt-2 grid grid-cols-3 gap-1">
+                          {Array.from({ length: 9 }, (_, i) => (
+                            <span key={i} className={`h-4 rounded ${i === 4 ? "bg-brand" : "bg-tint"}`} />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Front desk */}
+              <div data-reveal className="bento md:col-span-3">
+                <FeatureIcon icon={Store} />
+                <h3 className="bento-title">Front desk mode</h3>
+                <p className="bento-body">Book walk-ins and phone calls in a few taps. Mark arrived, late or no-show.</p>
+                <div className="mt-5 space-y-2">
+                  {(
+                    [
+                      { f: "omar", n: "Omar R.", t: "3:00 PM", s: "Arrived", c: "bg-success/15 text-success" },
+                      { f: "lena", n: "Lena V.", t: "3:30 PM", s: "Running late", c: "bg-accent/25 text-ink" },
+                    ] as const
+                  ).map((r) => (
+                    <div key={r.n} className="flex items-center gap-3 rounded-[12px] border border-line p-2.5">
+                      <Avatar name={r.f} size={32} />
+                      <span className="text-sm font-bold text-ink">{r.n}</span>
+                      <span className="text-xs text-muted">{r.t}</span>
+                      <span className={`ml-auto rounded-full px-2.5 py-1 text-xs font-bold ${r.c}`}>{r.s}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Holidays */}
+              <div data-reveal style={delay(80)} className="bento md:col-span-3">
+                <FeatureIcon icon={CalendarDays} />
+                <h3 className="bento-title">Holidays done for you</h3>
+                <p className="bento-body">
+                  Public holidays for over 200 countries go on your calendar. Keep, move or remove each one.
+                </p>
+                <div className="mt-5 grid grid-cols-7 gap-1.5 text-center text-xs font-bold" aria-hidden>
+                  {Array.from({ length: 14 }, (_, i) => {
+                    const holiday = i === 4 || i === 11;
+                    const off = i % 7 === 6;
+                    return (
+                      <span
+                        key={i}
+                        className={`rounded-[8px] py-2 ${
+                          holiday ? "bg-accent text-ink" : off ? "bg-canvas text-muted/60" : "bg-tint text-ink"
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Smaller features */}
+              {[
+                {
+                  icon: BellRing,
+                  t: "Email reminders",
+                  b: "A confirmation with a calendar invite, then a reminder the day before.",
+                },
+                { icon: MessageCircle, t: "WhatsApp, no fees", b: "Messages ready to send in one tap from your own WhatsApp." },
+                { icon: Wallet, t: "Deposits", b: "Ask for a deposit on any service, in your own currency." },
+              ].map((f, i) => (
+                <div key={f.t} data-reveal style={delay(i * 80)} className="bento md:col-span-2">
+                  <FeatureIcon icon={f.icon} />
+                  <h3 className="bento-title">{f.t}</h3>
+                  <p className="bento-body">{f.b}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 py-20">
-          <div className="grid items-center gap-10 md:grid-cols-2">
-            <div>
-              <h2 className="text-[30px] font-extrabold tracking-[-0.015em]">Fewer empty chairs</h2>
-              <p className="mt-3 text-muted">
-                Every client gets a confirmation and a calendar file. The day before, they get a reminder by email, and
-                you can send a WhatsApp reminder in one tap. Mark no-shows, and see who misses appointments before you
-                book them again.
-              </p>
-              <ul className="mt-5 space-y-2 text-[15px]">
-                {["Confirmation with calendar file", "Reminder the day before", "Deposits to hold the time", "No-show history per client"].map((t) => (
-                  <li key={t} className="flex gap-2">
-                    <Check size={18} className="mt-0.5 shrink-0 text-brand" /> {t}
-                  </li>
-                ))}
-              </ul>
+        {/* WHO IT'S FOR */}
+        <section id="who" className="scroll-mt-20 bg-canvas py-20 sm:py-28">
+          <div className="mx-auto max-w-6xl px-5">
+            <div data-reveal className="mx-auto max-w-2xl text-center">
+              <p className="eyebrow text-brand">Made for</p>
+              <h2 className="section-title text-ink">People whose time is the product</h2>
+              <p className="mt-4 text-lg text-muted">A few ways to set CalBuz up. Illustrated examples, not customers.</p>
             </div>
-            <div className="card p-5">
-              <div className="flex items-center justify-between">
-                <p className="font-bold">Tomorrow&rsquo;s reminders</p>
-                <span className="badge bg-accent text-ink">3 to send</span>
-              </div>
-              <ul className="mt-4 space-y-3">
-                {[
-                  ["Hira", "Haircut", "10:30 AM", "whatsapp"],
-                  ["Lucas", "Consultation", "1:00 PM", "email"],
-                  ["Amara", "Yoga class", "4:00 PM", "whatsapp"],
-                ].map(([name, service, time, via]) => (
-                  <li key={name} className="flex items-center justify-between rounded-[10px] bg-canvas px-3 py-2.5">
+            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {PERSONAS.map((p, i) => (
+                <article
+                  key={p.role}
+                  data-reveal
+                  style={delay(i * 90)}
+                  className="group flex flex-col rounded-[22px] border border-line bg-white p-6 hover:shadow-[0_18px_50px_rgb(11_37_69/0.10)]"
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar name={p.face} size={52} />
                     <div>
-                      <p className="font-semibold">{name}</p>
-                      <p className="text-sm text-muted">
-                        {service} · {time}
-                      </p>
+                      <p className="font-extrabold text-ink">{p.role}</p>
+                      <p className="text-xs text-muted">{p.place}</p>
                     </div>
-                    {via === "whatsapp" ? (
-                      <span className="btn-whatsapp btn-sm pointer-events-none">
-                        <MessageCircle size={16} /> Send
+                  </div>
+                  <p className="mt-5 flex-1 text-[15px] leading-relaxed text-ink/80">{p.quote}</p>
+                  <div className="mt-5 flex items-center gap-3 rounded-[14px] bg-canvas p-3 transition-colors group-hover:bg-tint">
+                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-brand">
+                      <p.icon size={17} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-ink">{p.service}</p>
+                      <p className="text-xs text-muted">{p.price}</p>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* STATS + INTEGRATIONS */}
+        <section className="py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl px-5">
+            <dl className="grid gap-8 rounded-[28px] bg-gradient-to-br from-brand to-brand-dark p-8 text-white sm:grid-cols-2 sm:p-12 lg:grid-cols-4">
+              {STATS.map((s, i) => (
+                <div key={s.label} data-reveal style={delay(i * 80)} className="flex flex-col-reverse justify-end">
+                  <dt className="mt-2 text-[15px] text-white/80">{s.label}</dt>
+                  <dd className="text-[48px] font-extrabold leading-none tracking-[-0.03em]">{s.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div data-reveal className="mt-16 text-center">
+              <h2 className="text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-[30px]">
+                Works with the tools you already use
+              </h2>
+              <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
+                {INTEGRATIONS.map((x) => (
+                  <li
+                    key={x.name}
+                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold ${
+                      x.live ? "border-line bg-white text-ink shadow-sm" : "border-dashed border-line text-muted"
+                    }`}
+                  >
+                    {x.live ? <Check size={15} className="text-success" /> : null}
+                    {x.name}
+                    {x.live ? null : (
+                      <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                        Coming
                       </span>
-                    ) : (
-                      <span className="badge bg-success/10 text-success">Emailed</span>
                     )}
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
-                <UserX size={13} /> Zainab has missed 2 visits
-              </p>
             </div>
           </div>
         </section>
 
-        <section className="bg-canvas py-20" id="pricing">
+        {/* PRICING */}
+        <section id="pricing" className="scroll-mt-20 bg-canvas py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-5">
-            <h2 className="text-center text-[30px] font-extrabold tracking-[-0.015em]">Simple pricing</h2>
-            <p className="mt-2 text-center text-muted">
-              Start free. Upgrade when you grow. Local prices in many countries, shown in your currency.
-            </p>
-            <div className="mt-10 grid gap-4 md:grid-cols-3">
-              {plans.map((p) => (
-                <div
-                  key={p.name}
-                  className={`relative rounded-[16px] border bg-white p-7 ${p.highlight ? "border-brand shadow-[0_8px_30px_rgb(10_100_245/0.12)]" : "border-line"}`}
-                >
-                  {p.highlight ? (
-                    <span className="badge absolute -top-3 left-7 bg-brand text-white">Most popular</span>
-                  ) : null}
-                  <p className="font-bold">{p.name}</p>
-                  <p className="mt-3 text-4xl font-extrabold">
-                    {p.price}
-                    <span className="ml-1 text-base font-medium text-muted">{p.note}</span>
-                  </p>
-                  <p className="mt-1 text-sm text-muted">{p.who}</p>
-                  <Link href="/signup" className={`${p.highlight ? "btn-primary" : "btn-secondary"} mt-6 w-full`}>
-                    {p.name === "Free" ? "Start free" : `Try ${p.name}`}
-                  </Link>
-                  <ul className="mt-6 space-y-2.5 text-[15px]">
-                    {p.points.map((pt) => (
-                      <li key={pt} className="flex gap-2">
-                        <Check size={18} className="mt-0.5 shrink-0 text-brand" />
-                        {pt}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+            <div data-reveal className="mx-auto mb-10 max-w-2xl text-center">
+              <p className="eyebrow text-brand">Pricing</p>
+              <h2 className="section-title text-ink">Start free. Upgrade when you grow.</h2>
+            </div>
+            <Pricing />
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className="scroll-mt-20 py-20 sm:py-28">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[1fr_1.6fr]">
+            <div data-reveal>
+              <p className="eyebrow text-brand">FAQ</p>
+              <h2 className="section-title text-ink">Questions, answered</h2>
+              <p className="mt-4 text-lg text-muted">
+                Something else? Sign up and look around. It&rsquo;s free and there&rsquo;s no card to enter.
+              </p>
+            </div>
+            <div data-reveal style={delay(100)} className="divide-y divide-line border-y border-line">
+              {FAQS.map((f) => (
+                <details key={f.q} className="group py-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold text-ink [&::-webkit-details-marker]:hidden">
+                    {f.q}
+                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-xl leading-none text-brand transition-transform duration-300 group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-3 max-w-2xl leading-relaxed text-muted">{f.a}</p>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-5 py-20">
-          <h2 className="text-center text-[30px] font-extrabold tracking-[-0.015em]">Questions</h2>
-          <div className="mt-8 divide-y divide-line rounded-[16px] border border-line">
-            {faqs.map((f) => (
-              <details key={f.q} className="group p-5">
-                <summary className="cursor-pointer list-none font-bold marker:hidden">
-                  {f.q}
-                  <span className="float-right text-brand transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p className="mt-2 text-muted">{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="px-5 pb-20">
-          <div className="mx-auto max-w-6xl rounded-[24px] bg-ink px-6 py-14 text-center text-white">
-            <h2 className="text-[30px] font-extrabold tracking-[-0.015em]">Your next client is looking for a time</h2>
-            <p className="mt-2 text-white/70">Set up your booking page in five minutes. Free.</p>
-            <Link href="/signup" className="btn mt-7 bg-white px-7 text-ink hover:bg-tint">
-              Create your free page
-            </Link>
+        {/* CTA */}
+        <section className="px-5 pb-20 sm:pb-28">
+          <div
+            data-reveal
+            className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-[linear-gradient(120deg,#0650cc,#0a64f5,#2f7dff,#0b2545)] bg-[length:300%_300%] px-6 py-16 text-center text-white sm:py-20"
+          >
+            <div className="pointer-events-none absolute inset-0 animate-gradient bg-[linear-gradient(120deg,#0650cc,#0a64f5,#2f7dff,#0b2545)] bg-[length:300%_300%]" />
+            <div className="pointer-events-none absolute left-8 top-8 hidden animate-float sm:block">
+              <Avatar name="sara" size={64} ring />
+            </div>
+            <div className="pointer-events-none absolute right-10 top-10 hidden animate-float-slow sm:block">
+              <Avatar name="omar" size={56} ring />
+            </div>
+            <div className="pointer-events-none absolute bottom-8 left-[14%] hidden animate-float-slow lg:block">
+              <Avatar name="amara" size={48} ring />
+            </div>
+            <div className="pointer-events-none absolute bottom-10 right-[14%] hidden animate-float lg:block">
+              <Avatar name="kenji" size={52} ring />
+            </div>
+            <h2 className="relative mx-auto max-w-2xl text-[34px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[48px]">
+              Your next client is looking for a time
+            </h2>
+            <p className="relative mt-4 text-lg text-white/80">Set up your booking page in five minutes. Free, no card.</p>
+            <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link href="/signup" className="btn h-13 bg-white px-8 text-[17px] text-ink hover:bg-tint">
+                Create your free page <ArrowRight size={18} />
+              </Link>
+              <Link
+                href="/glow-salon"
+                className="btn h-13 border border-white/40 px-8 text-[17px] text-white hover:bg-white/10"
+              >
+                See an example
+              </Link>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line py-10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 text-sm text-muted">
-          <Logo />
-          <nav className="flex gap-5">
-            <a href="#features" className="hover:text-ink">Features</a>
-            <a href="#pricing" className="hover:text-ink">Pricing</a>
-            <Link href="/login" className="hover:text-ink">Log in</Link>
-          </nav>
-          <p>© 2026 CalBuz</p>
+      <footer className="border-t border-line bg-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
+            <Logo />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
+              Online booking for appointment businesses, in every country, currency and time zone.
+            </p>
+          </div>
+          {FOOTER.map((col) => (
+            <nav key={col.h} aria-label={col.h}>
+              <p className="text-sm font-extrabold text-ink">{col.h}</p>
+              <ul className="mt-4 space-y-2.5 text-sm text-muted">
+                {col.l.map(([label, href]) => (
+                  <li key={label}>
+                    <Link href={href} className="hover:text-brand">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="border-t border-line">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-muted">
+            <p>© 2026 CalBuz</p>
+            <p className="flex items-center gap-1.5">
+              <Globe size={13} /> Made for appointment businesses everywhere
+            </p>
+          </div>
         </div>
       </footer>
     </div>
+  );
+}
+
+function FeatureIcon({ icon: Icon }: { icon: typeof Globe }) {
+  return (
+    <span className="inline-flex size-11 items-center justify-center rounded-[12px] bg-tint text-brand">
+      <Icon size={21} />
+    </span>
   );
 }
