@@ -16,6 +16,8 @@
  * opt-out on the booking page, a STOP reply, a cancellation, a no-show and
  * a patient who already booked again. The mock sender writes each message
  * to WHATSAPP_MOCK_OUTBOX, which this script reads.
+ * With SERVER_LOG=<the server's log file> (and no SMTP_URL on the server) it
+ * also checks the confirmation emails, which the server prints to its log.
  * Screenshots go to ./e2e-shots/queue (or $SHOTS_DIR/queue).
  */
 require("dotenv/config");
@@ -28,6 +30,9 @@ const postgres = postgresModule.default ?? postgresModule;
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 const SHOTS = (process.env.SHOTS_DIR || "e2e-shots") + "/queue";
 const OUTBOX = process.env.WHATSAPP_MOCK_OUTBOX;
+// Optional: the server's log. Without SMTP_URL the server prints each email there,
+// so the confirmation-email checks read it.
+const SERVER_LOG = process.env.SERVER_LOG;
 const APP_SECRET = process.env.WHATSAPP_APP_SECRET;
 const CRON = process.env.CRON_SECRET;
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -69,6 +74,12 @@ const outbox = () =>
 const sentTo = (phone, kind) => outbox().filter((m) => m.to === phone && (!kind || m.kind === kind));
 const jobs = (bookingId) => sql`select kind, status, reason, due_at from message_jobs where booking_id = ${bookingId} order by kind`;
 const job = async (bookingId, kind) => (await jobs(bookingId)).find((j) => j.kind === kind);
+/** Emails the server printed (no SMTP_URL): to and subject, in order. */
+const mails = () =>
+  SERVER_LOG
+    ? [...fs.readFileSync(SERVER_LOG, "utf8").matchAll(/\[email\] to=(\S+) subject="([^"]*)"/g)].map((m) => ({ to: m[1], subject: m[2] }))
+    : [];
+const mailsTo = (to, re) => mails().filter((m) => m.to === to && (!re || re.test(m.subject)));
 const parseClock = (t) => t.trim().split(":").map(Number).reduce((a, n) => a * 60 + n, 0);
 
 /** A real zone whose local time is now between 10:00 and 10:59, so the clinic day has room on both sides. */
@@ -165,12 +176,13 @@ async function webhook(body) {
   check((await sql`select follow_up_days from services where id = ${consult.id}`)[0].follow_up_days === 7, "consultation keeps the 7-day default");
 
   /* ---------- Walk-ins #1–#13 (no WhatsApp consent) ---------- */
-  async function walkIn(name, phone, time, { optIn = false, serviceId = consult.id } = {}) {
+  async function walkIn(name, phone, time, { optIn = false, serviceId = consult.id, email } = {}) {
     await o.goto(BASE + "/app/bookings/new");
     await o.getByLabel("Client name").fill(name);
     await o.getByLabel("Mobile number").fill(phone);
     await o.getByLabel("Service").selectOption(serviceId);
     await o.getByLabel("Time").fill(time);
+    if (email) await o.locator("#email").fill(email);
     if (optIn) await o.getByRole("checkbox", { name: /Patient agreed to WhatsApp updates/ }).check();
     await o.getByRole("button", { name: "Book it" }).click();
     await o.waitForURL("**/app?date=**", { timeout: 15000 });
@@ -180,7 +192,10 @@ async function webhook(body) {
   const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   // Thirteen 10-minute walk-ins back to back, the last one ending by now.
   const firstSlot = Math.floor(zone.m / 10) * 10 - 130;
-  for (let i = 0; i < 13; i++) await walkIn(`Walk-in ${i + 1}`, `0300 10000${String(i).padStart(2, "0")}`, hhmm(firstSlot + i * 10));
+  const PAST_MAIL = `past.${stamp}@example.com`;
+  for (let i = 0; i < 13; i++) {
+    await walkIn(`Walk-in ${i + 1}`, `0300 10000${String(i).padStart(2, "0")}`, hhmm(firstSlot + i * 10), i === 0 ? { email: PAST_MAIL } : {});
+  }
   const tickets = await sql`select queue_ticket from bookings where business_id = ${biz.id} order by queue_ticket`;
   check(tickets.map((t) => t.queue_ticket).join(",") === "1,2,3,4,5,6,7,8,9,10,11,12,13", "walk-ins got tickets #1–#13 in order");
 
@@ -213,6 +228,8 @@ async function webhook(body) {
   await p.getByRole("button", { name: "Continue" }).click();
   await p.getByLabel("Your name").fill("Patient Fourteen");
   await p.getByLabel("WhatsApp number").fill(PHONE14);
+  const MAIL14 = `fourteen.${stamp}@example.com`;
+  await p.getByLabel("Email").fill(MAIL14);
   const optBox = p.getByRole("checkbox", { name: /Send me WhatsApp updates/ });
   check(!(await optBox.isChecked()), "WhatsApp opt-in is unchecked by default");
   await optBox.check();
@@ -285,7 +302,8 @@ async function webhook(body) {
   /* ---------- Other cases ---------- */
   // Opt-out on the booking page.
   const PHONE_OUT = "+923335550015";
-  const bOut = await walkIn("Opt Out Omar", PHONE_OUT, "12:00", { optIn: true });
+  const MAIL_WALKIN = `omar.${stamp}@example.com`;
+  const bOut = await walkIn("Opt Out Omar", PHONE_OUT, "12:00", { optIn: true, email: MAIL_WALKIN });
   await until(() => sentTo(PHONE_OUT, "queue_ticket").length, 10000);
   check(sentTo(PHONE_OUT, "queue_ticket").length === 1, "walk-in with consent gets the ticket message");
   const pOut = await phoneCtx.newPage();
@@ -319,6 +337,8 @@ async function webhook(body) {
   await p14.getByRole("button", { name: "Continue" }).click();
   await p14.getByLabel("Your name").fill("Fourteen Faisal");
   await p14.getByLabel("WhatsApp number").fill(PHONE_14D);
+  const MAIL_14D = `faisal.${stamp}@example.com`;
+  await p14.getByLabel("Email").fill(MAIL_14D);
   await p14.getByRole("checkbox", { name: /Send me WhatsApp updates/ }).check();
   await p14.getByRole("button", { name: "Request booking" }).click();
   await p14.waitForURL("**/b/**");
@@ -335,6 +355,21 @@ async function webhook(body) {
     return r.queue_ticket ? r : null;
   });
   check(!!b14d && b14d.status === "confirmed", `approval issues a ticket (#${b14d?.queue_ticket})`);
+
+  /* ---------- Confirmation emails ---------- */
+  if (SERVER_LOG) {
+    await until(() => mailsTo(MAIL_14D, /^Confirmed:/).length, 10000);
+    check(mailsTo(MAIL14, /^Confirmed: GP consultation/).length === 1, "online booking: one confirmation email to the patient");
+    check(mailsTo(email, /^Booked: GP consultation/).length === 1, "online booking: one note to the clinic owner");
+    check(mailsTo(MAIL_WALKIN, /^Confirmed: GP consultation/).length === 1, "walk-in with an email gets a confirmation email");
+    check(mailsTo(PAST_MAIL).length === 0, "walk-in entered after the visit gets no email");
+    check(mailsTo(MAIL_14D, /^Request: Specialist review/).length === 1, "request: the patient is told it was sent");
+    check(mailsTo(MAIL_14D, /^Confirmed: Specialist review/).length === 1, "approval: the patient gets one confirmation email");
+    check(mailsTo(email, /^Request: Specialist review/).length === 1 && mailsTo(email, /Specialist review/).length === 1, "approval sends the owner no second email");
+    const log = fs.readFileSync(SERVER_LOG, "utf8");
+    const block = log.slice(log.indexOf(`to=${MAIL14} `), log.indexOf(`to=${MAIL14} `) + 900);
+    check(/Queue ticket: #14/.test(block) && new RegExp(`/b/${token14}`).test(block), "confirmation email shows queue ticket #14 and the booking link");
+  } else console.log("skip: email checks (set SERVER_LOG)");
   check(!!(await until(() => sentTo(PHONE_14D, "queue_ticket")[0], 10000)), "ticket message sent after approval");
 
   // STOP from WhatsApp (signed webhook); an unsigned one is refused.

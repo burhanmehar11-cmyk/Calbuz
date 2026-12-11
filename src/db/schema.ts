@@ -330,6 +330,8 @@ export const bookings = pgTable(
     inviteeTimezone: text("invitee_timezone"),
     reminderOpenedAt: timestamp("reminder_opened_at", { withTimezone: true }),
     confirmationEmailAt: timestamp("confirmation_email_at", { withTimezone: true }),
+    /** When the owner got the "new booking/request" email (online bookings only). */
+    ownerNotifiedAt: timestamp("owner_notified_at", { withTimezone: true }),
     reminderEmailAt: timestamp("reminder_email_at", { withTimezone: true }),
     clientConfirmedAt: timestamp("client_confirmed_at", { withTimezone: true }),
     // Clinic queue (see src/server/queue.ts)

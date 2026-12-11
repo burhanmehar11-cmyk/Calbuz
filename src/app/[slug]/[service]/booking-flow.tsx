@@ -406,7 +406,9 @@ function EmailField({ required }: { required: boolean }) {
         {required ? null : <span className="font-normal text-muted"> (optional)</span>}
       </label>
       <input className="field" id="email" name="email" type="email" autoComplete="email" required={required} />
-      {required ? <p className="hint">Your confirmation and calendar invite go here.</p> : null}
+      <p className="hint">
+        {required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
+      </p>
     </div>
   );
 }

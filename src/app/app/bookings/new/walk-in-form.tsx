@@ -100,7 +100,7 @@ export function WalkInForm({
         </label>
       ) : null}
       <SubmitButton pendingText="Booking…">Book it</SubmitButton>
-      <p className="text-center text-sm text-muted">Next, you can send the confirmation on WhatsApp.</p>
+      <p className="text-center text-sm text-muted">With an email, the confirmation and calendar file are emailed. Next, you can also send it on WhatsApp.</p>
     </form>
   );
 }

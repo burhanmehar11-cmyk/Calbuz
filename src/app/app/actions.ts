@@ -31,6 +31,7 @@ import { requireBusiness } from "@/server/auth";
 import { recordEventSafe } from "@/server/activity";
 import { BookingError, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
 import { after } from "next/server";
+import { sendBookingEmails } from "@/server/email";
 import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
 
@@ -87,13 +88,15 @@ export async function approveBooking(bookingId: string) {
   const approved = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(bookings)
-      .set({ status: "confirmed" })
+      // Cleared so the client gets a "You're booked" email after their request email.
+      .set({ status: "confirmed", confirmationEmailAt: null })
       .where(and(eq(bookings.id, booking.id), eq(bookings.status, "pending_approval")))
       .returning();
     return row && service ? issueTicket(tx, row, business, service) : row;
   });
   if (!approved) return refresh();
   await recordBookingEvent(approved, "booking.approved", { type: "user", id: business.ownerId });
+  after(() => sendBookingEmails(approved.id).catch((e) => console.error("[email] approval confirmation failed", e)));
   if (approved.queueTicket) {
     await recordQueueEvent(approved, "queue.ticket_issued", business.ownerId, { ticket: approved.queueTicket, source: "approval" });
     if (approved.whatsappOptIn) {
@@ -175,6 +178,8 @@ export async function createWalkIn(_: ActionState, fd: FormData): Promise<Action
       whatsappOptIn: business.clinicQueueEnabled && data.whatsappOptIn === "on",
     });
     bookingId = booking.id;
+    // The client's confirmation email (with calendar file), when they gave an address.
+    if (email) after(() => sendBookingEmails(booking.id).catch((e) => console.error("[email] walk-in confirmation failed", e)));
     if (booking.queueTicket && booking.whatsappOptIn) {
       after(async () => {
         await scheduleForConfirmed(booking.id);

@@ -24,6 +24,14 @@ An optional live queue for one-to-one appointments. Turn it on in
   Call next / Call, Finish visit, No-show (and Back in line), +10 min, and
   Clear. The page refreshes itself every 4 seconds.
 
+## Email confirmation
+
+Every booking with an email address also gets a confirmation email with the
+calendar file: online bookings, walk-ins and phone bookings, and requests once
+they are approved (the request email comes first). For a clinic queue booking
+the email shows the ticket number and links the live queue. It is sent when
+`SMTP_URL` is set; without it the email is printed to the server log.
+
 ## WhatsApp messages
 
 Patients opt in with an unchecked box when booking. For walk-ins, the desk

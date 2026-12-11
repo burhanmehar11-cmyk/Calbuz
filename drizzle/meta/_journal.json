@@ -64,6 +64,13 @@
       "when": 1797016548609,
       "tag": "0008_clinic_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797017998531,
+      "tag": "0009_booking_email_confirmations",
+      "breakpoints": true
     }
   ]
 }
