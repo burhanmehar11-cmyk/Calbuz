@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ db: {} }));
 
-const { finishSignIn, safeNext, startSignIn, appOrigin } = await import("./google");
+const { finishSignIn, safeNext, startSignIn, appOrigin, GoogleSignInError } = await import("./google");
 
 const CLIENT = "test-client.apps.googleusercontent.com";
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -79,5 +79,27 @@ describe("Google sign-in", () => {
   it("fails when Google refuses the code", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 400 })));
     await expect(finishSignIn("https://calbuz.vercel.app", "bad", "verifier")).rejects.toThrow(/400/);
+  });
+
+  it("names Google's reason when the secret is wrong", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "invalid_client", error_description: "Unauthorized" }), { status: 401 })),
+    );
+    const err = await finishSignIn("https://calbuz.vercel.app", "code", "verifier").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GoogleSignInError);
+    expect((err as InstanceType<typeof GoogleSignInError>).code).toBe("token_invalid_client");
+  });
+
+  it("ignores stray spaces, line breaks and quotes around pasted keys", async () => {
+    vi.stubEnv("GOOGLE_CLIENT_ID", `  ${CLIENT}\n`);
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", '"secret"\n');
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id_token: idToken(good) }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(finishSignIn("https://calbuz.vercel.app", "code", "verifier")).resolves.toMatchObject({ sub: "1234567890" });
+    const body = new URLSearchParams(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.get("client_id")).toBe(CLIENT);
+    expect(body.get("client_secret")).toBe("secret");
+    expect(new URL(startSignIn("https://calbuz.vercel.app", null).url).searchParams.get("client_id")).toBe(CLIENT);
   });
 });

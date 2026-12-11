@@ -2,7 +2,14 @@ import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession } from "@/server/auth";
-import { appOrigin, finishSignIn, OAUTH_COOKIE, type PendingSignIn, upsertGoogleUser } from "@/server/google";
+import {
+  appOrigin,
+  finishSignIn,
+  GoogleSignInError,
+  OAUTH_COOKIE,
+  type PendingSignIn,
+  upsertGoogleUser,
+} from "@/server/google";
 
 function sameString(a: string, b: string) {
   const x = Buffer.from(a);
@@ -38,7 +45,8 @@ export async function GET(request: Request) {
     destination = created ? "/onboarding" : (pending.next ?? "/app");
   } catch (err) {
     console.error("Google sign-in failed:", err instanceof Error ? err.message : err);
-    destination = "/login?error=google_failed";
+    const code = err instanceof GoogleSignInError ? err.code : "session";
+    destination = `/login?error=google_failed&code=${encodeURIComponent(code)}`;
   }
   redirect(destination);
 }

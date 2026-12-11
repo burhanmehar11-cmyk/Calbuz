@@ -174,7 +174,13 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   await p.goto(manageUrl);
   await p.getByRole("button", { name: "Cancel booking" }).click();
   await p.getByRole("button", { name: "Yes, cancel" }).click();
-  await p.getByText("This booking is cancelled").waitFor();
+  // The page refreshes itself after the cancel; if that is slow, a reload
+  // still has to show the booking as cancelled.
+  const cancelled = p.getByText("This booking is cancelled");
+  if (!(await cancelled.waitFor({ timeout: 10000 }).then(() => true, () => false))) {
+    await p.reload();
+    await cancelled.waitFor({ timeout: 10000 });
+  }
   check(true, "client can cancel");
 
   // ---------- New owner signup → onboarding ----------

@@ -15,7 +15,7 @@ function GoogleG() {
 
 /** "Continue with Google" and the "or" divider. Hidden until Google keys are set. */
 export function GoogleSignIn() {
-  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) return null;
+  if (!process.env.GOOGLE_CLIENT_ID?.trim() || !process.env.GOOGLE_CLIENT_SECRET?.trim()) return null;
   return (
     <>
       <Suspense fallback={null}>

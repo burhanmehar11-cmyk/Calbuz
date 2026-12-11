@@ -11,11 +11,14 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function OAuthError() {
-  const code = useSearchParams().get("error");
+  const params = useSearchParams();
+  const code = params.get("error");
   const message = code ? MESSAGES[code] : undefined;
+  // A short code for the step that failed, e.g. token_invalid_client.
+  const detail = params.get("code")?.replace(/[^a-z0-9_]/gi, "").slice(0, 60);
   return message ? (
     <div className="mb-4">
-      <FormError message={message} />
+      <FormError message={detail ? `${message} (Error code: ${detail})` : message} />
     </div>
   ) : null;
 }

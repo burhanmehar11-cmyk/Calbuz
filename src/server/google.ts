@@ -17,8 +17,35 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const OAUTH_COOKIE = "calbuz_google_oauth";
 export const CALLBACK_PATH = "/api/auth/google/callback";
 
+/** Keys as pasted into the host, minus stray spaces, line breaks or quotes. */
+function cleanKey(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^["']|["']$/g, "").trim();
+}
+const clientId = () => cleanKey(process.env.GOOGLE_CLIENT_ID);
+const clientSecret = () => cleanKey(process.env.GOOGLE_CLIENT_SECRET);
+
 export function googleConfigured(): boolean {
-  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  return Boolean(clientId() && clientSecret());
+}
+
+/**
+ * Which step of the sign-in broke, with a short code that is safe to show on
+ * the login page (never a key or token), so a setup problem can be told apart
+ * from a database one.
+ */
+export class GoogleSignInError extends Error {
+  constructor(
+    readonly step: "token" | "id_token" | "account",
+    readonly reason: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "GoogleSignInError";
+  }
+
+  get code(): string {
+    return `${this.step}_${this.reason}`.replace(/[^a-z0-9_]/gi, "").slice(0, 60);
+  }
 }
 
 /** The site's own origin: APP_URL when set, so it matches what Google has on file. */
@@ -44,7 +71,7 @@ export function startSignIn(origin: string, next: string | null) {
   const challenge = createHash("sha256").update(pending.verifier).digest("base64url");
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID!,
+    client_id: clientId(),
     redirect_uri: origin + CALLBACK_PATH,
     response_type: "code",
     scope: "openid email profile",
@@ -73,17 +100,27 @@ export async function finishSignIn(origin: string, code: string, verifier: strin
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      client_id: clientId(),
+      client_secret: clientSecret(),
       redirect_uri: origin + CALLBACK_PATH,
       grant_type: "authorization_code",
       code_verifier: verifier,
     }),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`Google token exchange failed (${res.status})`);
+  if (!res.ok) {
+    // Google answers with e.g. {"error":"invalid_client"}: wrong secret, or
+    // "redirect_uri_mismatch", "invalid_grant" (code already used or expired).
+    const body = (await res.json().catch(() => ({}))) as { error?: unknown; error_description?: unknown };
+    const reason = typeof body.error === "string" ? body.error : `http_${res.status}`;
+    throw new GoogleSignInError(
+      "token",
+      reason,
+      `Google token exchange failed (${res.status} ${reason}${typeof body.error_description === "string" ? `: ${body.error_description}` : ""})`,
+    );
+  }
   const { id_token: idToken } = (await res.json()) as { id_token?: string };
-  if (!idToken) throw new Error("Google sent no ID token");
+  if (!idToken) throw new GoogleSignInError("id_token", "missing", "Google sent no ID token");
 
   const payload = JSON.parse(Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString("utf8")) as {
     iss?: string;
@@ -95,10 +132,10 @@ export async function finishSignIn(origin: string, code: string, verifier: strin
     name?: string;
   };
   const issuerOk = payload.iss === "https://accounts.google.com" || payload.iss === "accounts.google.com";
-  if (!issuerOk || payload.aud !== process.env.GOOGLE_CLIENT_ID) throw new Error("ID token is not for CalBuz");
-  if (!payload.exp || payload.exp * 1000 < Date.now()) throw new Error("ID token has expired");
-  if (!payload.sub || !payload.email) throw new Error("ID token has no account or email");
-  if (payload.email_verified !== true) throw new Error("Google email is not verified");
+  if (!issuerOk || payload.aud !== clientId()) throw new GoogleSignInError("id_token", "audience", "ID token is not for CalBuz");
+  if (!payload.exp || payload.exp * 1000 < Date.now()) throw new GoogleSignInError("id_token", "expired", "ID token has expired");
+  if (!payload.sub || !payload.email) throw new GoogleSignInError("id_token", "no_email", "ID token has no account or email");
+  if (payload.email_verified !== true) throw new GoogleSignInError("id_token", "unverified", "Google email is not verified");
 
   const email = payload.email.trim().toLowerCase();
   return { sub: payload.sub, email, name: payload.name?.trim() || email.split("@")[0] };
@@ -109,6 +146,14 @@ export async function finishSignIn(origin: string, code: string, verifier: strin
  * (Google has verified it, so the accounts are linked), else creates one.
  */
 export async function upsertGoogleUser(profile: GoogleProfile) {
+  try {
+    return await findOrCreateGoogleUser(profile);
+  } catch (err) {
+    throw new GoogleSignInError("account", "db", `Saving the Google account failed: ${err instanceof Error ? err.message : err}`);
+  }
+}
+
+async function findOrCreateGoogleUser(profile: GoogleProfile) {
   const byGoogle = await db.query.users.findFirst({ where: eq(users.googleId, profile.sub) });
   if (byGoogle) return { user: byGoogle, created: false };
 
