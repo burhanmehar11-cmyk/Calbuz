@@ -51,6 +51,26 @@ export function clientConfig(): { token: string; sandbox: boolean; mock: boolean
   return { token: billingMock() ? "mock" : clientTokenValue(), sandbox: paddleSandbox(), mock: billingMock() };
 }
 
+/**
+ * Live Paddle checkout only opens on the website approved in Paddle. When the
+ * page is open on another address (the vercel.app one), the origin to send
+ * the owner to instead; null when this address is fine.
+ */
+export function checkoutOrigin(host: string): string | null {
+  if (billingMock() || paddleSandbox() || !host || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return null;
+  const fromEnv = env("APP_URL").replace(/\/$/, "");
+  const target = fromEnv || (host === "calbuz.vercel.app" ? "https://www.calbuz.com" : "");
+  if (!target) return null;
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    return null;
+  }
+  const bare = (h: string) => h.toLowerCase().replace(/^www\./, "");
+  return bare(url.host) === bare(host) ? null : url.origin;
+}
+
 export class PaddleError extends Error {
   constructor(
     message: string,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { choosePrices, describePriceProblem, PaddleError, planFromProductName, signPaddleBody, verifyPaddleSignature } = await import("./paddle");
+const { checkoutOrigin, choosePrices, describePriceProblem, PaddleError, planFromProductName, signPaddleBody, verifyPaddleSignature } = await import("./paddle");
 
 describe("verifyPaddleSignature", () => {
   const secret = "pdl_ntfset_test";
@@ -73,5 +73,22 @@ describe("plan prices", () => {
       (["month", "year"] as const).map((interval) => ({ plan, interval, priceId: "p", amountMinor: 1, currency: "USD" })),
     );
     expect(describePriceProblem(null, all)).toBeNull();
+  });
+});
+
+describe("checkoutOrigin", () => {
+  it("sends live checkout to the approved website", () => {
+    vi.stubEnv("INTEGRATIONS_MOCK", "");
+    vi.stubEnv("PADDLE_ENV", "production");
+    vi.stubEnv("APP_URL", "");
+    expect(checkoutOrigin("calbuz.vercel.app")).toBe("https://www.calbuz.com");
+    expect(checkoutOrigin("www.calbuz.com")).toBeNull();
+    expect(checkoutOrigin("localhost:3000")).toBeNull();
+    vi.stubEnv("APP_URL", "https://calbuz.com/");
+    expect(checkoutOrigin("www.calbuz.com")).toBeNull();
+    expect(checkoutOrigin("calbuz-git-x.vercel.app")).toBe("https://calbuz.com");
+    vi.stubEnv("PADDLE_ENV", "sandbox");
+    expect(checkoutOrigin("calbuz.vercel.app")).toBeNull();
+    vi.unstubAllEnvs();
   });
 });

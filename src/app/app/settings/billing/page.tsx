@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { AlertTriangle, CreditCard, ExternalLink } from "lucide-react";
 import { eq } from "drizzle-orm";
@@ -10,7 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { formatLongDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { hasLiveSubscription, syncAfterCheckout } from "@/server/billing";
-import { billingMissingSetup, clientConfig, describePriceProblem, PLAN_NAME, planPrices, type PlanPrice } from "@/server/billing/paddle";
+import { billingMissingSetup, checkoutOrigin, clientConfig, describePriceProblem, PLAN_NAME, planPrices, type PlanPrice } from "@/server/billing/paddle";
 import { adminEmails } from "@/server/staff";
 import { PLANS } from "@/lib/plans";
 import { openBillingPortal } from "./actions";
@@ -51,6 +52,8 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
     }),
   );
   const isAdmin = adminEmails().has(user.email.toLowerCase());
+  const h = await headers();
+  const elsewhere = checkoutOrigin(h.get("x-forwarded-host") ?? h.get("host") ?? "");
   const live = hasLiveSubscription(business);
   const current = business.plan === "starter" ? "pro" : business.plan === "business" ? "team" : "free";
   const interval = business.billingInterval === "month" || business.billingInterval === "year" ? business.billingInterval : null;
@@ -129,6 +132,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
           live={live}
           locked={live && !!ends}
           paddle={clientConfig()}
+          checkoutAt={elsewhere ? `${elsewhere}/app/settings/billing` : null}
         />
       )}
 

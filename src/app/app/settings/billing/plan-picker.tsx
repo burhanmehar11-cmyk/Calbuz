@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { PLANS } from "@/lib/plans";
 import { choosePlan } from "./actions";
@@ -17,7 +17,7 @@ export interface PriceView {
 
 interface PaddleJs {
   Environment: { set(env: "sandbox" | "production"): void };
-  Initialize(opts: { token: string }): void;
+  Initialize(opts: { token: string; eventCallback?: (e: PaddleEvent) => void }): void;
   Checkout: {
     open(opts: {
       transactionId: string;
@@ -26,7 +26,16 @@ interface PaddleJs {
   };
 }
 
+interface PaddleEvent {
+  name?: string;
+  type?: string;
+  error?: { code?: string; detail?: string } | null;
+  data?: { error?: { code?: string; detail?: string } | null } | null;
+}
+
 let paddleReady: Promise<PaddleJs> | null = null;
+/** The open picker's way to hear about checkout errors (Paddle.js takes one callback, at start). */
+let onCheckoutError: ((detail: string) => void) | null = null;
 
 /** Loads Paddle.js once and sets it up with the client-side token. */
 function loadPaddle(token: string, sandbox: boolean): Promise<PaddleJs> {
@@ -35,7 +44,16 @@ function loadPaddle(token: string, sandbox: boolean): Promise<PaddleJs> {
       const P = (window as unknown as { Paddle?: PaddleJs }).Paddle;
       if (!P) return reject(new Error("Paddle.js didn't load"));
       if (sandbox) P.Environment.set("sandbox");
-      P.Initialize({ token });
+      P.Initialize({
+        token,
+        eventCallback: (e) => {
+          if ((e.name ?? e.type) !== "checkout.error") return;
+          const err = e.error ?? e.data?.error;
+          const detail = [err?.code, err?.detail].filter(Boolean).join(": ") || "unknown error";
+          console.error("[billing] Paddle checkout error:", detail, e);
+          onCheckoutError?.(detail);
+        },
+      });
       resolve(P);
     };
     const s = document.createElement("script");
@@ -61,6 +79,7 @@ export function PlanPicker({
   live,
   locked = false,
   paddle,
+  checkoutAt = null,
 }: {
   prices: PriceView[];
   current: "free" | Plan;
@@ -73,14 +92,29 @@ export function PlanPicker({
   /** Cancelled but not ended: Paddle won't change it until the owner keeps it. */
   locked?: boolean;
   paddle: { token: string; sandbox: boolean; mock: boolean };
+  /** Checkout only opens on the approved website: buy there instead. */
+  checkoutAt?: string | null;
 }) {
   const [interval, setCycle] = useState<Interval>(currentInterval ?? suggestedInterval ?? "month");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [, start] = useTransition();
 
+  useEffect(() => {
+    onCheckoutError = (detail) => setError(`Paddle couldn’t open checkout (${detail}). Please try again, or contact us if it keeps happening.`);
+    return () => {
+      onCheckoutError = null;
+    };
+  }, []);
+
   function buy(plan: Plan) {
     const name = plan === "pro" ? "Pro" : "Team";
+    if (checkoutAt) {
+      // Paddle only opens checkout on the approved address (another origin); sign in there if needed.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`${checkoutAt}?plan=${plan}&interval=${interval}`);
+      return;
+    }
     if (live && !window.confirm(`Switch to ${name} (${interval === "year" ? "yearly" : "monthly"})? The difference is charged or credited now.`)) return;
     setError(null);
     setBusy(plan);
@@ -187,6 +221,11 @@ export function PlanPicker({
           );
         })}
       </div>
+      {checkoutAt ? (
+        <p className="mt-4 text-center text-sm text-muted" data-testid="checkout-elsewhere">
+          Checkout continues on {new URL(checkoutAt).host}, where payments are set up. You may need to log in there once.
+        </p>
+      ) : null}
       <p className="mt-4 text-center text-xs text-muted">
         Prices before tax. Checkout by Paddle, our reseller, shows the final price in your currency.
       </p>
