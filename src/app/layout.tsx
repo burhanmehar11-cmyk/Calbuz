@@ -22,6 +22,8 @@ const naskh = Noto_Naskh_Arabic({
 });
 
 export const metadata: Metadata = {
+  // Absolute links in link previews (Open Graph images) use the public address.
+  metadataBase: new URL(process.env.APP_URL?.trim() || "https://calbuz.vercel.app"),
   title: { default: "CalBuz: bookings that buzz", template: "%s · CalBuz" },
   description:
     "Online booking for salons, clinics, tutors and coaches worldwide. Clients book in their own time zone, with reminders, deposits and no-show tracking.",
