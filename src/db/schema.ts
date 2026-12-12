@@ -618,7 +618,7 @@ export const integrationConnections = pgTable(
     scopes: text("scopes"),
     /** Calendars: { checkConflicts, addEvents }. */
     settings: jsonb("settings").$type<IntegrationSettings>().notNull().default({}),
-    /** "active", or "error" when it needs reconnecting. */
+    /** "active"; "pending" while a Stripe account finishes sign-up; "error" when it needs reconnecting. */
     status: text("status").notNull().default("active"),
     lastError: text("last_error"),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
@@ -657,3 +657,45 @@ export const bookingCalendarEvents = pgTable(
 
 export type IntegrationConnection = typeof integrationConnections.$inferSelect;
 export type IntegrationProvider = (typeof integrationProviderEnum.enumValues)[number];
+
+/* ---------- Online payments (Stripe, PayPal) ---------- */
+
+/**
+ * One attempt to pay for a booking online: a Stripe Checkout Session or a
+ * PayPal order, in the business's own account. A booking's paid amount moves
+ * only when an attempt turns "paid", once.
+ */
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id").references(() => integrationConnections.id, { onDelete: "set null" }),
+    /** stripe | paypal */
+    provider: integrationProviderEnum("provider").notNull(),
+    /** Checkout Session id (cs_…) or PayPal order id. */
+    externalId: text("external_id"),
+    /** Where the client pays (reused while it is open). */
+    checkoutUrl: text("checkout_url"),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    /** pending | paid | expired | failed */
+    status: text("status").notNull().default("pending"),
+    /** PaymentIntent (pi_…) or PayPal capture id, once paid. */
+    paymentRef: text("payment_ref"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("payments_external_idx").on(t.provider, t.externalId),
+    index("payments_booking_idx").on(t.bookingId),
+  ],
+);
+
+export type Payment = typeof payments.$inferSelect;

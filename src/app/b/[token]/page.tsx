@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CheckCircle2, Hourglass, MapPin, Video, XCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, CreditCard, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { getBookingByToken, hasEnded } from "@/server/bookings";
+import { payOptions } from "@/server/payments";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
 import { LiveQueue } from "./live-queue";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Your booking", robots: { index: fals
 
 async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const { token } = await params;
-  const { new: isNew } = await searchParams;
+  const { new: isNew, pay } = await searchParams;
   const data = await getBookingByToken(token);
   if (!data) notFound();
   const { booking, business, service, client, staff } = data;
@@ -41,6 +42,15 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     ? messageLink("client_reschedule", vars, business.whatsappNumber, saved, lang)
     : null;
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
+  const isDeposit = booking.amountDueMinor < service.priceMinor;
+  const payWith = cancelled ? [] : await payOptions(business, booking);
+  const payFlash: Record<string, { tone: string; text: string }> = {
+    paid: { tone: "border-success/40 bg-success/10", text: "Payment received. Thank you!" },
+    pending: { tone: "border-accent/50 bg-accent/10", text: "Your payment is being confirmed. This page shows it as paid once it arrives." },
+    failed: { tone: "border-alert/40 bg-alert/5", text: "The payment didn’t go through, and no money was taken. You can try again." },
+    unavailable: { tone: "border-alert/40 bg-alert/5", text: "Online payment isn’t available for this booking right now." },
+  };
+  const flash = typeof pay === "string" ? payFlash[pay] : undefined;
 
   // Clinic queue: the live line and the patient's WhatsApp switch.
   const inQueue = business.clinicQueueEnabled && service.kind === "one_on_one";
@@ -84,6 +94,12 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         />
       ) : null}
 
+      {flash ? (
+        <p role="status" data-testid="pay-flash" className={`mt-6 rounded-[12px] border p-3 text-sm font-semibold ${flash.tone}`}>
+          {flash.text}
+        </p>
+      ) : null}
+
       <div className="card mt-6 p-5">
         <dl className="space-y-3 text-[15px]">
           <div className="flex justify-between gap-4">
@@ -120,15 +136,40 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                     ? `${formatMoney(outstanding, business.currency)} at your visit`
                     : booking.paymentStatus === "deposit_paid"
                       ? "Deposit paid"
-                      : `${formatMoney(outstanding, business.currency)} deposit due`}
+                      : `${formatMoney(outstanding, business.currency)} ${isDeposit ? "deposit due" : "due"}`}
               </dd>
             </div>
           ) : null}
         </dl>
-        {booking.paymentStatus === "due" && !cancelled ? (
+        {payWith.length ? (
+          <div className="mt-4 space-y-2 border-t border-line pt-4" data-testid="pay-online">
+            <p className="text-sm font-semibold">
+              {isDeposit ? "Pay the deposit to hold this time" : "Pay now to hold this time"}: {formatMoney(outstanding, business.currency)}
+            </p>
+            {payWith.includes("stripe") ? (
+              <form action="/api/payments/checkout" method="post">
+                <input type="hidden" name="token" value={booking.manageToken} />
+                <input type="hidden" name="provider" value="stripe" />
+                <button type="submit" className="btn-primary w-full">
+                  <CreditCard size={18} /> Pay {formatMoney(outstanding, business.currency)} by card
+                </button>
+              </form>
+            ) : null}
+            {payWith.includes("paypal") ? (
+              <form action="/api/payments/checkout" method="post">
+                <input type="hidden" name="token" value={booking.manageToken} />
+                <input type="hidden" name="provider" value="paypal" />
+                <button type="submit" className="btn w-full bg-[#ffc439] font-bold text-[#003087] hover:bg-[#f2b72f]">
+                  Pay with PayPal
+                </button>
+              </form>
+            ) : null}
+            <p className="text-xs text-muted">Secure checkout by {payWith.map((p) => (p === "stripe" ? "Stripe" : "PayPal")).join(" or ")}. CalBuz never sees your card.</p>
+          </div>
+        ) : booking.paymentStatus === "due" && !cancelled ? (
           <p className="mt-4 rounded-[10px] bg-accent/15 p-3 text-sm">
             {business.paymentInstructions
-              ? `To hold this time, pay the deposit: ${business.paymentInstructions}`
+              ? `To hold this time, pay ${isDeposit ? "the deposit" : "now"}: ${business.paymentInstructions}`
               : `${business.name} will send you payment details to hold this time.`}
           </p>
         ) : null}

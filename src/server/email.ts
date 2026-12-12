@@ -9,6 +9,7 @@ import { formatDate, formatTime } from "@/lib/time";
 import { recordEventSafe } from "./activity";
 import { getBookingById, recordBookingEvent, type BookingWithRelations } from "./bookings";
 import { appUrl, manageUrl } from "./messages";
+import { payOptions } from "./payments";
 
 /**
  * Booking emails. Set SMTP_URL (smtp://user:pass@host:587 or smtps://…) to send;
@@ -85,7 +86,7 @@ ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14p
   return { html, text };
 }
 
-function whenRows(data: BookingWithRelations, tz: string): [string, string][] {
+function whenRows(data: BookingWithRelations, tz: string, payOnline = false): [string, string][] {
   const { booking, business, service, staff } = data;
   const rows: [string, string][] = [
     ["Service", service.name],
@@ -95,8 +96,11 @@ function whenRows(data: BookingWithRelations, tz: string): [string, string][] {
   if (booking.meetingUrl) rows.push([booking.meetingProvider === "zoom" ? "Join on Zoom" : "Join on Google Meet", booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  if (booking.paymentStatus === "due" && outstanding > 0) {
-    rows.push(["Deposit due", `${formatMoney(outstanding, business.currency)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`]);
+  const label = booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
+  if (booking.paymentStatus === "due" && outstanding > 0 && payOnline) {
+    rows.push([label, `${formatMoney(outstanding, business.currency)}: pay online from your booking page`]);
+  } else if (booking.paymentStatus === "due" && outstanding > 0) {
+    rows.push([label, `${formatMoney(outstanding, business.currency)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`]);
   } else if (booking.paymentStatus === "pay_at_visit" && outstanding > 0) {
     rows.push(["Pay at visit", formatMoney(outstanding, business.currency)]);
   }
@@ -146,12 +150,17 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
   try {
     if (toClient) {
       const tz = booking.inviteeTimezone ?? business.timezone;
-      const rows = whenRows(data, tz);
+      const payOnline = (await payOptions(business, booking)).length > 0;
+      const rows = whenRows(data, tz, payOnline);
       if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`]);
+      const owed = formatMoney(booking.amountDueMinor - booking.amountPaidMinor, business.currency);
       const { html, text } = layout(
         pending ? `Request sent to ${business.name}` : `You're booked with ${business.name}`,
         rows,
-        { label: booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel", url: manageUrl(booking) },
+        {
+          label: payOnline ? `Pay ${owed} online` : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
+          url: manageUrl(booking),
+        },
         pending
           ? `${business.name} will confirm your time. You'll get another email when they do.`
           : booking.queueTicket
@@ -244,7 +253,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
     const tz = data.booking.inviteeTimezone ?? data.business.timezone;
     const { html, text } = layout(
       `Reminder: ${data.service.name} with ${data.business.name}`,
-      whenRows(data, tz),
+      whenRows(data, tz, (await payOptions(data.business, data.booking)).length > 0),
       { label: "View, change or cancel", url: manageUrl(data.booking) },
       "Can't make it? Please cancel or change your time so someone else can book it.",
     );

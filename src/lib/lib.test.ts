@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { examplePhone, formatPhone, normalizePhone, waDigits } from "./phone";
 import { countryInfo, guessCountry } from "./countries";
-import { currencySymbol, formatMoney, minorToInput, parseMoneyToMinor } from "./money";
+import { currencySymbol, formatMoney, minorToInput, parseMoneyToMinor, paypalValue, stripeAmount } from "./money";
 import {
   addDaysToKey,
   formatDate,
@@ -167,5 +167,21 @@ describe("worldwide", () => {
     expect(countryInfo("XX")).toBeNull();
     expect(guessCountry("Europe/London", "en-US")).toBe("GB");
     expect(guessCountry("Pacific/Fiji", "en-FJ")).toBe("FJ");
+  });
+});
+
+describe("provider amounts", () => {
+  it("converts stored minor units to Stripe's unit_amount", () => {
+    expect(stripeAmount(2500, "USD")).toBe(2500);
+    expect(stripeAmount(1500, "JPY")).toBe(1500);
+    expect(stripeAmount(5000, "ISK")).toBe(500000); // zero-decimal, sent with two decimals
+    expect(stripeAmount(12345, "KWD")).toBe(12350); // three decimals, last one 0
+    expect(stripeAmount(250000, "PKR")).toBe(250000);
+  });
+  it("formats PayPal values", () => {
+    expect(paypalValue(2500, "USD")).toBe("25.00");
+    expect(paypalValue(2599, "eur")).toBe("25.99");
+    expect(paypalValue(1500, "JPY")).toBe("1500");
+    expect(paypalValue(150000, "HUF")).toBe("1500");
   });
 });

@@ -8,6 +8,8 @@ import { requireBusiness } from "@/server/auth";
 import { activeStaff } from "../services/load";
 import { missingSetup, PROVIDERS, type OAuthProvider } from "@/server/integrations/providers";
 import { connectionsFor } from "@/server/integrations/sync";
+import { PAYPAL_CURRENCIES } from "@/lib/money";
+import { stripeMissingSetup } from "@/server/payments/stripe";
 import { ConnectionRow } from "./connection-row";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -17,11 +19,15 @@ type App = {
   body: string;
   icon: LucideIcon | "whatsapp";
   tint: string;
-  status: "on" | "setup" | "coming" | "broken" | "unavailable";
+  status: "on" | "setup" | "coming" | "broken" | "unavailable" | "pending";
   href?: string;
   action?: string;
   /** Connected with OAuth from this page. */
   provider?: OAuthProvider;
+  /** Connected through Stripe's onboarding. */
+  stripe?: boolean;
+  /** Why it can't be used, shown under the description. */
+  note?: string;
 };
 
 const FLASH_ERRORS: Record<string, string> = {
@@ -29,6 +35,7 @@ const FLASH_ERRORS: Record<string, string> = {
   expired: "That took too long or came from another window. Please try again.",
   failed: "The connection didn't go through. Please try again.",
   setup: "This integration isn't set up on the server yet.",
+  country: "Stripe doesn't offer accounts in your business's country yet. PayPal may work instead.",
 };
 
 async function Apps({ searchParams }: { searchParams: PageProps<"/app/integrations">["searchParams"] }) {
@@ -42,7 +49,21 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
     if (mine.length) return "on";
     return missingSetup(PROVIDERS[p]).length ? "unavailable" : "setup";
   };
-  const flashProvider = Object.values(PROVIDERS).find((p) => p.slug === sp.connected || p.slug === sp.provider);
+  const names: Record<string, string> = { stripe: "Stripe" };
+  for (const p of Object.values(PROVIDERS)) names[p.slug] = p.name;
+  const flashSlug = [sp.connected, sp.provider, sp.pending].find((v): v is string => typeof v === "string" && v in names);
+  const flashProvider = flashSlug ? { name: names[flashSlug] } : undefined;
+  const stripeConn = conns.find((c) => c.provider === "stripe");
+  const stripeStatus: App["status"] = stripeConn
+    ? stripeConn.status === "active"
+      ? "on"
+      : stripeConn.status === "pending"
+        ? "pending"
+        : "broken"
+    : stripeMissingSetup().length
+      ? "unavailable"
+      : "setup";
+  const paypalCurrencyOk = PAYPAL_CURRENCIES.has(business.currency.toUpperCase());
 
   const groups: { title: string; apps: App[] }[] = [
     {
@@ -116,17 +137,20 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "Stripe",
-          body: "Take card deposits and full payments online when clients book.",
+          body: "Clients pay deposits and prices by card (and Apple Pay or Google Pay) on their booking page. Money goes straight to your Stripe account.",
           icon: CreditCard,
           tint: "bg-[#efedff] text-[#635bff]",
-          status: "coming",
+          status: stripeStatus,
+          stripe: true,
         },
         {
           name: "PayPal",
-          body: "Let clients pay deposits with PayPal.",
+          body: "Clients pay deposits and prices with PayPal on their booking page. Money goes straight to your PayPal account.",
           icon: Wallet,
           tint: "bg-[#e9f2fb] text-[#003087]",
-          status: "coming",
+          status: paypalCurrencyOk ? providerStatus("paypal") : "unavailable",
+          provider: paypalCurrencyOk ? "paypal" : undefined,
+          note: paypalCurrencyOk ? undefined : `PayPal doesn't take payments in ${business.currency}, your business's currency.`,
         },
       ],
     },
@@ -137,6 +161,12 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       {sp.connected && flashProvider ? (
         <p role="status" className="rounded-[12px] border border-success/40 bg-success/10 p-3 text-sm font-semibold">
           {flashProvider.name} is connected.
+        </p>
+      ) : null}
+      {sp.pending === "stripe" ? (
+        <p role="status" className="rounded-[12px] border border-accent/50 bg-accent/10 p-3 text-sm">
+          <span className="font-semibold">Stripe needs a few more details</span> before you can take payments. Use{" "}
+          <span className="font-semibold">Finish Stripe setup</span> below whenever you&apos;re ready.
         </p>
       ) : null}
       {typeof sp.error === "string" && FLASH_ERRORS[sp.error] ? (
@@ -162,6 +192,8 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                     <span className="badge bg-alert/10 text-alert">Needs attention</span>
                   ) : a.status === "setup" ? (
                     <span className="badge bg-accent/20 text-ink">{a.provider ? "Not connected" : "Needs setup"}</span>
+                  ) : a.status === "pending" ? (
+                    <span className="badge bg-accent/20 text-ink">Finish setup</span>
                   ) : a.status === "unavailable" ? (
                     <span className="badge bg-canvas text-muted">Setup required</span>
                   ) : (
@@ -170,12 +202,14 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                 </div>
                 <h3 className="mt-4 font-bold text-ink">{a.name}</h3>
                 <p className="mt-1 flex-1 text-sm leading-relaxed text-muted">{a.body}</p>
+                {a.note ? <p className="mt-2 text-sm text-muted">{a.note}</p> : null}
                 {a.href ? (
                   <Link href={a.href} className="btn-secondary btn-sm mt-4 self-start">
                     {a.action}
                   </Link>
                 ) : null}
                 {a.provider ? <ProviderControls provider={a.provider} conns={conns} team={team} /> : null}
+                {a.stripe ? <StripeControls conn={stripeConn} /> : null}
               </li>
             ))}
           </ul>
@@ -221,7 +255,8 @@ function ProviderControls({
             staffId: c.staffId,
             checkConflicts: c.settings.checkConflicts !== false,
             addEvents: c.settings.addEvents !== false,
-            broken: c.status !== "active",
+            broken: c.status === "error",
+            pending: false,
             lastError: c.lastError,
           }}
         />
@@ -237,6 +272,42 @@ function ProviderControls({
         </a>
       ) : null}
     </div>
+  );
+}
+
+function StripeControls({ conn }: { conn: Awaited<ReturnType<typeof connectionsFor>>[number] | undefined }) {
+  const missing = stripeMissingSetup();
+  const href = "/api/payments/stripe/connect";
+  if (conn) {
+    return (
+      <ConnectionRow
+        calendar={false}
+        team={[]}
+        reconnectHref={href}
+        conn={{
+          id: conn.id,
+          provider: conn.provider,
+          accountLabel: conn.accountLabel,
+          staffId: null,
+          checkConflicts: false,
+          addEvents: false,
+          broken: conn.status === "error",
+          pending: conn.status === "pending",
+          lastError: conn.lastError,
+        }}
+      />
+    );
+  }
+  return missing.length ? (
+    <p className="mt-3 text-xs text-muted">
+      Needs <code className="rounded bg-canvas px-1">{missing.join(", ")}</code> on the server (see docs/payments.md).
+    </p>
+  ) : (
+    // A plain link: the route answers with a redirect to Stripe, so no client navigation or prefetch.
+    // eslint-disable-next-line @next/next/no-html-link-for-pages
+    <a href={href} className="btn-primary btn-sm mt-4 inline-flex">
+      Connect Stripe
+    </a>
   );
 }
 

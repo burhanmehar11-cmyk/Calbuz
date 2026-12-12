@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Hourglass } from "lucide-react";
 import { disconnect, saveConnection } from "./actions";
 
 export interface ConnectionView {
@@ -12,6 +12,8 @@ export interface ConnectionView {
   checkConflicts: boolean;
   addEvents: boolean;
   broken: boolean;
+  /** Stripe: the account still needs details on Stripe's side. */
+  pending: boolean;
   lastError: string | null;
 }
 
@@ -40,6 +42,10 @@ export function ConnectionRow({
           <span className="badge shrink-0 bg-alert/10 text-alert">
             <AlertTriangle size={11} /> Reconnect
           </span>
+        ) : conn.pending ? (
+          <span className="badge shrink-0 bg-accent/20 text-ink">
+            <Hourglass size={11} /> Not ready
+          </span>
         ) : (
           <span className="badge shrink-0 bg-success/10 text-success">
             <CheckCircle2 size={11} /> Connected
@@ -51,6 +57,13 @@ export function ConnectionRow({
           Access stopped working{conn.lastError ? ` (${conn.lastError})` : ""}.{" "}
           <a className="font-semibold text-brand" href={reconnectHref}>
             Connect again
+          </a>
+        </p>
+      ) : conn.pending ? (
+        <p className="mt-1 text-muted">
+          Stripe needs a few more details before clients can pay.{" "}
+          <a className="font-semibold text-brand" href={reconnectHref}>
+            Finish Stripe setup
           </a>
         </p>
       ) : conn.lastError ? (

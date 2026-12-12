@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { integrationConnections, type IntegrationConnection } from "@/db/schema";
 import { randomToken } from "@/lib/password";
 import { recordEventSafe } from "../activity";
-import { clientId, clientSecret, integrationsMock, PROVIDERS, type OAuthProvider, type ProviderConfig } from "./providers";
+import { clientId, clientSecret, integrationsMock, paypalApi, PROVIDERS, type OAuthProvider, type ProviderConfig } from "./providers";
 import { seal, unseal } from "./seal";
 
 export const INTEGRATION_COOKIE = "calbuz_integration_oauth";
@@ -39,8 +39,7 @@ export function startConnect(origin: string, p: ProviderConfig, businessId: stri
     redirect_uri: callbackUrl(origin, p),
     response_type: "code",
     state: pending.state,
-    code_challenge: challenge,
-    code_challenge_method: "S256",
+    ...(p.pkce === false ? {} : { code_challenge: challenge, code_challenge_method: "S256" }),
     ...p.extraAuthParams,
   };
   if (p.scope) params.scope = p.scope;
@@ -88,12 +87,23 @@ function idTokenClaims(idToken: string | undefined): Record<string, unknown> {
 
 /** Who the connected account is: a stable id and an email or name to show. */
 async function accountOf(p: ProviderConfig, tokens: TokenSet): Promise<{ id: string; label: string }> {
-  if (integrationsMock()) return { id: `mock-${p.slug}-account`, label: `owner@${p.slug}.test` };
+  if (integrationsMock()) return { id: p.provider === "paypal" ? "MOCKPAYPALMERCHANT" : `mock-${p.slug}-account`, label: `owner@${p.slug}.test` };
   if (p.provider === "zoom") {
     const res = await fetch("https://api.zoom.us/v2/users/me", { headers: { Authorization: `Bearer ${tokens.access_token}` }, cache: "no-store" });
     const me = (await res.json().catch(() => ({}))) as { id?: string; email?: string };
     if (!res.ok || !me.id) throw new IntegrationError("profile", "Couldn't read the Zoom account");
     return { id: me.id, label: me.email ?? me.id };
+  }
+  if (p.provider === "paypal") {
+    // payer_id is the account's merchant ID, which orders name as the payee.
+    const res = await fetch(`${paypalApi()}/v1/identity/oauth2/userinfo?schema=paypalv1.1`, {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+      cache: "no-store",
+    });
+    const me = (await res.json().catch(() => ({}))) as { payer_id?: string; emails?: { value: string; primary?: boolean }[] };
+    if (!res.ok || !me.payer_id) throw new IntegrationError("profile", "Couldn't read the PayPal account");
+    const email = me.emails?.find((e) => e.primary)?.value ?? me.emails?.[0]?.value;
+    return { id: me.payer_id, label: email ?? me.payer_id };
   }
   // Google and Microsoft: the ID token straight from the token endpoint (TLS) names the account.
   const c = idTokenClaims(tokens.id_token);
@@ -110,14 +120,15 @@ export async function finishConnect(origin: string, pending: PendingConnect, cod
     grant_type: "authorization_code",
     code,
     redirect_uri: callbackUrl(origin, p),
-    code_verifier: pending.verifier,
+    ...(p.pkce === false ? {} : { code_verifier: pending.verifier }),
   });
   const account = await accountOf(p, tokens);
+  const keep = p.keepTokens !== false;
   const values = {
     accountLabel: account.label,
-    accessTokenEnc: seal(tokens.access_token),
-    refreshTokenEnc: tokens.refresh_token ? seal(tokens.refresh_token) : null,
-    expiresAt: tokens.expires_in ? new Date(Date.now() + tokens.expires_in * 1000) : null,
+    accessTokenEnc: keep ? seal(tokens.access_token) : null,
+    refreshTokenEnc: keep && tokens.refresh_token ? seal(tokens.refresh_token) : null,
+    expiresAt: keep && tokens.expires_in ? new Date(Date.now() + tokens.expires_in * 1000) : null,
     scopes: tokens.scope ?? p.scope,
     status: "active",
     lastError: null,

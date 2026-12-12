@@ -57,3 +57,34 @@ export function minorToInput(minor: number, currency = "PKR"): string {
   if (!minor) return "";
   return String(minor / 10 ** currencyDigits(currency));
 }
+
+/* ---------- Amounts for payment providers ---------- */
+
+// Stripe charges these in whole units; ISK and UGX are zero-decimal but
+// Stripe still wants them with two (always "00") decimals.
+const STRIPE_ZERO_DECIMAL = new Set([
+  "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF",
+]);
+
+/** A stored amount in the unit Stripe expects (`unit_amount`). */
+export function stripeAmount(minor: number, currency: string): number {
+  const c = currency.toUpperCase();
+  const major = minor / 10 ** currencyDigits(c);
+  if (STRIPE_ZERO_DECIMAL.has(c)) return Math.round(major);
+  if (THREE_DECIMAL.has(c)) return Math.round(major * 100) * 10; // three decimals, last one 0
+  return Math.round(major * 100);
+}
+
+/** Currencies PayPal can take payments in. */
+export const PAYPAL_CURRENCIES = new Set([
+  "AUD", "BRL", "CAD", "CNY", "CZK", "DKK", "EUR", "HKD", "HUF", "ILS", "JPY", "MYR", "MXN", "TWD", "NZD",
+  "NOK", "PHP", "PLN", "GBP", "SGD", "SEK", "CHF", "THB", "USD",
+]);
+const PAYPAL_NO_DECIMALS = new Set(["HUF", "JPY", "TWD"]);
+
+/** A stored amount as PayPal's `value` string ("25.00", or "2500" for yen). */
+export function paypalValue(minor: number, currency: string): string {
+  const c = currency.toUpperCase();
+  const major = minor / 10 ** currencyDigits(c);
+  return PAYPAL_NO_DECIMALS.has(c) ? String(Math.round(major)) : major.toFixed(2);
+}

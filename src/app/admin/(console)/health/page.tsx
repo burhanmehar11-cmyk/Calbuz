@@ -11,9 +11,11 @@ import { adminEmails, requireStaff } from "@/server/staff";
 import { schedulerStatus } from "@/server/message-jobs";
 import { senderStatus } from "@/server/whatsapp";
 import { db as database } from "@/db";
-import { integrationConnections } from "@/db/schema";
-import { count } from "drizzle-orm";
+import { integrationConnections, payments } from "@/db/schema";
+import { count, gte } from "drizzle-orm";
 import { missingSetup, PROVIDERS } from "@/server/integrations/providers";
+import { paypalMissingSetup } from "@/server/payments";
+import { stripeMissingSetup } from "@/server/payments/stripe";
 import { Freshness, Panel, Pill, Stat, ago, td, th, type Tone } from "../ui";
 
 export const metadata: Metadata = { title: "System health" };
@@ -30,12 +32,29 @@ async function Health() {
     schedulerStatus(now),
   ]);
   const links = await database
-    .select({ status: integrationConnections.status, n: count() })
+    .select({ provider: integrationConnections.provider, status: integrationConnections.status, n: count() })
     .from(integrationConnections)
-    .groupBy(integrationConnections.status);
-  const linked = links.reduce((a, r) => a + r.n, 0);
-  const brokenLinks = links.filter((r) => r.status !== "active").reduce((a, r) => a + r.n, 0);
-  const unready = Object.values(PROVIDERS).filter((p) => missingSetup(p).length);
+    .groupBy(integrationConnections.provider, integrationConnections.status);
+  const isPay = (p: string) => p === "stripe" || p === "paypal";
+  const calLinks = links.filter((r) => !isPay(r.provider));
+  const payLinks = links.filter((r) => isPay(r.provider));
+  const linked = calLinks.reduce((a, r) => a + r.n, 0);
+  const brokenLinks = calLinks.filter((r) => r.status !== "active").reduce((a, r) => a + r.n, 0);
+  const unready = Object.values(PROVIDERS).filter((p) => p.kind !== "payment" && missingSetup(p).length);
+  const payReady = payLinks.filter((r) => r.status === "active").reduce((a, r) => a + r.n, 0);
+  const payWaiting = payLinks.filter((r) => r.status === "pending").reduce((a, r) => a + r.n, 0);
+  const payBroken = payLinks.filter((r) => r.status === "error").reduce((a, r) => a + r.n, 0);
+  const payUnready = [
+    stripeMissingSetup().length ? "Stripe" : null,
+    paypalMissingSetup().length ? "PayPal" : null,
+  ].filter((x): x is string => !!x);
+  const recentPayments = await database
+    .select({ status: payments.status, n: count() })
+    .from(payments)
+    .where(gte(payments.createdAt, new Date(now.getTime() - 86_400_000)))
+    .groupBy(payments.status);
+  const paidToday = recentPayments.find((r) => r.status === "paid")?.n ?? 0;
+  const failedPay = recentPayments.find((r) => r.status === "failed")?.n ?? 0;
   const sender = senderStatus();
   const n = (key: string, result: string) => counts.find((c) => c.key === key && c.result === result)?.n ?? 0;
   const failedSends = n("messaging.confirmation_email", "failed") + n("messaging.reminder_email", "failed");
@@ -94,7 +113,14 @@ async function Health() {
     { service: "Google sign-in", tone: googleConfigured() ? "good" : "bad", status: googleConfigured() ? "Configured" : "Not configured", affected: `${n("account.login", "failed")} failed sign-ins (24 h)`, last: "—", next: googleConfigured() ? "—" : "Required for admin sign-in", href: "/admin/activity?view=security" },
     { service: "Admin access", tone: adminEmails().size ? "good" : "bad", status: adminEmails().size ? "Configured" : "Missing", affected: `${adminEmails().size} admin address${adminEmails().size === 1 ? "" : "es"}`, last: "—", next: adminEmails().size ? "—" : "Set ADMIN_EMAILS" },
     { service: "Billing events", tone: "neutral", status: "Not connected", affected: "—", last: "—", next: "Choose a billing provider (stage 4)" },
-    { service: "Calendar sync", tone: "neutral", status: "Not connected", affected: "—", last: "—", next: "No calendar integration; .ics files only" },
+    {
+      service: "Online payments (Stripe, PayPal)",
+      tone: payBroken || failedPay ? "warn" : payUnready.length === 2 ? "neutral" : "good",
+      status: payBroken ? "Needs reconnecting" : failedPay ? "Checkouts failing" : payUnready.length === 2 ? "Not configured" : "Healthy",
+      affected: `${payReady} taking payments · ${payWaiting} finishing sign-up · ${payBroken} broken · ${paidToday} paid, ${failedPay} failed (24 h)`,
+      last: "—",
+      next: payUnready.length ? `Not set up: ${payUnready.join(", ")} (docs/payments.md)` : "—",
+    },
     { service: "API latency, error rates", tone: "neutral", status: "Unknown", affected: "—", last: "—", next: "No request metrics collected; see Vercel's dashboard" },
   ];
   const attention = rows.filter((r) => r.tone === "bad" || r.tone === "warn").length;

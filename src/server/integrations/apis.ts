@@ -1,5 +1,5 @@
 import "server-only";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { mockLines, mockLog } from "./mock";
 import { randomUUID } from "node:crypto";
 import type { IntegrationConnection } from "@/db/schema";
 import { accessToken, IntegrationError, markBroken } from "./oauth";
@@ -26,21 +26,6 @@ export interface NewEvent {
   location?: string | null;
   /** Ask Google Calendar to attach a Meet link. */
   withMeet?: boolean;
-}
-
-/* ---------- Mock ---------- */
-
-function mockLines(): Record<string, string>[] {
-  const file = process.env.INTEGRATIONS_MOCK_FILE;
-  if (!file || !existsSync(file)) return [];
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((l) => JSON.parse(l));
-}
-function mockLog(entry: Record<string, unknown>) {
-  const file = process.env.INTEGRATIONS_MOCK_FILE;
-  if (file) appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
 }
 
 /* ---------- HTTP with one retry after a refused token ---------- */
