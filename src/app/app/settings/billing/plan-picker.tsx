@@ -56,6 +56,8 @@ export function PlanPicker({
   prices,
   current,
   currentInterval,
+  suggested = null,
+  suggestedInterval = null,
   live,
   locked = false,
   paddle,
@@ -63,13 +65,16 @@ export function PlanPicker({
   prices: PriceView[];
   current: "free" | Plan;
   currentInterval: Interval | null;
+  /** The plan and period picked on the pricing section, shown first. */
+  suggested?: Plan | null;
+  suggestedInterval?: Interval | null;
   /** A subscription is running: picking another plan switches it (prorated). */
   live: boolean;
   /** Cancelled but not ended: Paddle won't change it until the owner keeps it. */
   locked?: boolean;
   paddle: { token: string; sandbox: boolean; mock: boolean };
 }) {
-  const [interval, setCycle] = useState<Interval>(currentInterval ?? "month");
+  const [interval, setCycle] = useState<Interval>(currentInterval ?? suggestedInterval ?? "month");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -142,7 +147,7 @@ export function PlanPicker({
           const price = prices.find((p) => p.plan === plan && p.interval === interval);
           const isCurrent = current === plan && currentInterval === interval;
           return (
-            <div key={plan} className={`flex flex-col rounded-[18px] border bg-surface p-6 ${current === plan ? "border-brand" : "border-line"}`} data-testid={`plan-${plan}`}>
+            <div key={plan} className={`flex flex-col rounded-[18px] border bg-surface p-6 ${current === plan ? "border-brand" : suggested === plan && current === "free" ? "border-brand ring-2 ring-brand/20" : "border-line"}`} data-testid={`plan-${plan}`}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-lg font-bold">{info.name}</p>
                 {current === plan ? <span className="badge bg-tint text-brand">Your plan</span> : null}

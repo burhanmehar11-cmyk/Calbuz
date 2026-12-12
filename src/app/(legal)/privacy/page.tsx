@@ -77,7 +77,7 @@ export default function PrivacyPage() {
       <h3>Stored on your device</h3>
       <ul>
         <li>
-          <code>calbuz_session</code>: a cookie that keeps an owner signed in for up to 30 days. Only a hash of it is
+          <code>calbuz_session</code>: a cookie that keeps an owner signed in until they log out (it is renewed while they use CalBuz, and ends after 400 days without a visit). Only a hash of it is
           stored on our side.
         </li>
         <li>
@@ -157,7 +157,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Account and business data: while the account exists.</li>
         <li>Bookings and client records: while the business&rsquo;s account exists, unless the business deletes them sooner.</li>
-        <li>Sign-in sessions: up to 30 days, or until you log out.</li>
+        <li>Sign-in sessions: until you log out, or 400 days after your last visit.</li>
       </ul>
       <p>When an account is deleted, its business, services, bookings and client records are deleted with it.</p>
 

@@ -80,7 +80,7 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   const o = await desk.newPage();
   o.on("pageerror", (e) => errors.push("owner pageerror: " + e.message));
   await o.goto(BASE + "/app");
-  await o.waitForURL("**/login");
+  await o.waitForURL("**/login?next=**");
   await o.getByLabel("Email").fill("demo@calbuz.com");
   await o.getByLabel("Password").fill("wrong-password");
   await o.getByRole("button", { name: "Log in" }).click();

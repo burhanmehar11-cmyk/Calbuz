@@ -62,7 +62,11 @@ export function Pricing() {
               <p className="mt-1 h-5 text-xs font-semibold text-success">
                 {yearly && p.monthly > 0 ? `You save $${p.monthly * 2} a year` : ""}
               </p>
-              <Link href="/signup" className={`${p.highlight ? "btn-primary" : "btn-secondary"} mt-5 w-full`}>
+              <Link
+                // Paid plans go to Plan & billing (via log in, which comes back there); Free to sign up.
+                href={p.monthly === 0 ? "/signup" : `/app/settings/billing?plan=${p.name.toLowerCase()}&interval=${yearly ? "year" : "month"}`}
+                className={`${p.highlight ? "btn-primary" : "btn-secondary"} mt-5 w-full`}
+              >
                 {p.cta}
               </Link>
               <ul className="mt-6 space-y-3 text-[15px]">

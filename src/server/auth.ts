@@ -8,12 +8,19 @@ import { db } from "@/db";
 import { businesses, sessions, users } from "@/db/schema";
 import { randomToken, sha256 } from "@/lib/password";
 
-const COOKIE = "calbuz_session";
-const SESSION_DAYS = 30;
+export const SESSION_COOKIE = "calbuz_session";
+const COOKIE = SESSION_COOKIE;
+/**
+ * Sessions last until the person logs out: each day they use CalBuz the
+ * session moves forward to SESSION_DAYS from then (src/proxy.ts does the
+ * same for the browser cookie). 400 days is the longest browsers keep a cookie.
+ */
+export const SESSION_DAYS = 400;
+const DAY = 86_400_000;
 
 export async function createSession(userId: string, via: { method: "password" } | { method: "google"; verifiedEmail: string } = { method: "password" }) {
   const token = randomToken(32);
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
   await db.insert(sessions).values({
     id: sha256(token),
     userId,
@@ -49,6 +56,12 @@ export const getCurrentSession = cache(async () => {
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, sha256(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
+  if (row && row.session.expiresAt.getTime() < Date.now() + (SESSION_DAYS - 1) * DAY) {
+    // In use: keep it alive (at most one write a day).
+    const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
+    await db.update(sessions).set({ expiresAt }).where(eq(sessions.id, row.session.id));
+    row.session.expiresAt = expiresAt;
+  }
   return row ?? null;
 });
 

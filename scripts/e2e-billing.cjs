@@ -79,6 +79,41 @@ function webhook(event, secret = SECRET) {
   });
   o.on("dialog", (d) => d.accept());
 
+  /* ---------- Upgrading from the pricing section never asks a signed-in owner to log in ---------- */
+  await o.goto(`${BASE}/#pricing`);
+  await o.getByRole("link", { name: "Try Pro" }).click();
+  await o.waitForURL("**/app/settings/billing?plan=pro**");
+  check(await seen(o.getByTestId("plan-pro")), "signed in: Try Pro opens Plan & billing, not sign up");
+  check(/ring-2/.test((await o.getByTestId("plan-pro").getAttribute("class")) || ""), "the chosen plan is highlighted");
+  // The redirect is streamed, so it lands just after the page loads.
+  await o.goto(`${BASE}/login`);
+  check(await until(() => new URL(o.url()).pathname === "/app"), "signed in: the login page goes on to the dashboard");
+  await o.goto(`${BASE}/signup?next=/app/settings/billing`);
+  check(await until(() => new URL(o.url()).pathname === "/app/settings/billing"), "signed in: sign up goes on to where they were heading");
+
+  /* ---------- Signed out: log in comes back to the plan ---------- */
+  const anon = await browser.newContext();
+  const a = await anon.newPage();
+  await a.goto(`${BASE}/app/settings/billing?plan=team&interval=year`);
+  await a.waitForURL("**/login?next=**");
+  check(new URL(a.url()).searchParams.get("next") === "/app/settings/billing?plan=team&interval=year", "signed out: sent to log in with the way back");
+  await a.getByLabel("Email").fill("demo@calbuz.com");
+  await a.getByLabel("Password").fill("calbuz123");
+  await a.getByRole("button", { name: /^Log in/ }).click();
+  await a.waitForURL("**/app/settings/billing?plan=team&interval=year", { timeout: 15000 }).catch(() => {});
+  check(new URL(a.url()).pathname === "/app/settings/billing", "after logging in: back on Plan & billing");
+  check(await seen(a.getByRole("button", { name: "Yearly (2 months free)", pressed: true })), "the chosen billing period is selected");
+  await anon.close();
+
+  /* ---------- Sessions last until logout ---------- */
+  const sid = crypto.createHash("sha256").update(token).digest("hex");
+  await sql`update sessions set expires_at = now() + interval '3 days' where id = ${sid}`;
+  await o.goto(`${BASE}/app`);
+  const exp = (await sql`select expires_at from sessions where id = ${sid}`)[0].expires_at;
+  check(exp.getTime() > Date.now() + 390 * 86400000, "using CalBuz renews the session (about 400 days ahead)");
+  const cookie = (await ctx.cookies()).find((c) => c.name === "calbuz_session");
+  check(cookie && cookie.expires * 1000 > Date.now() + 390 * 86400000, "the browser cookie is renewed too");
+
   /* ---------- Free plan, prices from (mock) Paddle ---------- */
   const pub = await browser.newPage();
   await pub.goto(`${BASE}/${slug}`);

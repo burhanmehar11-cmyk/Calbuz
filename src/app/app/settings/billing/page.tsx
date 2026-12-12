@@ -103,6 +103,8 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
           prices={prices.map((p) => ({ plan: p.plan, interval: p.interval, label: formatMoney(p.amountMinor, p.currency) }))}
           current={current}
           currentInterval={live ? interval : null}
+          suggested={sp.plan === "pro" || sp.plan === "team" ? sp.plan : null}
+          suggestedInterval={sp.interval === "month" || sp.interval === "year" ? sp.interval : null}
           live={live}
           locked={live && !!ends}
           paddle={clientConfig()}
