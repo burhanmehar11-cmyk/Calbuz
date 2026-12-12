@@ -5,7 +5,7 @@ import { Tabs } from "@/components/tabs";
 import { parseRange } from "@/lib/admin-range";
 import { formatMoney } from "@/lib/money";
 import { hostPayments, planFieldDistribution, subscriptionSummary } from "@/server/admin/queries";
-import { billingMissingSetup } from "@/server/billing/paddle";
+import { billingMissingSetup, checkPaddle } from "@/server/billing/paddle";
 import { requireStaff } from "@/server/staff";
 import { Empty, KV, Mono, NotConnected, Panel, RangeChips, td, th } from "../ui";
 
@@ -24,6 +24,7 @@ async function Billing({ searchParams }: { searchParams: Promise<SP> }) {
     subscriptionSummary(),
   ]);
   const missing = billingMissingSetup();
+  const check = tab === "subscriptions" ? await checkPaddle() : null;
 
   return (
     <>
@@ -39,6 +40,42 @@ async function Billing({ searchParams }: { searchParams: Promise<SP> }) {
       />
       {tab === "subscriptions" ? (
         <div className="grid gap-4 lg:grid-cols-2">
+          {check ? (
+            <Panel title="Paddle connection">
+              <div data-testid="paddle-check">
+                {check.error ? (
+                  <p className="mb-3 rounded-[10px] border border-alert/40 bg-alert/5 p-3 text-sm font-semibold text-alert">{check.error}</p>
+                ) : (
+                  <p className="mb-3 rounded-[10px] border border-success/40 bg-success/10 p-3 text-sm font-semibold">
+                    Connected. Paddle has {check.pricesSeen} active price{check.pricesSeen === 1 ? "" : "s"}; {check.matched.length} of 4 plan prices found.
+                  </p>
+                )}
+                {check.mismatch ? <p className="mb-3 text-sm font-semibold text-alert">{check.mismatch}</p> : null}
+                <KV
+                  rows={[
+                    ["Environment", <Mono key="e">{`${check.environment} (from ${check.environmentFrom})`}</Mono>],
+                    ["PADDLE_API_KEY", <Mono key="a">{check.apiKey}</Mono>],
+                    ["PADDLE_CLIENT_TOKEN", <Mono key="t">{check.clientToken}</Mono>],
+                    ["PADDLE_WEBHOOK_SECRET", <Mono key="w">{check.webhookSecret}</Mono>],
+                    ...(["pro", "team"] as const).flatMap((plan) =>
+                      (["month", "year"] as const).map((interval) => {
+                        const m = check.matched.find((p) => p.plan === plan && p.interval === interval);
+                        return [
+                          `${plan === "pro" ? "Pro" : "Team"} ${interval === "month" ? "monthly" : "yearly"}`,
+                          <Mono key={`${plan}${interval}`}>{m ? `${m.priceId} · ${formatMoney(m.amountMinor, m.currency)}` : "not found"}</Mono>,
+                        ] as [string, React.ReactNode];
+                      }),
+                    ),
+                  ]}
+                />
+                <p className="mt-3 text-[13px] text-muted">
+                  401: the API key is wrong or from the other environment. 403: give the key permission to read prices and products
+                  (and write customers, transactions, subscriptions and portal sessions). &ldquo;not found&rdquo;: name the products
+                  with &ldquo;Pro&rdquo; and &ldquo;Team&rdquo; and give each a monthly and a yearly price, or set PADDLE_PRICE_* ids.
+                </p>
+              </div>
+            </Panel>
+          ) : null}
           <Panel title="Paddle subscriptions">
             {missing.length ? (
               <NotConnected what="Paddle" why={`Set ${missing.join(", ")} where CalBuz is hosted (see docs/billing.md).`} />

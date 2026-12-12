@@ -153,7 +153,16 @@ export async function planPrices(): Promise<PlanPrice[]> {
   if (billingMock()) return MOCK_PRICES;
   if (billingMissingSetup().length) return [];
   if (priceCache && Date.now() - priceCache.at < 5 * 60_000) return priceCache.prices;
-  const list = await api<PaddlePrice[]>("GET", "/prices?status=active&include=product&per_page=200");
+  let list: PaddlePrice[];
+  try {
+    list = await api<PaddlePrice[]>("GET", "/prices?status=active&include=product&per_page=200");
+  } catch (e) {
+    console.error(
+      `[billing] Paddle prices failed (${paddleSandbox() ? "sandbox" : "live"})`,
+      e instanceof PaddleError ? `${e.status} ${e.code ?? ""} ${e.message}` : e,
+    );
+    throw e;
+  }
   const fixed = Object.fromEntries(Object.values(ENV_PRICE).flatMap((m) => Object.values(m).map((k) => [k, env(k)])));
   const prices = choosePrices(list, fixed);
   priceCache = { at: Date.now(), prices };
@@ -303,4 +312,76 @@ export function mockSubscriptionData(id: string, s: MockSub, status: string, can
     current_billing_period: { starts_at: new Date().toISOString(), ends_at: s.endsAt },
     scheduled_change: cancel ? { action: "cancel", effective_at: s.endsAt } : null,
   };
+}
+
+/* ---------- Connection check (admin console) ---------- */
+
+/** The shape of a key, never the key: "pdl_live_apikey_…", "test_…". */
+function keyShape(v: string): string {
+  if (!v) return "not set";
+  const m = v.match(/^(pdl_(?:sdbx|live)_[a-z]+_|test_|live_|pdl_ntfset_)/);
+  return m ? `${m[1]}…` : "set (unrecognised format)";
+}
+
+export interface PaddleCheck {
+  environment: "sandbox" | "live";
+  environmentFrom: string;
+  apiKey: string;
+  clientToken: string;
+  webhookSecret: string;
+  /** Keys that look like they come from different environments. */
+  mismatch: string | null;
+  ok: boolean;
+  error: string | null;
+  pricesSeen: number;
+  matched: PlanPrice[];
+}
+
+/** Asks Paddle for the prices once and reports what happened, for the admin console. */
+export async function checkPaddle(): Promise<PaddleCheck> {
+  const api = env("PADDLE_API_KEY");
+  const token = clientTokenValue();
+  const sandbox = paddleSandbox();
+  const keySandbox = api.includes("_sdbx_") ? true : api.includes("_live_") ? false : null;
+  const tokenSandbox = token.startsWith("test_") ? true : token.startsWith("live_") ? false : null;
+  const parts = [
+    keySandbox !== null && keySandbox !== sandbox ? `the API key is a ${keySandbox ? "sandbox" : "live"} key` : null,
+    tokenSandbox !== null && tokenSandbox !== sandbox ? `the client token is a ${tokenSandbox ? "sandbox" : "live"} token` : null,
+  ].filter(Boolean);
+  const out: PaddleCheck = {
+    environment: sandbox ? "sandbox" : "live",
+    environmentFrom: env("PADDLE_ENV") ? "PADDLE_ENV" : token ? "the client token" : api ? "the API key" : "default",
+    apiKey: keyShape(api),
+    clientToken: keyShape(token),
+    webhookSecret: keyShape(env("PADDLE_WEBHOOK_SECRET")),
+    mismatch: parts.length ? `CalBuz is using ${sandbox ? "sandbox" : "live"}, but ${parts.join(" and ")}.` : null,
+    ok: false,
+    error: null,
+    pricesSeen: 0,
+    matched: [],
+  };
+  if (billingMock()) return { ...out, ok: true, matched: MOCK_PRICES, pricesSeen: MOCK_PRICES.length };
+  if (!api) return { ...out, error: "PADDLE_API_KEY is not set (redeploy after adding it)." };
+  try {
+    const list = await (async () => {
+      const base = sandbox ? "https://sandbox-api.paddle.com" : "https://api.paddle.com";
+      const res = await fetch(`${base}/prices?status=active&include=product&per_page=200`, {
+        headers: { Authorization: `Bearer ${api}`, "Paddle-Version": "1" },
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: PaddlePrice[]; error?: { code?: string; detail?: string } };
+      if (!res.ok) throw new PaddleError(json.error?.detail || `HTTP ${res.status}`, res.status, json.error?.code);
+      return json.data ?? [];
+    })();
+    const fixed = Object.fromEntries(Object.values(ENV_PRICE).flatMap((m) => Object.values(m).map((k) => [k, env(k)])));
+    const matched = choosePrices(list, fixed);
+    priceCache = null;
+    return { ...out, ok: true, pricesSeen: list.length, matched };
+  } catch (e) {
+    const msg =
+      e instanceof PaddleError
+        ? `Paddle answered ${e.status}${e.code ? ` (${e.code})` : ""}: ${e.message}`
+        : `Couldn't reach Paddle: ${e instanceof Error ? e.message : String(e)}`;
+    return { ...out, error: msg };
+  }
 }
