@@ -673,6 +673,7 @@ export default function Home() {
               <span>© 2026 CalBuz</span>
               <Link href="/privacy" className="hover:text-brand">Privacy policy</Link>
               <Link href="/terms" className="hover:text-brand">Terms of service</Link>
+              <Link href="/refunds" className="hover:text-brand">Refund policy</Link>
             </p>
             <p className="flex items-center gap-1.5">
               <Globe size={13} /> Made for appointment businesses everywhere

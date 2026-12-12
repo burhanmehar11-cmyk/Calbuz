@@ -121,6 +121,12 @@ export function Pricing() {
       </div>
       <p className="mt-6 text-center text-sm text-muted">
         Prices in US dollars. Lower local prices in many countries, shown in your currency at checkout.
+        <br />
+        Paid plans renew until you cancel. Cancel any time, with a 14-day money-back guarantee (
+        <Link href="/refunds" className="font-semibold text-brand">
+          refund policy
+        </Link>
+        ).
       </p>
     </div>
   );

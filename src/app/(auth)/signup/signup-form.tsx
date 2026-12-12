@@ -27,8 +27,9 @@ export function SignupForm() {
       <SubmitButton pendingText="Creating account…">Create account</SubmitButton>
       <p className="text-center text-xs text-muted">
         By creating an account you agree to our{" "}
-        <Link href="/terms" className="font-semibold text-brand">Terms of service</Link> and{" "}
-        <Link href="/privacy" className="font-semibold text-brand">Privacy policy</Link>.
+        <Link href="/terms" className="font-semibold text-brand">Terms of service</Link>,{" "}
+        <Link href="/privacy" className="font-semibold text-brand">Privacy policy</Link> and{" "}
+        <Link href="/refunds" className="font-semibold text-brand">Refund policy</Link>.
       </p>
       <p className="pt-2 text-center text-sm text-muted">
         <Link href="/login" className="font-bold text-brand">Already have an account?</Link>

@@ -23,7 +23,8 @@ export default function PrivacyPage() {
       <h2>Who is responsible for your data</h2>
       <ul>
         <li>
-          <strong>Owner accounts:</strong> CalBuz is responsible for the account details owners give us.
+          <strong>Owner accounts:</strong> {LEGAL.legalName}, which provides CalBuz, is responsible for the account
+          details owners give us.
         </li>
         <li>
           <strong>Client bookings:</strong> the business you book with decides what it asks for and how it uses your
@@ -39,8 +40,24 @@ export default function PrivacyPage() {
         <li>
           If you choose <strong>Continue with Google</strong>: your name, email address, whether Google has verified
           that email, and your Google account ID. We ask Google only for the basic <code>openid</code>,{" "}
-          <code>email</code> and <code>profile</code> permissions. We do not receive your Google password, and we do
-          not access your Gmail, Calendar, Drive, contacts or any other Google data.
+          <code>email</code> and <code>profile</code> permissions to sign you in. We do not receive your Google
+          password, and signing in does not give us access to your Gmail, Calendar, Drive, contacts or any other Google
+          data.
+        </li>
+        <li>
+          If you <strong>connect a calendar or Zoom</strong> in Integrations (each is optional and separate from
+          signing in): the account&rsquo;s email and access tokens, stored encrypted. With Google Calendar or Outlook
+          we read the start and end of events to find when you are busy (not their titles or details), and add,
+          change or remove events for bookings made in CalBuz. With Zoom we create a meeting for each booking of a
+          Zoom service.
+        </li>
+        <li>
+          If you <strong>add ways to get paid</strong>: the payment links, wallet numbers or bank details you choose
+          to show your clients.
+        </li>
+        <li>
+          If you buy a <strong>paid plan</strong>: Paddle, our reseller, collects your payment and billing details. We
+          receive your plan, billing country and the status of your subscription, never your card details.
         </li>
         <li>
           Business details you enter: business name, booking link, country, time zone, currency, address, WhatsApp
@@ -52,6 +69,10 @@ export default function PrivacyPage() {
         <li>Name, and a phone number and/or email address (depending on what the business asks for).</li>
         <li>The service, date, time, staff member, your time zone, notes, and answers to the business&rsquo;s questions.</li>
         <li>Booking status, attendance (for example arrived or no-show) and payment status recorded by the business.</li>
+        <li>
+          If you tell the business you paid it directly: the method, an optional transaction ID and an optional
+          screenshot of the payment, which only that business can see.
+        </li>
       </ul>
       <h3>Stored on your device</h3>
       <ul>
@@ -86,8 +107,9 @@ export default function PrivacyPage() {
       <h2>Google user data</h2>
       <p>
         Information received from Google APIs is used only to sign you in to CalBuz and to create or link your CalBuz
-        account: your name and email become your account name and login email, and your Google account ID lets us
-        recognise you next time. We do not transfer it to others except as needed to run CalBuz (see the service
+        account (your name and email become your account name and login email, and your Google account ID lets us
+        recognise you next time) and, if you connect Google Calendar, to check when you are busy and keep your
+        bookings in your calendar. We do not transfer it to others except as needed to run CalBuz (see the service
         providers below), as required by law, or as part of a merger or sale of the service with notice to you. We do
         not use it for advertising and do not let humans read it except with your permission, for security, or as
         required by law. CalBuz&rsquo;s use of information received from Google APIs adheres to the{" "}
@@ -111,7 +133,20 @@ export default function PrivacyPage() {
           and, if email is set up, the email delivery provider. They process data only to provide their service.
         </li>
         <li>
-          <strong>Google</strong>, only when you choose to sign in with Google.
+          <strong>Google, Microsoft and Zoom</strong>, only when you choose to sign in with Google or connect a
+          calendar or Zoom: they receive the booking details needed for the calendar event or meeting.
+        </li>
+        <li>
+          <strong>Paddle</strong> (Paddle.com Market Ltd), our reseller and Merchant of Record, when you buy or manage
+          a paid plan. Paddle&rsquo;s{" "}
+          <a href="https://www.paddle.com/legal/privacy" rel="noopener noreferrer">
+            privacy notice
+          </a>{" "}
+          covers the payment details it collects.
+        </li>
+        <li>
+          <strong>Stripe or PayPal</strong>, only if a business connects one: clients who pay online pay the business
+          through that provider.
         </li>
         <li>
           <strong>Authorities</strong>, when the law requires it.
@@ -160,7 +195,7 @@ export default function PrivacyPage() {
       </p>
 
       <p className="mt-10 text-muted">
-        See also our <Link href="/terms">Terms of service</Link>.
+        See also our <Link href="/terms">Terms of service</Link> and <Link href="/refunds">Refund policy</Link>.
       </p>
     </article>
   );

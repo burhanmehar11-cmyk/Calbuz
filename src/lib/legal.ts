@@ -3,7 +3,17 @@ export const LEGAL = {
   product: "CalBuz",
   /** The public address (APP_URL where CalBuz is hosted). */
   site: (process.env.APP_URL?.trim() || "https://calbuz.vercel.app").replace(/\/$/, ""),
-  updated: "11 December 2026",
+  updated: "12 December 2026",
+  /**
+   * The person or company that sells CalBuz plans: set LEGAL_NAME where CalBuz
+   * is hosted (your registered business name, or your own full name if you
+   * sell as an individual). Paddle checks that the terms name the seller.
+   */
+  legalName: process.env.LEGAL_NAME?.trim() || "CalBuz",
+  /** Where the seller is based, e.g. "Lahore, Pakistan" (LEGAL_ADDRESS). */
+  legalAddress: process.env.LEGAL_ADDRESS?.trim() || null,
+  /** Days in which a paid plan can be refunded in full. */
+  refundDays: 14,
   /** Set SUPPORT_EMAIL where CalBuz is hosted; the pages show it as the contact address. */
   contactEmail: process.env.SUPPORT_EMAIL?.trim() || null,
 };

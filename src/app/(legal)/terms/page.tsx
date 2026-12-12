@@ -17,7 +17,9 @@ export default function TermsPage() {
       <p>
         These terms apply when you use CalBuz at {LEGAL.site.replace("https://", "")}, either as a business taking
         bookings (an &ldquo;owner&rdquo;) or as a client making one. By creating an account or making a booking you
-        agree to them. Questions: <Contact />.
+        agree to them. CalBuz is provided by {LEGAL.legalName}
+        {LEGAL.legalAddress ? `, ${LEGAL.legalAddress}` : ""} (&ldquo;we&rdquo;, &ldquo;us&rdquo;). Questions:{" "}
+        <Contact />.
       </p>
 
       <h2>1. The service</h2>
@@ -48,8 +50,9 @@ export default function TermsPage() {
           from you, and follow WhatsApp&rsquo;s terms.
         </li>
         <li>
-          Payments, deposits and refunds are between you and your clients. CalBuz shows payment instructions and lets
-          you record payments; it does not process or hold money.
+          Payments, deposits and refunds are between you and your clients. CalBuz shows your payment links and
+          accounts, lets clients tell you they paid and lets you record payments; it does not hold your clients&rsquo;
+          money. If you connect Stripe or PayPal, clients pay into your own account under that provider&rsquo;s terms.
         </li>
       </ul>
 
@@ -71,12 +74,31 @@ export default function TermsPage() {
       </ul>
       <p>We may suspend or close accounts that do.</p>
 
-      <h2>6. Plans and fees</h2>
+      <h2>6. Plans, payment and refunds</h2>
       <p>
-        CalBuz has a free plan and paid plans as shown on our <Link href="/#pricing">pricing</Link>. If you choose a
-        paid plan, the price and billing period are shown before you pay. We will give notice before changing the price
-        of a plan you are on.
+        CalBuz has a free plan and paid plans (Pro and Team) as shown on our <Link href="/#pricing">pricing</Link>.
+        The price, currency, any tax and the billing period (monthly or yearly) are shown before you pay.
       </p>
+      <ul>
+        <li>
+          Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for
+          all our orders. Paddle provides all customer service inquiries about payments and handles returns, and
+          Paddle&rsquo;s{" "}
+          <a href="https://www.paddle.com/legal/checkout-buyer-terms" rel="noopener noreferrer">
+            buyer terms
+          </a>{" "}
+          apply to your purchase.
+        </li>
+        <li>
+          Paid plans renew automatically at the end of each period until you cancel. You can cancel at any time; your
+          plan stays active until the end of the period you have paid for.
+        </li>
+        <li>
+          You can get a full refund within {LEGAL.refundDays} days of any payment. See our{" "}
+          <Link href="/refunds">Refund policy</Link>.
+        </li>
+        <li>We will tell you at least 30 days before changing the price of a plan you are on.</li>
+      </ul>
 
       <h2>7. Your content and data</h2>
       <p>
@@ -119,7 +141,7 @@ export default function TermsPage() {
       </p>
 
       <p className="mt-10 text-muted">
-        See also our <Link href="/privacy">Privacy policy</Link>.
+        See also our <Link href="/privacy">Privacy policy</Link> and <Link href="/refunds">Refund policy</Link>.
       </p>
     </article>
   );

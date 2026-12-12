@@ -12,6 +12,7 @@ export default function LegalLayout({ children }: LayoutProps<"/">) {
           <nav className="flex gap-5 text-sm font-bold text-muted" aria-label="Legal">
             <Link href="/privacy" className="hover:text-brand">Privacy</Link>
             <Link href="/terms" className="hover:text-brand">Terms</Link>
+            <Link href="/refunds" className="hover:text-brand">Refunds</Link>
           </nav>
         </div>
       </header>
