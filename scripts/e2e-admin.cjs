@@ -179,7 +179,7 @@ async function login(page, email, password, next = "/admin") {
   check(await seen(p.getByText("Database")) && (await seen(p.getByText("Healthy"))), "database shows healthy");
   await p.screenshot({ path: SHOTS + "/health-light.png", fullPage: true });
   await p.goto(BASE + "/admin/billing");
-  check(await seen(p.getByText("Billing provider")), "billing says the provider is not connected");
+  check(await seen(p.getByText("Paddle subscriptions")), "billing shows the Paddle subscriptions panel");
   await p.goto(BASE + "/admin/billing?tab=host");
   check(await seen(p.getByText("Recorded by hosts, by currency")), "host payments are kept apart");
   await p.goto(BASE + "/admin/bookings/slot-check");
