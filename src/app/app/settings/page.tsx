@@ -35,7 +35,6 @@ async function Profile() {
         fridayBreakEnabled: b.fridayBreakEnabled,
         fridayBreakStart: minutesToInputValue(b.fridayBreakStart),
         fridayBreakEnd: minutesToInputValue(b.fridayBreakEnd),
-        clinicQueueEnabled: b.clinicQueueEnabled,
       }}
     />
   );

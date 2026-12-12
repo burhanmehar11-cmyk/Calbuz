@@ -59,7 +59,6 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
           contactMode={business.contactMode}
           phonePlaceholder={examplePhone(business.country)}
           allowPayAtVisit={business.allowPayAtVisit}
-          whatsappUpdates={business.clinicQueueEnabled && service.kind === "one_on_one"}
           service={{
             slug: service.slug,
             name: service.name,

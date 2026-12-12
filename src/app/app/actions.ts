@@ -30,10 +30,6 @@ import { isDateKey, parseTimeToMinutes, zonedToUtc } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { recordEventSafe } from "@/server/activity";
 import { BookingError, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
-import { after } from "next/server";
-import { afterBookingCancelled, afterBookingSaved } from "@/server/booking-hooks";
-import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
-import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -83,29 +79,8 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
 
 export async function approveBooking(bookingId: string) {
   const { business, booking } = await ownedBooking(bookingId);
-  const service = await db.query.services.findFirst({ where: eq(services.id, booking.serviceId) });
-  // Confirmed requests join the clinic queue now, not before.
-  const approved = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .update(bookings)
-      // Cleared so the client gets a "You're booked" email after their request email.
-      .set({ status: "confirmed", confirmationEmailAt: null })
-      .where(and(eq(bookings.id, booking.id), eq(bookings.status, "pending_approval")))
-      .returning();
-    return row && service ? issueTicket(tx, row, business, service) : row;
-  });
-  if (!approved) return refresh();
-  await recordBookingEvent(approved, "booking.approved", { type: "user", id: business.ownerId });
-  after(() => afterBookingSaved(approved.id));
-  if (approved.queueTicket) {
-    await recordQueueEvent(approved, "queue.ticket_issued", business.ownerId, { ticket: approved.queueTicket, source: "approval" });
-    if (approved.whatsappOptIn) {
-      after(async () => {
-        await scheduleForConfirmed(approved.id);
-        await kickDispatch(business.id, true);
-      });
-    }
-  }
+  await db.update(bookings).set({ status: "confirmed" }).where(eq(bookings.id, booking.id));
+  await recordBookingEvent({ ...booking, status: "confirmed" }, "booking.approved", { type: "user", id: business.ownerId });
   refresh();
 }
 
@@ -121,9 +96,6 @@ export async function cancelOwnedBooking(bookingId: string) {
       by: "host",
       was_pending: booking.status === "pending_approval",
     });
-    await touchLineOf(booking);
-    if (booking.queueDate) after(() => afterLineChange(booking));
-    after(() => afterBookingCancelled(booking.id));
   }
   refresh();
 }
@@ -147,7 +119,6 @@ const walkInSchema = z.object({
   time: z.string().min(1, "Please pick a time."),
   source: z.enum(["walk_in", "phone"]),
   notes: z.string().trim().max(500).optional(),
-  whatsappOptIn: z.literal("on").optional(),
 });
 
 export async function createWalkIn(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -176,17 +147,8 @@ export async function createWalkIn(_: ActionState, fd: FormData): Promise<Action
       client: { name: data.name, phone, email },
       source: data.source,
       notes: data.notes,
-      whatsappOptIn: business.clinicQueueEnabled && data.whatsappOptIn === "on",
     });
     bookingId = booking.id;
-    // The client's confirmation email (with calendar file), when they gave an address.
-    after(() => afterBookingSaved(booking.id));
-    if (booking.queueTicket && booking.whatsappOptIn) {
-      after(async () => {
-        await scheduleForConfirmed(booking.id);
-        await kickDispatch(business.id, true);
-      });
-    }
   } catch (err) {
     if (err instanceof BookingError) return { error: err.message };
     throw err;
@@ -208,24 +170,11 @@ const serviceSchema = z.object({
   bufferBeforeMinutes: z.coerce.number().int().min(0).max(240).default(0),
   bufferAfterMinutes: z.coerce.number().int().min(0).max(240).default(0),
   maxPerDay: z.string().optional(),
-  locationKind: z.enum(["in_person", "google_meet", "zoom", "phone", "custom"]).default("in_person"),
+  locationKind: z.enum(["in_person", "google_meet", "phone", "custom"]).default("in_person"),
   locationDetail: z.string().trim().max(200).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#3B35E1"),
   questions: z.string().optional(),
-  /** "off", a preset, or "custom" with followUpCustom. */
-  followUp: z.string().optional(),
-  followUpCustom: z.string().optional(),
 });
-
-/** The follow-up interval from the service form: days, null for off, or an error. */
-function parseFollowUp(choice: string | undefined, custom: string | undefined): number | null | string {
-  if (choice === undefined) return 7;
-  if (choice === "off") return null;
-  const raw = choice === "custom" ? custom : choice;
-  const days = Number(raw);
-  if (!Number.isInteger(days) || days < 1 || days > 365) return "Follow-up must be 1 to 365 days, or off.";
-  return days;
-}
 
 const questionsSchema = z
   .array(
@@ -276,8 +225,6 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   const questions = parseQuestions(d.questions);
   if (typeof questions === "string") return { error: questions };
   if (depositMinor > priceMinor) return { error: "The deposit can't be more than the price." };
-  const followUpDays = parseFollowUp(d.followUp, d.followUpCustom);
-  if (typeof followUpDays === "string") return { error: followUpDays };
   const maxPerDay = d.maxPerDay ? Number(d.maxPerDay) : null;
   if (maxPerDay !== null && (!Number.isInteger(maxPerDay) || maxPerDay < 1)) {
     return { error: "Daily limit must be a whole number, or empty for no limit." };
@@ -300,7 +247,6 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     locationDetail: d.locationDetail || null,
     color: d.color,
     questions,
-    ...(d.followUp !== undefined ? { followUpDays } : {}),
   };
 
   const staffIds = fd.getAll("staffIds").map(String);
@@ -454,20 +400,8 @@ export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionS
       fridayBreakEnabled: fd.get("fridayBreakEnabled") === "on",
       fridayBreakStart: breakStart,
       fridayBreakEnd: breakEnd,
-      clinicQueueEnabled: fd.get("clinicQueueEnabled") === "on",
     })
     .where(eq(businesses.id, business.id));
-  if ((fd.get("clinicQueueEnabled") === "on") !== business.clinicQueueEnabled) {
-    await recordEventSafe({
-      key: "queue.setting_changed",
-      category: "customer",
-      businessId: business.id,
-      actor: { type: "user", id: business.ownerId },
-      channel: "web",
-      result: "ok",
-      metadata: { enabled: fd.get("clinicQueueEnabled") === "on" },
-    });
-  }
   refresh();
   return { ok: "Saved." };
 }

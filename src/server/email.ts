@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/db";
 import { bookings, clients, users } from "@/db/schema";
@@ -60,7 +60,7 @@ export function bookingIcs(data: BookingWithRelations): string {
     description: [staff ? `With ${staff.name}` : null, `Booking #${booking.code}`, `Change or cancel: ${manageUrl(booking)}`]
       .filter(Boolean)
       .join("\n"),
-    location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
+    location: business.address ?? service.locationDetail ?? undefined,
     url: manageUrl(booking),
     organizerName: business.name,
   });
@@ -92,8 +92,7 @@ function whenRows(data: BookingWithRelations, tz: string): [string, string][] {
     ["When", `${formatDate(booking.startAt, tz)}, ${formatTime(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`],
   ];
   if (staff) rows.push(["With", staff.name]);
-  if (booking.meetingUrl) rows.push([booking.meetingProvider === "zoom" ? "Join on Zoom" : "Join on Google Meet", booking.meetingUrl]);
-  else if (business.address) rows.push(["Where", business.address]);
+  if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   if (booking.paymentStatus === "due" && outstanding > 0) {
     rows.push(["Deposit due", `${formatMoney(outstanding, business.currency)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`]);
@@ -104,79 +103,40 @@ function whenRows(data: BookingWithRelations, tz: string): [string, string][] {
   return rows;
 }
 
-/**
- * The client's confirmation (with calendar file) and, for online bookings, a
- * note to the owner. Each goes once: the client email is claimed through
- * confirmation_email_at (cleared on approval, so an approved request gets its
- * "You're booked" email), the owner note through owner_notified_at. Safe to
- * call twice; the reminders job retries what didn't go out.
- */
+/** Client confirmation (with calendar file) and a note to the owner. Safe to call twice. */
 export async function sendBookingEmails(bookingId: string): Promise<void> {
   const data = await getBookingById(bookingId);
-  if (!data) return;
+  if (!data || data.booking.confirmationEmailAt) return;
   const { booking, business, service, client } = data;
-  const now = new Date();
-  // Claim first so a parallel run (after() and the cron) can't send twice.
-  const forClient =
-    !booking.confirmationEmailAt &&
-    (
-      await db
-        .update(bookings)
-        .set({ confirmationEmailAt: now })
-        .where(and(eq(bookings.id, booking.id), isNull(bookings.confirmationEmailAt)))
-        .returning({ id: bookings.id })
-    ).length > 0;
-  const forOwner =
-    booking.source === "online" &&
-    !booking.ownerNotifiedAt &&
-    (
-      await db
-        .update(bookings)
-        .set({ ownerNotifiedAt: now })
-        .where(and(eq(bookings.id, booking.id), isNull(bookings.ownerNotifiedAt)))
-        .returning({ id: bookings.id })
-    ).length > 0;
-  if (!forClient && !forOwner) return;
+  // Claim the send first so a parallel run (after() and the cron) can't send it twice.
+  const claimed = await db
+    .update(bookings)
+    .set({ confirmationEmailAt: new Date() })
+    .where(and(eq(bookings.id, booking.id), isNull(bookings.confirmationEmailAt)))
+    .returning({ id: bookings.id });
+  if (claimed.length === 0) return;
 
   const owner = await db.query.users.findFirst({ where: eq(users.id, business.ownerId) });
   const pending = booking.status === "pending_approval";
-  // A desk booking entered after the visit (or a late retry) gets no confirmation.
-  const toClient = forClient && !!client.email && booking.status !== "cancelled" && booking.endAt > now;
-  let sentToClient = false;
   try {
-    if (toClient) {
+    if (client.email && booking.status !== "cancelled") {
       const tz = booking.inviteeTimezone ?? business.timezone;
-      const rows = whenRows(data, tz);
-      if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`]);
       const { html, text } = layout(
         pending ? `Request sent to ${business.name}` : `You're booked with ${business.name}`,
-        rows,
-        { label: booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel", url: manageUrl(booking) },
-        pending
-          ? `${business.name} will confirm your time. You'll get another email when they do.`
-          : booking.queueTicket
-            ? "The calendar file is attached. On the day, open your booking page to see your live wait."
-            : "The calendar file is attached. See you then!",
+        whenRows(data, tz),
+        { label: "View, change or cancel", url: manageUrl(booking) },
+        pending ? `${business.name} will confirm your time.` : "The calendar file is attached. See you then!",
       );
       await sendMail({
-        to: client.email!,
+        to: client.email,
         replyTo: owner?.email,
         subject: pending ? `Request: ${service.name} on ${formatDate(booking.startAt, tz)}` : `Confirmed: ${service.name} on ${formatDate(booking.startAt, tz)}`,
         html,
         text,
         ics: pending ? undefined : { filename: `booking-${booking.code}.ics`, content: bookingIcs(data) },
       });
-      sentToClient = true;
     }
-  } catch (err) {
-    // Release the claim so the next cron run retries.
-    await db.update(bookings).set({ confirmationEmailAt: null }).where(eq(bookings.id, booking.id));
-    if (forOwner) await db.update(bookings).set({ ownerNotifiedAt: null }).where(eq(bookings.id, booking.id));
-    await recordBookingEvent(booking, "messaging.confirmation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName(), to_client: true }, "failed", "send_failed");
-    throw err;
-  }
-  try {
-    if (forOwner && owner) {
+    if (owner) {
       const tz = business.timezone;
       const rows = whenRows(data, tz);
       rows.unshift(["Client", [client.name, client.phone, client.email].filter(Boolean).join(" · ")]);
@@ -190,15 +150,14 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
       await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `${pending ? "Request" : "Booked"}: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`, html, text });
     }
   } catch (err) {
-    await db.update(bookings).set({ ownerNotifiedAt: null }).where(eq(bookings.id, booking.id));
-    await recordBookingEvent(booking, "messaging.confirmation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName(), to_owner: true }, "failed", "send_failed");
+    // Release the claim so the next cron run retries.
+    await db.update(bookings).set({ confirmationEmailAt: null }).where(eq(bookings.id, booking.id));
+    await recordBookingEvent(booking, "messaging.confirmation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName() }, "failed", "send_failed");
     throw err;
   }
   await recordBookingEvent(booking, "messaging.confirmation_email", { type: "worker", id: "mailer" }, {
     transport: mailTransportName(),
-    to_client: sentToClient,
-    to_owner: forOwner && !!owner,
-    kind: pending ? "request" : "confirmed",
+    to_client: !!client.email,
   });
 }
 
@@ -270,7 +229,8 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
     .from(bookings)
     .where(
       and(
-        or(isNull(bookings.confirmationEmailAt), and(eq(bookings.source, "online"), isNull(bookings.ownerNotifiedAt))),
+        isNull(bookings.confirmationEmailAt),
+        eq(bookings.source, "online"),
         gt(bookings.startAt, now),
         lt(bookings.createdAt, new Date(now.getTime() - 2 * 60 * 1000)),
       ),

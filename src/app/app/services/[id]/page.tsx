@@ -14,7 +14,7 @@ async function EditService({ params }: { params: PageProps<"/app/services/[id]">
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency, id), activeStaff(business.id)]);
   if (!initial) notFound();
-  return <ServiceForm initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />;
+  return <ServiceForm initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} />;
 }
 
 export default function EditServicePage(props: PageProps<"/app/services/[id]">) {

@@ -28,10 +28,6 @@ export const metadata: Metadata = {
   applicationName: "CalBuz",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "CalBuz", statusBarStyle: "default" },
-  // Google Search Console ownership check (needed for Google's OAuth app verification).
-  ...(process.env.GOOGLE_SITE_VERIFICATION?.trim()
-    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } }
-    : {}),
 };
 
 export const viewport: Viewport = {

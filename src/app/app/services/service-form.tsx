@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
 import { saveService } from "../actions";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
@@ -23,13 +22,11 @@ export interface ServiceFormValues {
   maxPerDay: string;
   requiresApproval: boolean;
   active: boolean;
-  locationKind: "in_person" | "google_meet" | "zoom" | "phone" | "custom";
+  locationKind: "in_person" | "google_meet" | "phone" | "custom";
   locationDetail: string;
   color: string;
   staffIds: string[];
   questions: BookingQuestion[];
-  /** Days after a completed visit to send the follow-up; null = off. */
-  followUpDays: number | null;
 }
 
 const LENGTHS = [15, 30, 45, 60, 90];
@@ -45,13 +42,10 @@ export function ServiceForm({
   initial,
   staff,
   currency,
-  clinicQueue = false,
 }: {
   initial: ServiceFormValues;
   staff: { id: string; name: string }[];
   currency: string;
-  /** The clinic queue is on: offer the WhatsApp follow-up interval. */
-  clinicQueue?: boolean;
 }) {
   const [state, action] = useActionState(saveService, undefined);
   const [kind, setKind] = useState(initial.kind);
@@ -59,9 +53,6 @@ export function ServiceForm({
   const [custom, setCustom] = useState(!LENGTHS.includes(initial.durationMinutes));
   const [color, setColor] = useState(initial.color);
   const symbol = currencySymbol(currency);
-  const presetFollowUp =
-    initial.followUpDays === null ? "off" : [3, 7, 14, 30].includes(initial.followUpDays) ? String(initial.followUpDays) : "custom";
-  const [followUp, setFollowUp] = useState(presetFollowUp);
 
   return (
     <form action={action} className="space-y-5">
@@ -181,7 +172,6 @@ export function ServiceForm({
                 <option value="in_person">At your place</option>
                 <option value="phone">Phone call</option>
                 <option value="google_meet">Google Meet</option>
-                <option value="zoom">Zoom</option>
                 <option value="custom">Other</option>
               </select>
             </div>
@@ -190,11 +180,6 @@ export function ServiceForm({
               <input className="field" id="locationDetail" name="locationDetail" defaultValue={initial.locationDetail} />
             </div>
           </div>
-          <p className="hint -mt-2">
-            Zoom and Google Meet: each booking gets its own link once Zoom or Google Calendar is connected in{" "}
-            <Link className="font-semibold text-brand" href="/app/integrations">Integrations</Link>. For Google Meet you can paste one fixed link
-            under details instead.
-          </p>
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="label" htmlFor="bufferBeforeMinutes">Gap before</label>
@@ -224,40 +209,6 @@ export function ServiceForm({
               <span className="block font-semibold">Show on my booking page</span>
             </span>
           </label>
-
-          {clinicQueue && kind === "one_on_one" ? (
-            <div>
-              <label className="label" htmlFor="followUp">WhatsApp follow-up</label>
-              <div className="flex gap-2">
-                <select
-                  className="field"
-                  id="followUp"
-                  name="followUp"
-                  value={followUp}
-                  onChange={(e) => setFollowUp(e.target.value)}
-                >
-                  <option value="off">Off</option>
-                  <option value="3">3 days after the visit</option>
-                  <option value="7">7 days after the visit</option>
-                  <option value="14">14 days after the visit</option>
-                  <option value="30">30 days after the visit</option>
-                  <option value="custom">Custom</option>
-                </select>
-                {followUp === "custom" ? (
-                  <input
-                    className="field w-28"
-                    name="followUpCustom"
-                    type="number"
-                    min={1}
-                    max={365}
-                    aria-label="Days after the visit"
-                    defaultValue={initial.followUpDays ?? 7}
-                  />
-                ) : null}
-              </div>
-              <p className="hint">One message with a “Book follow-up” button, sent to patients who opted in, in clinic time.</p>
-            </div>
-          ) : null}
 
           {staff.length > 0 ? (
             <fieldset>

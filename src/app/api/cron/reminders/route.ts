@@ -1,5 +1,4 @@
 import { sendDueReminders } from "@/server/email";
-import { retryIntegrationSync } from "@/server/integrations/sync";
 
 /**
  * Run every 10–15 minutes from any scheduler (Vercel Cron, GitHub Actions, crontab):
@@ -10,8 +9,6 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
-  // Calendar events and meeting links first, so retried confirmations carry the link.
-  const synced = await retryIntegrationSync();
   const result = await sendDueReminders();
-  return Response.json({ ...result, integrationsRetried: synced }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CheckCircle2, Hourglass, MapPin, Video, XCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, Hourglass, MapPin, XCircle } from "lucide-react";
 import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
@@ -10,10 +10,6 @@ import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { getBookingByToken, hasEnded } from "@/server/bookings";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
-import { LiveQueue } from "./live-queue";
-import { WhatsappUpdates } from "./whatsapp-updates";
-import { patientQueueState } from "@/server/queue";
-import { isOptedOut } from "@/server/message-jobs";
 import { BookingThemeFooter } from "@/components/booking-footer";
 
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
@@ -42,12 +38,6 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     : null;
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
 
-  // Clinic queue: the live line and the patient's WhatsApp switch.
-  const inQueue = business.clinicQueueEnabled && service.kind === "one_on_one";
-  const queue = inQueue ? await patientQueueState(booking, business) : null;
-  const whatsappOn = inQueue && !!client.phone && booking.whatsappOptIn && !(await isOptedOut(client.phone, business.id));
-  const showWhatsapp = inQueue && !!client.phone && !cancelled && !past;
-
   return (
     <>
       <BusinessHeader business={business} compact />
@@ -75,14 +65,6 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           </p>
         ) : null}
       </div>
-
-      {queue ? (
-        <LiveQueue
-          token={booking.manageToken}
-          initial={queue}
-          dateLabel={booking.queueDate ? formatDate(booking.startAt, business.timezone) : null}
-        />
-      ) : null}
 
       <div className="card mt-6 p-5">
         <dl className="space-y-3 text-[15px]">
@@ -134,15 +116,8 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         ) : null}
       </div>
 
-      {showWhatsapp ? <WhatsappUpdates token={booking.manageToken} on={whatsappOn} /> : null}
-
       {!cancelled ? (
         <div className="mt-6 space-y-3">
-          {booking.meetingUrl && !past ? (
-            <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="btn-primary w-full" data-testid="join-meeting">
-              <Video size={18} /> Join on {booking.meetingProvider === "zoom" ? "Zoom" : "Google Meet"}
-            </a>
-          ) : null}
           {messageBusiness ? (
             <a href={messageBusiness} target="_blank" rel="noopener noreferrer" className="btn-whatsapp w-full">
               <WhatsAppIcon /> Message {business.name} on WhatsApp

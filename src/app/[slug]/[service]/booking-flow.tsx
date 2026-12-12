@@ -32,8 +32,6 @@ interface Props {
   contactMode: ContactMode;
   phonePlaceholder: string;
   allowPayAtVisit: boolean;
-  /** Clinic queue: offer the (unticked) WhatsApp updates opt-in. */
-  whatsappUpdates?: boolean;
   service: FlowService;
   staff: { id: string; name: string }[];
   initialDays: PublicDay[];
@@ -178,18 +176,6 @@ export function BookingFlow(props: Props) {
           {service.questions.map((q) => (
             <QuestionField key={q.id} question={q} />
           ))}
-          {props.whatsappUpdates ? (
-            <label className="flex items-start gap-3 rounded-[12px] border border-line bg-surface p-4">
-              <input type="checkbox" name="whatsappOptIn" className="mt-1 size-5 accent-brand" />
-              <span>
-                <span className="block font-semibold">Send me WhatsApp updates</span>
-                <span className="text-sm text-muted">
-                  My ticket number, a heads-up when my turn is about 15 minutes away, and a follow-up reminder. Reply
-                  STOP any time.
-                </span>
-              </span>
-            </label>
-          ) : null}
           <div>
             <label className="label" htmlFor="notes">
               Anything we should know? <span className="font-normal text-muted">(optional)</span>
@@ -406,9 +392,7 @@ function EmailField({ required }: { required: boolean }) {
         {required ? null : <span className="font-normal text-muted"> (optional)</span>}
       </label>
       <input className="field" id="email" name="email" type="email" autoComplete="email" required={required} />
-      <p className="hint">
-        {required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
-      </p>
+      {required ? <p className="hint">Your confirmation and calendar invite go here.</p> : null}
     </div>
   );
 }

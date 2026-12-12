@@ -11,15 +11,12 @@ export function WalkInForm({
   defaultDate,
   defaultTime,
   phonePlaceholder,
-  whatsappUpdates = false,
 }: {
   services: { id: string; name: string; durationMinutes: number }[];
   staff: { id: string; name: string }[];
   defaultDate: string;
   defaultTime: string;
   phonePlaceholder: string;
-  /** Clinic queue on: offer WhatsApp ticket, turn and follow-up messages. */
-  whatsappUpdates?: boolean;
 }) {
   const [state, action] = useActionState(createWalkIn, undefined);
   return (
@@ -90,17 +87,8 @@ export function WalkInForm({
         <label className="label" htmlFor="notes">Note <span className="font-normal text-muted">(optional)</span></label>
         <input className="field" id="notes" name="notes" maxLength={500} />
       </div>
-      {whatsappUpdates ? (
-        <label className="flex items-start gap-3">
-          <input type="checkbox" name="whatsappOptIn" className="mt-1 size-5 accent-brand" />
-          <span>
-            <span className="block font-semibold">Patient agreed to WhatsApp updates</span>
-            <span className="text-sm text-muted">Ticket number, a heads-up about 15 minutes before their turn, and a follow-up. Only tick this if they said yes.</span>
-          </span>
-        </label>
-      ) : null}
       <SubmitButton pendingText="Booking…">Book it</SubmitButton>
-      <p className="text-center text-sm text-muted">With an email, the confirmation and calendar file are emailed. Next, you can also send it on WhatsApp.</p>
+      <p className="text-center text-sm text-muted">Next, you can send the confirmation on WhatsApp.</p>
     </form>
   );
 }

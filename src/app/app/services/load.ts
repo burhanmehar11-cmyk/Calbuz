@@ -37,7 +37,6 @@ export async function serviceFormValues(
       color: "#3B35E1",
       staffIds: [],
       questions: [],
-      followUpDays: 7,
     };
   }
   const s: Service | undefined = await db.query.services.findFirst({
@@ -64,6 +63,5 @@ export async function serviceFormValues(
     color: s.color,
     staffIds: links.map((l) => l.staffId),
     questions: s.questions ?? [],
-    followUpDays: s.followUpDays,
   };
 }

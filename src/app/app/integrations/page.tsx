@@ -5,10 +5,6 @@ import { Calendar, Code2, CreditCard, Mail, Video, Wallet, type LucideIcon } fro
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { requireBusiness } from "@/server/auth";
-import { activeStaff } from "../services/load";
-import { missingSetup, PROVIDERS, type OAuthProvider } from "@/server/integrations/providers";
-import { connectionsFor } from "@/server/integrations/sync";
-import { ConnectionRow } from "./connection-row";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -17,32 +13,14 @@ type App = {
   body: string;
   icon: LucideIcon | "whatsapp";
   tint: string;
-  status: "on" | "setup" | "coming" | "broken" | "unavailable";
+  status: "on" | "setup" | "coming";
   href?: string;
   action?: string;
-  /** Connected with OAuth from this page. */
-  provider?: OAuthProvider;
 };
 
-const FLASH_ERRORS: Record<string, string> = {
-  cancelled: "Connection cancelled.",
-  expired: "That took too long or came from another window. Please try again.",
-  failed: "The connection didn't go through. Please try again.",
-  setup: "This integration isn't set up on the server yet.",
-};
-
-async function Apps({ searchParams }: { searchParams: PageProps<"/app/integrations">["searchParams"] }) {
+async function Apps() {
   const { business } = await requireBusiness();
-  const sp = await searchParams;
   const emailOn = Boolean(process.env.SMTP_URL);
-  const [conns, team] = await Promise.all([connectionsFor(business.id), activeStaff(business.id)]);
-  const providerStatus = (p: OAuthProvider): App["status"] => {
-    const mine = conns.filter((c) => c.provider === p);
-    if (mine.some((c) => c.status !== "active")) return "broken";
-    if (mine.length) return "on";
-    return missingSetup(PROVIDERS[p]).length ? "unavailable" : "setup";
-  };
-  const flashProvider = Object.values(PROVIDERS).find((p) => p.slug === sp.connected || p.slug === sp.provider);
 
   const groups: { title: string; apps: App[] }[] = [
     {
@@ -87,27 +65,24 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "Google Calendar",
-          body: "Busy times block booking slots, and confirmed bookings are added to your calendar, with a Meet link for Google Meet services.",
+          body: "Check for conflicts and add bookings to your calendar automatically.",
           icon: Calendar,
           tint: "bg-[#e8f0fe] text-[#1a73e8]",
-          status: providerStatus("google_calendar"),
-          provider: "google_calendar",
+          status: "coming",
         },
         {
           name: "Outlook Calendar",
-          body: "Busy times block booking slots, and confirmed bookings are added to your Outlook or Microsoft 365 calendar.",
+          body: "Check for conflicts and add bookings to your Outlook calendar.",
           icon: Calendar,
           tint: "bg-[#e5f1fb] text-[#0f6cbd]",
-          status: providerStatus("outlook_calendar"),
-          provider: "outlook_calendar",
+          status: "coming",
         },
         {
           name: "Zoom",
-          body: "Create a unique Zoom meeting for every booking of a Zoom service. The link goes in the confirmation.",
+          body: "Create a unique Zoom meeting for every online booking.",
           icon: Video,
           tint: "bg-[#e8efff] text-[#0b5cff]",
-          status: providerStatus("zoom"),
-          provider: "zoom",
+          status: "coming",
         },
       ],
     },
@@ -134,18 +109,6 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
 
   return (
     <div className="space-y-8">
-      {sp.connected && flashProvider ? (
-        <p role="status" className="rounded-[12px] border border-success/40 bg-success/10 p-3 text-sm font-semibold">
-          {flashProvider.name} is connected.
-        </p>
-      ) : null}
-      {typeof sp.error === "string" && FLASH_ERRORS[sp.error] ? (
-        <p role="alert" className="rounded-[12px] border border-alert/40 bg-alert/5 p-3 text-sm">
-          <span className="font-semibold">{flashProvider ? `${flashProvider.name}: ` : ""}</span>
-          {FLASH_ERRORS[sp.error]}
-          {typeof sp.code === "string" ? <span className="font-mono text-muted"> ({sp.code.slice(0, 40)})</span> : null}
-        </p>
-      ) : null}
       {groups.map((g) => (
         <section key={g.title}>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.08em] text-muted">{g.title}</h2>
@@ -158,12 +121,8 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                   </span>
                   {a.status === "on" ? (
                     <span className="badge bg-success/10 text-success">In use</span>
-                  ) : a.status === "broken" ? (
-                    <span className="badge bg-alert/10 text-alert">Needs attention</span>
                   ) : a.status === "setup" ? (
-                    <span className="badge bg-accent/20 text-ink">{a.provider ? "Not connected" : "Needs setup"}</span>
-                  ) : a.status === "unavailable" ? (
-                    <span className="badge bg-canvas text-muted">Setup required</span>
+                    <span className="badge bg-accent/20 text-ink">Needs setup</span>
                   ) : (
                     <span className="badge bg-canvas text-muted">Coming soon</span>
                   )}
@@ -175,7 +134,6 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                     {a.action}
                   </Link>
                 ) : null}
-                {a.provider ? <ProviderControls provider={a.provider} conns={conns} team={team} /> : null}
               </li>
             ))}
           </ul>
@@ -192,60 +150,12 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
   );
 }
 
-function ProviderControls({
-  provider,
-  conns,
-  team,
-}: {
-  provider: OAuthProvider;
-  conns: Awaited<ReturnType<typeof connectionsFor>>;
-  team: { id: string; name: string }[];
-}) {
-  const p = PROVIDERS[provider];
-  const mine = conns.filter((c) => c.provider === provider);
-  const missing = missingSetup(p);
-  const connectHref = `/api/integrations/${p.slug}/start`;
-  const calendar = p.kind === "calendar";
-  return (
-    <div>
-      {mine.map((c) => (
-        <ConnectionRow
-          key={c.id}
-          calendar={calendar}
-          team={team}
-          reconnectHref={connectHref}
-          conn={{
-            id: c.id,
-            provider: c.provider,
-            accountLabel: c.accountLabel,
-            staffId: c.staffId,
-            checkConflicts: c.settings.checkConflicts !== false,
-            addEvents: c.settings.addEvents !== false,
-            broken: c.status !== "active",
-            lastError: c.lastError,
-          }}
-        />
-      ))}
-      {missing.length ? (
-        <p className="mt-3 text-xs text-muted">
-          Needs <code className="rounded bg-canvas px-1">{missing.join(", ")}</code> on the server (see docs/integrations.md).
-        </p>
-      ) : calendar || mine.length === 0 ? (
-        // A plain link: the connect route answers with a redirect to the provider.
-        <a href={connectHref} className={`${mine.length ? "btn-ghost" : "btn-primary"} btn-sm mt-4 inline-flex`}>
-          {mine.length ? `Connect another ${p.name}` : `Connect ${p.name}`}
-        </a>
-      ) : null}
-    </div>
-  );
-}
-
-export default function IntegrationsPage(props: PageProps<"/app/integrations">) {
+export default function IntegrationsPage() {
   return (
     <>
       <PageHeader title="Integrations" subtitle="Connect CalBuz to the tools you already use." />
       <Suspense fallback={<PageSkeleton />}>
-        <Apps searchParams={props.searchParams} />
+        <Apps />
       </Suspense>
     </>
   );

@@ -13,7 +13,6 @@ import {
   Settings,
   Users,
   type LucideIcon,
-  Ticket,
 } from "lucide-react";
 
 export interface NavItem {
@@ -32,7 +31,6 @@ const ICONS: Record<string, LucideIcon> = {
   overview: LayoutGrid,
   customers: Users,
   bookings: CalendarDays,
-  queue: Ticket,
   plans: Layers,
   billing: CreditCard,
   activity: Activity,

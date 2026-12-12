@@ -44,7 +44,6 @@ async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/book
       defaultDate={typeof sp.date === "string" && isDateKey(sp.date) ? sp.date : dateKeyInZone(now, business.timezone)}
       defaultTime={minutesToInputValue(rounded)}
       phonePlaceholder={examplePhone(business.country)}
-      whatsappUpdates={business.clinicQueueEnabled}
     />
   );
 }

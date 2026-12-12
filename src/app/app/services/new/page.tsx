@@ -22,7 +22,7 @@ async function NewService({ searchParams }: { searchParams: PageProps<"/app/serv
           </p>
         </div>
       ) : null}
-      <ServiceForm initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />
+      <ServiceForm initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} />
     </>
   );
 }
