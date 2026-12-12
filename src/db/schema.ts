@@ -144,7 +144,20 @@ export const businesses = pgTable("businesses", {
   currency: text("currency").notNull().default("PKR"),
   defaultLanguage: languageEnum("default_language").notNull().default("en"),
   contactMode: contactModeEnum("contact_mode").notNull().default("whatsapp"),
+  /** free, "starter" (sold as Pro) or "business" (sold as Team). Paid plans follow the Paddle subscription. */
   plan: planEnum("plan").notNull().default("free"),
+  // CalBuz plan billing through Paddle (see src/server/billing)
+  paddleCustomerId: text("paddle_customer_id"),
+  paddleSubscriptionId: text("paddle_subscription_id"),
+  /** Paddle's status: active | trialing | past_due | paused | canceled */
+  subscriptionStatus: text("subscription_status"),
+  /** month | year */
+  billingInterval: text("billing_interval"),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  /** Set when the owner cancelled: the plan ends then. */
+  cancelAt: timestamp("cancel_at", { withTimezone: true }),
+  /** When Paddle sent the subscription state we hold, so an older webhook arriving late can't undo a newer one. */
+  subscriptionEventAt: timestamp("subscription_event_at", { withTimezone: true }),
   // Booking rules
   minNoticeMinutes: integer("min_notice_minutes").notNull().default(60),
   bookingWindowDays: integer("booking_window_days").notNull().default(30),
@@ -762,3 +775,14 @@ export const paymentClaims = pgTable(
 
 export type PaymentMethod = typeof paymentMethods.$inferSelect;
 export type PaymentClaim = typeof paymentClaims.$inferSelect;
+
+/* ---------- CalBuz plan billing (Paddle) ---------- */
+
+/** Paddle webhooks already handled, so a retried delivery is applied once. */
+export const paddleEvents = pgTable("paddle_events", {
+  eventId: text("event_id").primaryKey(),
+  eventType: text("event_type").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  businessId: uuid("business_id").references(() => businesses.id, { onDelete: "set null" }),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -92,6 +92,13 @@
       "when": 1797075171574,
       "tag": "0012_manual_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797076367192,
+      "tag": "0013_paddle_billing",
+      "breakpoints": true
     }
   ]
 }

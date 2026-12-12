@@ -1,0 +1,190 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Check, Sparkles } from "lucide-react";
+import { PLANS } from "@/lib/plans";
+import { choosePlan } from "./actions";
+
+type Plan = "pro" | "team";
+type Interval = "month" | "year";
+
+export interface PriceView {
+  plan: Plan;
+  interval: Interval;
+  /** Formatted, e.g. "$8". */
+  label: string;
+}
+
+interface PaddleJs {
+  Environment: { set(env: "sandbox" | "production"): void };
+  Initialize(opts: { token: string }): void;
+  Checkout: {
+    open(opts: {
+      transactionId: string;
+      settings?: { displayMode?: "overlay"; successUrl?: string; allowLogout?: boolean; theme?: "light" | "dark" };
+    }): void;
+  };
+}
+
+let paddleReady: Promise<PaddleJs> | null = null;
+
+/** Loads Paddle.js once and sets it up with the client-side token. */
+function loadPaddle(token: string, sandbox: boolean): Promise<PaddleJs> {
+  paddleReady ??= new Promise<PaddleJs>((resolve, reject) => {
+    const done = () => {
+      const P = (window as unknown as { Paddle?: PaddleJs }).Paddle;
+      if (!P) return reject(new Error("Paddle.js didn't load"));
+      if (sandbox) P.Environment.set("sandbox");
+      P.Initialize({ token });
+      resolve(P);
+    };
+    const s = document.createElement("script");
+    s.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+    s.async = true;
+    s.onload = done;
+    s.onerror = () => {
+      paddleReady = null;
+      reject(new Error("Paddle.js didn't load"));
+    };
+    document.head.appendChild(s);
+  });
+  return paddleReady;
+}
+
+/** The paid plans with a monthly/yearly switch; buying opens Paddle's checkout over the page. */
+export function PlanPicker({
+  prices,
+  current,
+  currentInterval,
+  live,
+  locked = false,
+  paddle,
+}: {
+  prices: PriceView[];
+  current: "free" | Plan;
+  currentInterval: Interval | null;
+  /** A subscription is running: picking another plan switches it (prorated). */
+  live: boolean;
+  /** Cancelled but not ended: Paddle won't change it until the owner keeps it. */
+  locked?: boolean;
+  paddle: { token: string; sandbox: boolean; mock: boolean };
+}) {
+  const [interval, setCycle] = useState<Interval>(currentInterval ?? "month");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [, start] = useTransition();
+
+  function buy(plan: Plan) {
+    const name = plan === "pro" ? "Pro" : "Team";
+    if (live && !window.confirm(`Switch to ${name} (${interval === "year" ? "yearly" : "monthly"})? The difference is charged or credited now.`)) return;
+    setError(null);
+    setBusy(plan);
+    start(async () => {
+      try {
+        const r = await choosePlan(plan, interval);
+        if ("error" in r) setError(r.error);
+        else if ("transactionId" in r) {
+          if (paddle.mock) {
+            // An API route, not a page: a full navigation.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign(`${window.location.origin}/api/billing/mock-checkout?txn=${encodeURIComponent(r.transactionId)}`);
+            return;
+          }
+          const P = await loadPaddle(paddle.token, paddle.sandbox);
+          P.Checkout.open({
+            transactionId: r.transactionId,
+            settings: {
+              displayMode: "overlay",
+              successUrl: `${window.location.origin}/app/settings/billing?checkout=done`,
+              allowLogout: false,
+              theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+            },
+          });
+        }
+      } catch {
+        setError("Checkout couldn’t open. Check your connection and try again.");
+      } finally {
+        setBusy(null);
+      }
+    });
+  }
+
+  return (
+    <div>
+      <div className="flex justify-center">
+        <div className="inline-flex rounded-full border border-line bg-surface p-1 text-sm font-bold" role="group" aria-label="Billing period">
+          {(["month", "year"] as const).map((i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={interval === i}
+              onClick={() => setCycle(i)}
+              className={`rounded-full px-5 py-2 ${interval === i ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+            >
+              {i === "month" ? "Monthly" : "Yearly (2 months free)"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {locked ? (
+        <p className="mt-4 text-center text-sm text-muted" data-testid="plan-locked">
+          To change plan, first keep your subscription (undo the cancellation) in Manage billing.
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-4 text-center text-sm text-alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        {(["pro", "team"] as const).map((plan) => {
+          const info = PLANS.find((p) => p.name.toLowerCase() === plan)!;
+          const price = prices.find((p) => p.plan === plan && p.interval === interval);
+          const isCurrent = current === plan && currentInterval === interval;
+          return (
+            <div key={plan} className={`flex flex-col rounded-[18px] border bg-surface p-6 ${current === plan ? "border-brand" : "border-line"}`} data-testid={`plan-${plan}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-lg font-bold">{info.name}</p>
+                {current === plan ? <span className="badge bg-tint text-brand">Your plan</span> : null}
+              </div>
+              <p className="text-sm text-muted">{info.who}</p>
+              <p className="mt-4 flex items-end gap-1.5">
+                <span className="text-4xl font-bold tracking-[-0.03em]">{price?.label ?? "—"}</span>
+                <span className="pb-1 text-sm text-muted">{interval === "year" ? "per year" : "per month"}</span>
+              </p>
+              <ul className="mt-4 flex-1 space-y-2 text-sm">
+                {info.points.map((pt) => (
+                  <li key={pt} className="flex gap-2">
+                    <Check size={16} className="mt-0.5 shrink-0 text-brand" />
+                    <span className={pt.endsWith("(coming)") ? "text-muted" : ""}>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className={`${isCurrent ? "btn-secondary" : "btn-primary"} mt-5 w-full`}
+                disabled={isCurrent || !price || busy !== null || (locked && !isCurrent)}
+                onClick={() => buy(plan)}
+              >
+                {busy === plan ? (
+                  "Opening…"
+                ) : isCurrent ? (
+                  "Current plan"
+                ) : live ? (
+                  `Switch to ${info.name}`
+                ) : (
+                  <>
+                    <Sparkles size={16} /> Upgrade to {info.name}
+                  </>
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-center text-xs text-muted">
+        Prices before tax. Checkout by Paddle, our reseller, shows the final price in your currency.
+      </p>
+    </div>
+  );
+}

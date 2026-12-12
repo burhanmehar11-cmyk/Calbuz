@@ -527,6 +527,16 @@ export async function hostPayments(range: ReportRange) {
     .orderBy(desc(sql`3`));
 }
 
+/** Paddle subscriptions by plan and status (as the webhooks last reported them). */
+export async function subscriptionSummary() {
+  return db
+    .select({ plan: businesses.plan, status: businesses.subscriptionStatus, interval: businesses.billingInterval, n: count() })
+    .from(businesses)
+    .where(sql`${businesses.paddleSubscriptionId} is not null`)
+    .groupBy(businesses.plan, businesses.subscriptionStatus, businesses.billingInterval)
+    .orderBy(desc(count()));
+}
+
 export async function planFieldDistribution() {
   return db.select({ plan: businesses.plan, n: count() }).from(businesses).groupBy(businesses.plan);
 }

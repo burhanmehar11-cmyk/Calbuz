@@ -4,6 +4,7 @@ import { ExternalLink, Sparkles } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { requireBusiness } from "@/server/auth";
 import { appUrl } from "@/server/messages";
+import { PLAN_NAME } from "@/server/billing/paddle";
 import { MobileBar, MobileBarView, SettingsLink, SettingsLinkView, SidebarNav, SidebarNavView } from "./nav";
 import { AccountMenu, CreateMenu } from "./shell-menus";
 
@@ -32,17 +33,21 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
 
 async function PlanCard() {
   const { business } = await requireBusiness();
-  const plan = business.plan === "free" ? "Free" : business.plan === "starter" ? "Pro" : "Team";
+  const plan = PLAN_NAME[business.plan];
   return (
     <div className="rounded-[14px] border border-line bg-gradient-to-br from-tint to-surface p-3.5">
       <p className="text-xs font-semibold text-muted">
         You&rsquo;re on the <span className="font-bold text-ink">{plan}</span> plan
       </p>
       {business.plan === "free" ? (
-        <Link href="/#pricing" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand">
+        <Link href="/app/settings/billing" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand">
           <Sparkles size={14} /> Upgrade plan
         </Link>
-      ) : null}
+      ) : (
+        <Link href="/app/settings/billing" className="mt-2 inline-flex text-sm font-bold text-brand">
+          Plan & billing
+        </Link>
+      )}
     </div>
   );
 }

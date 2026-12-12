@@ -4,7 +4,8 @@ import { PageSkeleton } from "@/components/page-header";
 import { Tabs } from "@/components/tabs";
 import { parseRange } from "@/lib/admin-range";
 import { formatMoney } from "@/lib/money";
-import { hostPayments, planFieldDistribution } from "@/server/admin/queries";
+import { hostPayments, planFieldDistribution, subscriptionSummary } from "@/server/admin/queries";
+import { billingMissingSetup } from "@/server/billing/paddle";
 import { requireStaff } from "@/server/staff";
 import { Empty, KV, Mono, NotConnected, Panel, RangeChips, td, th } from "../ui";
 
@@ -17,7 +18,12 @@ async function Billing({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const tab = sp.tab === "host" ? "host" : sp.tab === "fees" ? "fees" : "subscriptions";
   const range = parseRange(sp, new Date());
-  const [host, plans] = await Promise.all([tab === "host" ? hostPayments(range) : Promise.resolve([]), planFieldDistribution()]);
+  const [host, plans, subs] = await Promise.all([
+    tab === "host" ? hostPayments(range) : Promise.resolve([]),
+    planFieldDistribution(),
+    subscriptionSummary(),
+  ]);
+  const missing = billingMissingSetup();
 
   return (
     <>
@@ -33,15 +39,21 @@ async function Billing({ searchParams }: { searchParams: Promise<SP> }) {
       />
       {tab === "subscriptions" ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="Subscriptions, invoices, exceptions">
-            <NotConnected
-              what="Billing provider"
-              why="CalBuz has no checkout yet. With no provider there are no subscriptions, invoices, refunds or access mismatches to reconcile, so MRR is not shown. Choosing a provider (Stripe, Paddle, Lemon Squeezy…) is the next billing decision."
-            />
+          <Panel title="Paddle subscriptions">
+            {missing.length ? (
+              <NotConnected what="Paddle" why={`Set ${missing.join(", ")} where CalBuz is hosted (see docs/billing.md).`} />
+            ) : subs.length === 0 ? (
+              <Empty>No subscriptions yet.</Empty>
+            ) : (
+              <KV rows={subs.map((r) => [`${r.plan} · ${r.status ?? "?"} · ${r.interval ?? "?"}`, <Mono key={`${r.plan}${r.status}${r.interval}`}>{r.n}</Mono>])} />
+            )}
+            <p className="mt-3 text-[13px] text-muted">
+              Paddle is the Merchant of Record: invoices, tax, refunds and revenue reports are in the Paddle dashboard.
+            </p>
           </Panel>
           <Panel title="Plan value on workspaces">
             <KV rows={plans.map((p) => [p.plan, <Mono key={p.plan}>{p.n}</Mono>])} />
-            <p className="mt-3 text-[13px] text-muted">The plan field stored on each workspace. Without a provider it isn&rsquo;t backed by a payment, so it&rsquo;s not counted as paying.</p>
+            <p className="mt-3 text-[13px] text-muted">The plan field stored on each workspace. Paid plans follow the Paddle subscription; a paid plan without one was set by hand.</p>
           </Panel>
         </div>
       ) : null}
