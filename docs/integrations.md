@@ -82,8 +82,8 @@ ZOOM_CLIENT_SECRET=
 1. Go to the [Zoom App Marketplace](https://marketplace.zoom.us/) and open **Develop → Build App → General App**.
    - Management: **User-managed**.
    - Choose OAuth.
-2. Under **Basic Information**, copy the **Client ID** and **Client Secret** into `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET`. Use the production credentials, not development.
-3. Set **OAuth Redirect URL** and add an **OAuth Allow List** entry, both to:
+2. Under **Basic Information**, copy the **Client ID** and **Client Secret** into `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET`. Until the app is published, use the **Development** credentials: Zoom only activates the Production ones after Marketplace approval. Switch to Production once it's approved, and redeploy.
+3. Set **OAuth Redirect URL** and add an **OAuth Allow List** entry (for Development, and later for Production), both to:
    `https://calbuz.vercel.app/api/integrations/zoom/callback`
 4. Under **Scopes**, add:
    - `meeting:write:meeting` (create meetings)
