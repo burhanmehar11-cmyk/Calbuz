@@ -92,6 +92,9 @@ export interface PlanPrice {
 interface PaddlePrice {
   id: string;
   status: string;
+  product_id?: string;
+  name?: string | null;
+  description?: string | null;
   billing_cycle: { interval: string; frequency: number } | null;
   unit_price: { amount: string; currency_code: string };
   product?: { name: string; status?: string };
@@ -112,9 +115,14 @@ const MOCK_PRICES: PlanPrice[] = [
 /** Which plan a product name is for ("CalBuz Team" → team). */
 export function planFromProductName(name: string): PaidPlan | null {
   const n = name.toLowerCase();
-  if (/\bteam\b/.test(n)) return "team";
-  if (/\bpro\b/.test(n)) return "pro";
+  if (/\b(teams?|business)\b/.test(n)) return "team";
+  if (/\b(pro|professional|starter)\b/.test(n)) return "pro";
   return null;
+}
+
+/** The plan a price is for: its product's name first, then the price's own name or description. */
+function planOfListedPrice(p: PaddlePrice): PaidPlan | null {
+  return planFromProductName(p.product?.name ?? "") ?? planFromProductName(p.name ?? "") ?? planFromProductName(p.description ?? "");
 }
 
 /** Picks each plan and billing cycle's price from Paddle's list; set price ids win. */
@@ -130,7 +138,7 @@ export function choosePrices(list: PaddlePrice[], fixed: Partial<Record<string, 
               p.status === "active" &&
               p.billing_cycle?.interval === interval &&
               p.billing_cycle.frequency === 1 &&
-              planFromProductName(p.product?.name ?? "") === plan,
+              planOfListedPrice(p) === plan,
           );
       if (match) {
         out.push({
@@ -148,6 +156,42 @@ export function choosePrices(list: PaddlePrice[], fixed: Partial<Record<string, 
 
 let priceCache: { at: number; prices: PlanPrice[] } | null = null;
 
+const fixedPriceIds = () =>
+  Object.fromEntries(Object.values(ENV_PRICE).flatMap((m) => Object.values(m).map((k) => [k, env(k)]))) as Record<string, string>;
+
+/**
+ * Paddle's active prices with their product's name. Keys made with narrow
+ * permissions may refuse the product include, so fall back to the prices
+ * alone (names from the products list when allowed, else the price's own
+ * name and description), and to the price ids set in the settings.
+ */
+async function listPrices(): Promise<PaddlePrice[]> {
+  try {
+    return await api<PaddlePrice[]>("GET", "/prices?status=active&include=product&per_page=200");
+  } catch (first) {
+    if (!(first instanceof PaddleError) || first.status >= 500 || first.status === 401) throw first;
+    console.error("[billing] prices with products refused, trying prices alone:", first.status, first.code, first.message);
+    let list: PaddlePrice[];
+    try {
+      list = await api<PaddlePrice[]>("GET", "/prices?status=active&per_page=200");
+    } catch (second) {
+      const ids = [...new Set(Object.values(fixedPriceIds()).filter(Boolean))];
+      if (!ids.length) throw second;
+      const one = await Promise.all(ids.map((id) => api<PaddlePrice>("GET", `/prices/${encodeURIComponent(id)}`).catch(() => null)));
+      list = one.filter((p): p is PaddlePrice => !!p);
+      if (!list.length) throw second;
+      return list;
+    }
+    try {
+      const products = await api<{ id: string; name: string }[]>("GET", "/products?status=active&per_page=200");
+      const names = new Map(products.map((p) => [p.id, p.name]));
+      return list.map((p) => (p.product_id && names.has(p.product_id) ? { ...p, product: { name: names.get(p.product_id)! } } : p));
+    } catch {
+      return list;
+    }
+  }
+}
+
 /** The four plan prices (fewer if some aren't set up in Paddle), cached for five minutes. */
 export async function planPrices(): Promise<PlanPrice[]> {
   if (billingMock()) return MOCK_PRICES;
@@ -155,7 +199,7 @@ export async function planPrices(): Promise<PlanPrice[]> {
   if (priceCache && Date.now() - priceCache.at < 5 * 60_000) return priceCache.prices;
   let list: PaddlePrice[];
   try {
-    list = await api<PaddlePrice[]>("GET", "/prices?status=active&include=product&per_page=200");
+    list = await listPrices();
   } catch (e) {
     console.error(
       `[billing] Paddle prices failed (${paddleSandbox() ? "sandbox" : "live"})`,
@@ -163,10 +207,23 @@ export async function planPrices(): Promise<PlanPrice[]> {
     );
     throw e;
   }
-  const fixed = Object.fromEntries(Object.values(ENV_PRICE).flatMap((m) => Object.values(m).map((k) => [k, env(k)])));
-  const prices = choosePrices(list, fixed);
-  priceCache = { at: Date.now(), prices };
+  const prices = choosePrices(list, fixedPriceIds());
+  // Only a full set is kept for long: a missing plan is looked up again soon.
+  priceCache = { at: prices.length === 4 ? Date.now() : Date.now() - 4 * 60_000, prices };
   return prices;
+}
+
+/** Why the prices can't be used, in words for the CalBuz admin; null when all four are there. */
+export function describePriceProblem(e: unknown, found: PlanPrice[] = []): string | null {
+  if (e instanceof PaddleError) return `Paddle answered ${e.status}${e.code ? ` (${e.code})` : ""}: ${e.message}`;
+  if (e) return `Couldn't reach Paddle: ${e instanceof Error ? e.message : String(e)}`;
+  const missing = (["pro", "team"] as const)
+    .flatMap((plan) => (["month", "year"] as const).map((interval) => ({ plan, interval })))
+    .filter((w) => !found.some((p) => p.plan === w.plan && p.interval === w.interval))
+    .map((w) => `${w.plan === "pro" ? "Pro" : "Team"} ${w.interval === "month" ? "monthly" : "yearly"}`);
+  return missing.length
+    ? `No active Paddle price found for ${missing.join(", ")}. Name the products "Pro" and "Team" with monthly and yearly prices, or set PADDLE_PRICE_* to the price ids.`
+    : null;
 }
 
 export async function planOfPrice(priceId: string, productName?: string): Promise<PaidPlan | null> {
@@ -363,17 +420,8 @@ export async function checkPaddle(): Promise<PaddleCheck> {
   if (billingMock()) return { ...out, ok: true, matched: MOCK_PRICES, pricesSeen: MOCK_PRICES.length };
   if (!api) return { ...out, error: "PADDLE_API_KEY is not set (redeploy after adding it)." };
   try {
-    const list = await (async () => {
-      const base = sandbox ? "https://sandbox-api.paddle.com" : "https://api.paddle.com";
-      const res = await fetch(`${base}/prices?status=active&include=product&per_page=200`, {
-        headers: { Authorization: `Bearer ${api}`, "Paddle-Version": "1" },
-        cache: "no-store",
-      });
-      const json = (await res.json().catch(() => ({}))) as { data?: PaddlePrice[]; error?: { code?: string; detail?: string } };
-      if (!res.ok) throw new PaddleError(json.error?.detail || `HTTP ${res.status}`, res.status, json.error?.code);
-      return json.data ?? [];
-    })();
-    const fixed = Object.fromEntries(Object.values(ENV_PRICE).flatMap((m) => Object.values(m).map((k) => [k, env(k)])));
+    const list = await listPrices();
+    const fixed = fixedPriceIds();
     const matched = choosePrices(list, fixed);
     priceCache = null;
     return { ...out, ok: true, pricesSeen: list.length, matched };

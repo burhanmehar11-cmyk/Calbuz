@@ -8,6 +8,7 @@ import {
   changeSubscription,
   createCheckout,
   customerSubscriptions,
+  describePriceProblem,
   ensureCustomer,
   PaddleError,
   planOfPrice,
@@ -17,6 +18,7 @@ import {
   type Interval,
   type PaddleSubscription,
   type PaidPlan,
+  type PlanPrice,
 } from "./paddle";
 
 /** Subscription states in which the business keeps its paid plan (past_due: Paddle is retrying the card). */
@@ -133,7 +135,8 @@ export async function handlePaddleEvent(event: PaddleEvent): Promise<void> {
     .onConflictDoNothing();
 }
 
-export type CheckoutResult = { transactionId: string } | { changed: true } | { error: string };
+/** detail: what went wrong with Paddle, shown only to CalBuz's own admins. */
+export type CheckoutResult = { transactionId: string } | { changed: true } | { error: string; detail?: string | null };
 
 /**
  * Starts buying a plan. A business with a live subscription moves to the new
@@ -141,8 +144,14 @@ export type CheckoutResult = { transactionId: string } | { changed: true } | { e
  */
 export async function startPlanCheckout(business: Business, user: User, plan: PaidPlan, interval: Interval): Promise<CheckoutResult> {
   if (billingMissingSetup().length) return { error: "Billing isn’t set up yet. Please try again later." };
-  const price = (await planPrices()).find((p) => p.plan === plan && p.interval === interval);
-  if (!price) return { error: "That plan isn’t on sale yet." };
+  let prices: PlanPrice[];
+  try {
+    prices = await planPrices();
+  } catch (e) {
+    return { error: "Checkout couldn’t open: Paddle didn’t answer. Please try again in a minute.", detail: describePriceProblem(e) };
+  }
+  const price = prices.find((p) => p.plan === plan && p.interval === interval);
+  if (!price) return { error: "That plan can’t be bought just yet. Please try again later.", detail: describePriceProblem(null, prices) };
   try {
     if (hasLiveSubscription(business)) {
       if (business.plan === PLAN_COLUMN[plan] && business.billingInterval === interval) return { error: "You’re already on this plan." };
@@ -158,7 +167,7 @@ export async function startPlanCheckout(business: Business, user: User, plan: Pa
     return { transactionId: await createCheckout(customerId, price.priceId, business.id) };
   } catch (e) {
     console.error("[billing] checkout failed", e instanceof PaddleError ? `${e.status} ${e.code} ${e.message}` : e);
-    return { error: "Checkout couldn’t open. Please try again." };
+    return { error: "Checkout couldn’t open. Please try again.", detail: describePriceProblem(e) };
   }
 }
 

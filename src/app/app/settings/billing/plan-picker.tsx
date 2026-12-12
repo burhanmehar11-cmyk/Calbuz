@@ -87,7 +87,7 @@ export function PlanPicker({
     start(async () => {
       try {
         const r = await choosePlan(plan, interval);
-        if ("error" in r) setError(r.error);
+        if ("error" in r) setError("detail" in r && r.detail ? `${r.error} (Admin: ${r.detail})` : r.error);
         else if ("transactionId" in r) {
           if (paddle.mock) {
             // An API route, not a page: a full navigation.

@@ -10,7 +10,9 @@ import { formatMoney } from "@/lib/money";
 import { formatLongDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { hasLiveSubscription, syncAfterCheckout } from "@/server/billing";
-import { billingMissingSetup, clientConfig, PLAN_NAME, planPrices, type PlanPrice } from "@/server/billing/paddle";
+import { billingMissingSetup, clientConfig, describePriceProblem, PLAN_NAME, planPrices, type PlanPrice } from "@/server/billing/paddle";
+import { adminEmails } from "@/server/staff";
+import { PLANS } from "@/lib/plans";
 import { openBillingPortal } from "./actions";
 import { PlanPicker } from "./plan-picker";
 
@@ -18,7 +20,9 @@ export const metadata: Metadata = { title: "Plan & billing" };
 
 async function Billing({ searchParams }: { searchParams: PageProps<"/app/settings/billing">["searchParams"] }) {
   const sp = await searchParams;
-  let { business } = await requireBusiness();
+  const ctx = await requireBusiness();
+  const { user } = ctx;
+  let business = ctx.business;
   if (sp.checkout === "done" && business.plan === "free") {
     // Back from checkout: the webhook may not have arrived yet.
     await syncAfterCheckout(business);
@@ -27,15 +31,26 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
   const tz = business.timezone;
   const missing = billingMissingSetup();
   let prices: PlanPrice[] = [];
-  let pricesFailed = false;
+  let problem: string | null = null;
   if (!missing.length) {
     try {
       prices = await planPrices();
+      problem = describePriceProblem(null, prices);
     } catch (e) {
-      console.error("[billing] prices failed", e);
-      pricesFailed = true;
+      problem = describePriceProblem(e);
     }
   }
+  // The plans always show: a price Paddle didn't give comes from the pricing list.
+  // Checkout shows the final price.
+  const shown = (["pro", "team"] as const).flatMap((plan) =>
+    (["month", "year"] as const).map((interval) => {
+      const p = prices.find((x) => x.plan === plan && x.interval === interval);
+      if (p) return { plan, interval, label: formatMoney(p.amountMinor, p.currency) };
+      const monthly = PLANS.find((x) => x.name.toLowerCase() === plan)!.monthly;
+      return { plan, interval, label: formatMoney((interval === "year" ? monthly * 10 : monthly) * 100, "USD") };
+    }),
+  );
+  const isAdmin = adminEmails().has(user.email.toLowerCase());
   const live = hasLiveSubscription(business);
   const current = business.plan === "starter" ? "pro" : business.plan === "business" ? "team" : "free";
   const interval = business.billingInterval === "month" || business.billingInterval === "year" ? business.billingInterval : null;
@@ -87,11 +102,17 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         ) : null}
       </section>
 
-      {missing.length || pricesFailed || prices.length === 0 ? (
+      {problem && isAdmin ? (
+        <p role="status" className="rounded-[12px] border border-alert/40 bg-alert/5 p-3 text-sm" data-testid="billing-admin-note">
+          <span className="font-semibold">Only CalBuz admins see this:</span> {problem.replace(/\.?$/, ".")} Details in Admin → Billing.
+        </p>
+      ) : null}
+
+      {missing.length ? (
         <section className="card p-5 text-sm" data-testid="billing-unavailable">
-          <p className="font-semibold">{pricesFailed ? "Plans couldn’t load right now." : "Paid plans are coming soon."}</p>
+          <p className="font-semibold">Paid plans are coming soon.</p>
           <p className="mt-1 text-muted">
-            {pricesFailed ? "Please try again in a minute." : "Everything in Free keeps working in the meantime."} See{" "}
+            Everything in Free keeps working in the meantime. See{" "}
             <Link href="/#pricing" className="font-semibold text-brand">
               pricing
             </Link>
@@ -100,7 +121,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         </section>
       ) : (
         <PlanPicker
-          prices={prices.map((p) => ({ plan: p.plan, interval: p.interval, label: formatMoney(p.amountMinor, p.currency) }))}
+          prices={shown}
           current={current}
           currentInterval={live ? interval : null}
           suggested={sp.plan === "pro" || sp.plan === "team" ? sp.plan : null}
