@@ -155,7 +155,7 @@ export function Avatar({
 
 export function AvatarStack({ names, size = 32 }: { names: FaceName[]; size?: number }) {
   return (
-    <span className="flex -space-x-2">
+    <span className="flex shrink-0 -space-x-2">
       {names.map((n) => (
         <Avatar key={n} name={n} size={size} ring />
       ))}

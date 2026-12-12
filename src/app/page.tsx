@@ -235,9 +235,9 @@ export default function Home() {
                   See a live booking page
                 </Link>
               </div>
-              <div className="mt-8 flex animate-fade-up items-center gap-3 [animation-delay:320ms]">
+              <div className="mt-8 flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:320ms]">
                 <AvatarStack names={["aisha", "james", "sophie", "nadia", "claire"]} size={40} />
-                <p className="text-sm leading-snug text-muted">
+                <p className="min-w-[10rem] flex-1 text-sm leading-snug text-muted">
                   Built for salons, clinics, tutors
                   <br className="hidden sm:block" /> and coaches, anywhere in the world
                 </p>
