@@ -11,11 +11,33 @@ export function dayBounds(business: Business, dateKey: string) {
   };
 }
 
+/** The client's "I've paid" that the owner hasn't checked yet (the latest one), if any. */
+export interface PendingClaim {
+  id: string;
+  method: string;
+  amountMinor: number;
+  currency: string;
+  reference: string | null;
+  hasProof: boolean;
+  createdAt: string;
+}
+
+const pendingClaim = sql<PendingClaim | null>`(
+  select json_build_object(
+    'id', c.id, 'method', c.method_label, 'amountMinor', c.amount_minor, 'currency', c.currency,
+    'reference', c.reference, 'hasProof', c.proof_type is not null, 'createdAt', c.created_at
+  )
+  from payment_claims c
+  where c.booking_id = ${bookings.id} and c.status = 'pending'
+  order by c.created_at desc limit 1
+)`;
+
 const agendaColumns = {
   booking: bookings,
   client: clients,
   service: services,
   staffName: staff.name,
+  claim: pendingClaim,
 };
 
 /** Bookings with client, service and staff, between two instants. */
@@ -43,6 +65,23 @@ export async function agendaBetween(
 }
 
 export type AgendaItem = Awaited<ReturnType<typeof agendaBetween>>[number];
+
+/** Bookings whose client says they paid and the owner hasn't checked, oldest claim first. */
+export async function claimsToCheck(businessId: string) {
+  return db
+    .select(agendaColumns)
+    .from(bookings)
+    .innerJoin(clients, eq(clients.id, bookings.clientId))
+    .innerJoin(services, eq(services.id, bookings.serviceId))
+    .leftJoin(staff, eq(staff.id, bookings.staffId))
+    .where(
+      and(
+        eq(bookings.businessId, businessId),
+        sql`exists (select 1 from payment_claims c where c.booking_id = ${bookings.id} and c.status = 'pending')`,
+      ),
+    )
+    .orderBy(asc(bookings.startAt));
+}
 
 export async function pendingApprovals(businessId: string, now: Date) {
   return db
@@ -124,6 +163,7 @@ export async function noShowCounts(businessId: string, clientIds: string[]) {
 export const BOOKING_VIEWS = [
   { id: "upcoming", label: "Upcoming" },
   { id: "pending", label: "To approve" },
+  { id: "payments", label: "Payments to check" },
   { id: "past", label: "Past" },
   { id: "cancelled", label: "Cancelled" },
 ] as const;
@@ -138,6 +178,7 @@ export async function bookingsForView(businessId: string, view: BookingView, now
   const DAY = 86_400_000;
   let items: AgendaItem[];
   if (view === "pending") items = await pendingApprovals(businessId, now);
+  else if (view === "payments") items = await claimsToCheck(businessId);
   else if (view === "past") items = await agendaBetween(businessId, new Date(now.getTime() - 90 * DAY), now, { order: "desc" });
   else if (view === "cancelled")
     items = (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Calendar, Code2, CreditCard, Mail, Video, Wallet, type LucideIcon } from "lucide-react";
+import { Calendar, Code2, CreditCard, HandCoins, Mail, Trash2, Video, Wallet, type LucideIcon } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { requireBusiness } from "@/server/auth";
@@ -11,6 +11,12 @@ import { connectionsFor } from "@/server/integrations/sync";
 import { PAYPAL_CURRENCIES } from "@/lib/money";
 import { stripeMissingSetup } from "@/server/payments/stripe";
 import { ConnectionRow } from "./connection-row";
+import { ConfirmButton } from "@/components/confirm-button";
+import { displayValue, isMethodKind, KIND_INFO, kindsFor, MAX_METHODS } from "@/lib/payment-methods";
+import { listMethods } from "@/server/payments/manual";
+import { paypalMissingSetup } from "@/server/payments";
+import { removePaymentMethod } from "./actions";
+import { AddPaymentMethod } from "./payment-methods";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -42,7 +48,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
   const { business } = await requireBusiness();
   const sp = await searchParams;
   const emailOn = Boolean(process.env.SMTP_URL);
-  const [conns, team] = await Promise.all([connectionsFor(business.id), activeStaff(business.id)]);
+  const [conns, team, methods] = await Promise.all([connectionsFor(business.id), activeStaff(business.id), listMethods(business.id)]);
   const providerStatus = (p: OAuthProvider): App["status"] => {
     const mine = conns.filter((c) => c.provider === p);
     if (mine.some((c) => c.status !== "active")) return "broken";
@@ -61,9 +67,12 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         ? "pending"
         : "broken"
     : stripeMissingSetup().length
-      ? "unavailable"
+      ? "coming"
       : "setup";
   const paypalCurrencyOk = PAYPAL_CURRENCIES.has(business.currency.toUpperCase());
+  // Checkout inside CalBuz needs platform keys; until they're set the cards say "Coming soon".
+  const paypalComing = paypalMissingSetup().length > 0 && !conns.some((c) => c.provider === "paypal");
+  const comingNote = "Until then, add your own payment links and accounts above.";
 
   const groups: { title: string; apps: App[] }[] = [
     {
@@ -141,16 +150,21 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           icon: CreditCard,
           tint: "bg-[#efedff] text-[#635bff]",
           status: stripeStatus,
-          stripe: true,
+          stripe: stripeStatus !== "coming",
+          note: stripeStatus === "coming" ? comingNote : undefined,
         },
         {
           name: "PayPal",
           body: "Clients pay deposits and prices with PayPal on their booking page. Money goes straight to your PayPal account.",
           icon: Wallet,
           tint: "bg-[#e9f2fb] text-[#003087]",
-          status: paypalCurrencyOk ? providerStatus("paypal") : "unavailable",
-          provider: paypalCurrencyOk ? "paypal" : undefined,
-          note: paypalCurrencyOk ? undefined : `PayPal doesn't take payments in ${business.currency}, your business's currency.`,
+          status: paypalComing ? "coming" : paypalCurrencyOk ? providerStatus("paypal") : "unavailable",
+          provider: paypalCurrencyOk && !paypalComing ? "paypal" : undefined,
+          note: paypalComing
+            ? comingNote
+            : paypalCurrencyOk
+              ? undefined
+              : `PayPal doesn't take payments in ${business.currency}, your business's currency.`,
         },
       ],
     },
@@ -179,6 +193,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       {groups.map((g) => (
         <section key={g.title}>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.08em] text-muted">{g.title}</h2>
+          {g.title === "Payments" ? <DirectPayments methods={methods} country={business.country} /> : null}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {g.apps.map((a) => (
               <li key={a.name} className="flex flex-col rounded-[16px] border border-line bg-surface p-5">
@@ -222,6 +237,64 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           logged.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** The business's own payment links and accounts: clients pay them directly, then tap "I've paid". */
+function DirectPayments({ methods, country }: { methods: Awaited<ReturnType<typeof listMethods>>; country: string }) {
+  const kinds = kindsFor(country).map((k) => {
+    const info = KIND_INFO[k];
+    return {
+      kind: k,
+      name: info.name,
+      valueLabel: info.valueLabel,
+      placeholder: info.placeholder,
+      label: info.needsLabel,
+      accountName: !!info.needsAccountName,
+    };
+  });
+  return (
+    <div className="mb-4 rounded-[16px] border border-line bg-surface p-5" data-testid="payment-methods">
+      <div className="flex items-start gap-3">
+        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-success/10 text-success">
+          <HandCoins size={21} />
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-bold text-ink">Get paid directly</h3>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Add your own payment links and accounts. Clients who owe a deposit or price see them on their booking page, pay
+            you directly and tap “I’ve paid”. You confirm once the money is in your account. CalBuz never touches the money.
+          </p>
+        </div>
+      </div>
+      {methods.length ? (
+        <ul className="mt-4 divide-y divide-line rounded-[12px] border border-line">
+          {methods.map((m) => {
+            const kind = isMethodKind(m.kind) ? m.kind : "link";
+            return (
+              <li key={m.id} className="flex items-center gap-3 px-3 py-2.5 text-sm" data-testid="method">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    {m.label}
+                    {m.label !== KIND_INFO[kind].name ? <span className="font-normal text-muted"> · {KIND_INFO[kind].name}</span> : null}
+                  </p>
+                  <p className="truncate font-mono text-[13px] text-muted">
+                    {displayValue(kind, m.value)}
+                    {m.accountName ? <span className="font-sans"> · {m.accountName}</span> : null}
+                  </p>
+                </div>
+                <form action={removePaymentMethod.bind(null, m.id)}>
+                  <ConfirmButton message={`Remove ${m.label}? Clients won't see it any more.`} className="btn-ghost btn-sm text-muted hover:text-alert">
+                    <Trash2 size={15} /> <span className="sr-only sm:not-sr-only">Remove</span>
+                  </ConfirmButton>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <AddPaymentMethod kinds={kinds} full={methods.length >= MAX_METHODS} />
     </div>
   );
 }

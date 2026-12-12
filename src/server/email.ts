@@ -10,6 +10,7 @@ import { recordEventSafe } from "./activity";
 import { getBookingById, recordBookingEvent, type BookingWithRelations } from "./bookings";
 import { appUrl, manageUrl } from "./messages";
 import { payOptions } from "./payments";
+import { claimable, getClaim, listMethods } from "./payments/manual";
 
 /**
  * Booking emails. Set SMTP_URL (smtp://user:pass@host:587 or smtps://…) to send;
@@ -86,7 +87,14 @@ ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14p
   return { html, text };
 }
 
-function whenRows(data: BookingWithRelations, tz: string, payOnline = false): [string, string][] {
+/** How the client can pay what they owe: checkout in CalBuz, the business's own methods, or neither. */
+async function payWay(data: BookingWithRelations): Promise<"online" | "direct" | null> {
+  if ((await payOptions(data.business, data.booking)).length) return "online";
+  if (claimable(data.booking) && (await listMethods(data.business.id)).length) return "direct";
+  return null;
+}
+
+function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direct" | null = null): [string, string][] {
   const { booking, business, service, staff } = data;
   const rows: [string, string][] = [
     ["Service", service.name],
@@ -97,8 +105,11 @@ function whenRows(data: BookingWithRelations, tz: string, payOnline = false): [s
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const label = booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
-  if (booking.paymentStatus === "due" && outstanding > 0 && payOnline) {
-    rows.push([label, `${formatMoney(outstanding, business.currency)}: pay online from your booking page`]);
+  if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
+    rows.push([
+      label,
+      `${formatMoney(outstanding, business.currency)}: ${pay === "online" ? "pay online from your booking page" : "see how to pay on your booking page"}`,
+    ]);
   } else if (booking.paymentStatus === "due" && outstanding > 0) {
     rows.push([label, `${formatMoney(outstanding, business.currency)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`]);
   } else if (booking.paymentStatus === "pay_at_visit" && outstanding > 0) {
@@ -150,15 +161,20 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
   try {
     if (toClient) {
       const tz = booking.inviteeTimezone ?? business.timezone;
-      const payOnline = (await payOptions(business, booking)).length > 0;
-      const rows = whenRows(data, tz, payOnline);
+      const pay = await payWay(data);
+      const rows = whenRows(data, tz, pay);
       if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`]);
       const owed = formatMoney(booking.amountDueMinor - booking.amountPaidMinor, business.currency);
       const { html, text } = layout(
         pending ? `Request sent to ${business.name}` : `You're booked with ${business.name}`,
         rows,
         {
-          label: payOnline ? `Pay ${owed} online` : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
+          label:
+            pay === "online"
+              ? `Pay ${owed} online`
+              : pay === "direct"
+                ? `How to pay ${owed}`
+                : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
           url: manageUrl(booking),
         },
         pending
@@ -212,6 +228,34 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
 }
 
 /** "smtp" when SMTP_URL is set; "log" when emails only go to the server log (not delivered). */
+/** Tells the owner a client says they paid, so they check their account and confirm. */
+export async function sendPaymentClaimEmail(claimId: string): Promise<void> {
+  const claim = await getClaim(claimId);
+  if (!claim) return;
+  const data = await getBookingById(claim.bookingId);
+  if (!data) return;
+  const { booking, business, client } = data;
+  const owner = await db.query.users.findFirst({ where: eq(users.id, business.ownerId) });
+  if (!owner) return;
+  const amount = formatMoney(claim.amountMinor, claim.currency);
+  const rows = whenRows(data, business.timezone);
+  rows.unshift(["Client", [client.name, client.phone].filter(Boolean).join(" · ")], ["Paid", `${amount} by ${claim.methodLabel}`]);
+  if (claim.reference) rows.splice(2, 0, ["Reference", claim.reference]);
+  if (claim.proofType) rows.splice(2, 0, ["Screenshot", "Attached to the booking in CalBuz"]);
+  const { html, text } = layout(
+    `${client.name} says they paid ${amount}`,
+    rows,
+    { label: "Check and confirm", url: appUrl("/app/bookings?view=payments") },
+    "Check that the money is in your account before you confirm. CalBuz doesn't see or hold the payment.",
+  );
+  try {
+    await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `Payment to check: ${client.name}, ${amount}`, html, text });
+  } catch (err) {
+    console.error("[email] payment claim failed", claimId, err);
+    await recordBookingEvent(booking, "messaging.payment_claim_email", { type: "worker", id: "mailer" }, { transport: mailTransportName() }, "failed", "send_failed");
+  }
+}
+
 export function mailTransportName(): "smtp" | "log" {
   return process.env.SMTP_URL ? "smtp" : "log";
 }
@@ -253,7 +297,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
     const tz = data.booking.inviteeTimezone ?? data.business.timezone;
     const { html, text } = layout(
       `Reminder: ${data.service.name} with ${data.business.name}`,
-      whenRows(data, tz, (await payOptions(data.business, data.booking)).length > 0),
+      whenRows(data, tz, await payWay(data)),
       { label: "View, change or cancel", url: manageUrl(data.booking) },
       "Can't make it? Please cancel or change your time so someone else can book it.",
     );

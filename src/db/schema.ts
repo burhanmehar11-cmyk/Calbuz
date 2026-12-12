@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -13,6 +14,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+/** Raw bytes (Postgres bytea), read and written as a Buffer. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /* ---------- Enums ---------- */
 
@@ -699,3 +703,62 @@ export const payments = pgTable(
 );
 
 export type Payment = typeof payments.$inferSelect;
+
+/* ---------- Manual payments (the business's own payment links and wallets) ---------- */
+
+/**
+ * A way to pay the business directly: a PayPal.me or Stripe Payment Link, a
+ * mobile wallet number, a bank account or any other link. CalBuz never holds
+ * the money; the client pays the business and then says so.
+ */
+export const paymentMethods = pgTable(
+  "payment_methods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    /** paypal_me | stripe_link | jazzcash | easypaisa | sadapay | nayapay | bank | raast | link (see src/lib/payment-methods.ts) */
+    kind: text("kind").notNull(),
+    /** Shown to clients; the bank's name for "bank", the button text for "link". */
+    label: text("label").notNull(),
+    /** The handle, number, IBAN, ID or URL. */
+    value: text("value").notNull(),
+    /** Name on the account, so clients can check they're paying the right person. */
+    accountName: text("account_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("payment_methods_business_idx").on(t.businessId)],
+);
+
+/** A client saying "I've paid": the owner confirms it (the booking's paid amount moves) or marks it not received. */
+export const paymentClaims = pgTable(
+  "payment_claims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    methodId: uuid("method_id").references(() => paymentMethods.id, { onDelete: "set null" }),
+    /** The method as the client saw it, kept if the owner removes the method. */
+    methodLabel: text("method_label").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    /** Transaction ID or a note from the client. */
+    reference: text("reference"),
+    /** Screenshot of the payment (JPEG, PNG or WebP, at most 2 MB). */
+    proof: bytea("proof"),
+    proofType: text("proof_type"),
+    /** pending | confirmed | rejected */
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [index("payment_claims_booking_idx").on(t.bookingId), index("payment_claims_business_status_idx").on(t.businessId, t.status)],
+);
+
+export type PaymentMethod = typeof paymentMethods.$inferSelect;
+export type PaymentClaim = typeof paymentClaims.$inferSelect;

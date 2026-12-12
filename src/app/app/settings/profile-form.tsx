@@ -126,7 +126,7 @@ export function ProfileForm({
             defaultValue={initial.paymentInstructions}
             placeholder="e.g. Bank transfer to IBAN …, or paypal.me/yourname"
           />
-          <p className="hint">Shown to clients who owe a deposit. Online card checkout is coming.</p>
+          <p className="hint">Shown to clients who owe a deposit when you haven’t added ways to pay in Integrations → Payments. Payment links and wallets you add there come with Pay and “I’ve paid” buttons.</p>
         </div>
         <label className="flex items-start gap-3">
           <input type="checkbox" name="allowPayAtVisit" defaultChecked={initial.allowPayAtVisit} className="mt-1 size-5 accent-brand" />

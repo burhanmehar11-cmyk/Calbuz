@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, formatDateKey, formatTime } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { loadTemplates } from "@/server/messages";
+import { pendingClaimCount } from "@/server/payments/manual";
 import {
   BOOKING_VIEWS,
   bookingsForView,
@@ -31,11 +32,13 @@ function dayHeading(key: string, todayKey: string) {
 
 function StatusPill({ item }: { item: AgendaItem }) {
   const { booking } = item;
+  if (item.claim) return <span className="badge bg-accent text-night">Payment to check</span>;
   if (booking.status === "cancelled") return <span className="badge bg-line text-ink">Cancelled</span>;
   if (booking.status === "pending_approval") return <span className="badge bg-accent text-night">To approve</span>;
   if (booking.attendance === "no_show") return <span className="badge bg-alert text-white">No-show</span>;
   if (booking.attendance === "arrived") return <span className="badge bg-success text-white">Arrived</span>;
-  if (booking.paymentStatus === "due") return <span className="badge bg-accent/20 text-ink">Deposit due</span>;
+  if (booking.paymentStatus === "due")
+    return <span className="badge bg-accent/20 text-ink">{booking.amountDueMinor < item.service.priceMinor ? "Deposit due" : "Payment due"}</span>;
   return null;
 }
 
@@ -47,9 +50,10 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
   const now = new Date();
   const tz = business.timezone;
 
-  const [items, pending, templates] = await Promise.all([
+  const [items, pending, claims, templates] = await Promise.all([
     bookingsForView(business.id, view, now, q),
     pendingApprovals(business.id, now),
+    pendingClaimCount(business.id),
     loadTemplates(business.id),
   ]);
   const noShows = await noShowCounts(business.id, items.map((i) => i.client.id));
@@ -71,8 +75,10 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
           href: hrefFor(v.id),
           label: v.label,
           active: view === v.id,
-          count: v.id === "pending" ? pending.length : undefined,
-        }))}
+          count: v.id === "pending" ? pending.length : v.id === "payments" ? claims : undefined,
+        }))
+          // The payments tab shows up once a client says they paid (or while it's open).
+          .filter((t, i) => BOOKING_VIEWS[i].id !== "payments" || claims > 0 || view === "payments")}
         right={
           <Link href="/app/calendar" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand">
             <CalendarDays size={16} /> Calendar view
@@ -110,6 +116,8 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
                 ? `Nothing matches “${q}”.`
                 : view === "pending"
                   ? "No requests waiting for approval."
+                  : view === "payments"
+                    ? "No payments to check."
                   : view === "upcoming"
                     ? "No upcoming bookings yet."
                     : "Nothing here."}
@@ -133,7 +141,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
                   const due = Math.max(0, booking.amountDueMinor - booking.amountPaidMinor);
                   return (
                     <li key={booking.id}>
-                      <details className="group" open={view === "pending"}>
+                      <details className="group" open={view === "pending" || view === "payments"}>
                         <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 hover:bg-canvas/60 [&::-webkit-details-marker]:hidden">
                           <span className="hidden w-52 shrink-0 items-center gap-2.5 whitespace-nowrap sm:flex">
                             <span className="size-3 shrink-0 rounded-full" style={{ background: service.color }} />

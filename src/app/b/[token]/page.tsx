@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CheckCircle2, CreditCard, Hourglass, MapPin, Video, XCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { getBookingByToken, hasEnded } from "@/server/bookings";
 import { payOptions } from "@/server/payments";
+import { manualPayState } from "@/server/payments/manual";
+import { copyValue, displayValue, isMethodKind, KIND_INFO, payUrl } from "@/lib/payment-methods";
+import { ClaimForm, CopyButton } from "./pay-direct";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
 import { LiveQueue } from "./live-queue";
@@ -44,6 +47,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const isDeposit = booking.amountDueMinor < service.priceMinor;
   const payWith = cancelled ? [] : await payOptions(business, booking);
+  const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {
     paid: { tone: "border-success/40 bg-success/10", text: "Payment received. Thank you!" },
     pending: { tone: "border-accent/50 bg-accent/10", text: "Your payment is being confirmed. This page shows it as paid once it arrives." },
@@ -166,7 +170,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             ) : null}
             <p className="text-xs text-muted">Secure checkout by {payWith.map((p) => (p === "stripe" ? "Stripe" : "PayPal")).join(" or ")}. CalBuz never sees your card.</p>
           </div>
-        ) : booking.paymentStatus === "due" && !cancelled ? (
+        ) : booking.paymentStatus === "due" && !cancelled && !direct.methods.length ? (
           <p className="mt-4 rounded-[10px] bg-accent/15 p-3 text-sm">
             {business.paymentInstructions
               ? `To hold this time, pay ${isDeposit ? "the deposit" : "now"}: ${business.paymentInstructions}`
@@ -174,6 +178,73 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           </p>
         ) : null}
       </div>
+
+      {direct.latest?.status === "pending" && !cancelled ? (
+        <div className="card mt-6 flex gap-3 p-5" data-testid="claim-waiting">
+          <Hourglass className="mt-0.5 shrink-0 text-accent" size={22} />
+          <div>
+            <p className="font-semibold">{business.name} is checking your payment</p>
+            <p className="mt-1 text-sm text-muted">
+              You said you paid {formatMoney(direct.latest.amountMinor, direct.latest.currency)} by {direct.latest.methodLabel}. This page
+              shows it as paid once they confirm.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {direct.canPay && !cancelled ? (
+        <section className="card mt-6 p-5" data-testid="pay-direct">
+          {direct.latest?.status === "rejected" ? (
+            <p role="alert" className="mb-4 rounded-[10px] border border-alert/40 bg-alert/5 p-3 text-sm" data-testid="claim-rejected">
+              {business.name} couldn’t find your payment by {direct.latest.methodLabel}. Please check the details below and try again,
+              or message them.
+            </p>
+          ) : null}
+          <h2 className="font-bold">{payWith.length ? "Or pay directly" : `Pay ${business.name} directly`}</h2>
+          <p className="mt-1 text-sm text-muted">
+            Send {formatMoney(outstanding, business.currency)} {isDeposit ? "(the deposit) " : ""}to hold this time, then tap “I’ve paid”.
+            Add booking #{booking.code} as the note if your app asks.
+          </p>
+          <ul className="mt-4 space-y-2.5">
+            {direct.methods.map((m) => {
+              const kind = isMethodKind(m.kind) ? m.kind : "link";
+              const href = payUrl(kind, m.value, {
+                amountMinor: outstanding,
+                currency: business.currency,
+                bookingCode: booking.code,
+                email: client.email,
+              });
+              const copy = copyValue(kind, m.value);
+              return (
+                <li key={m.id} className="rounded-[12px] border border-line p-3" data-testid="pay-method">
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">
+                        {m.label}
+                        {m.label !== KIND_INFO[kind].name && kind === "bank" ? <span className="font-normal text-muted"> · Bank transfer</span> : null}
+                      </p>
+                      {href ? null : <p className="break-words font-mono text-[15px]">{displayValue(kind, m.value)}</p>}
+                      {m.accountName ? <p className="text-sm text-muted">Account name: {m.accountName}</p> : null}
+                    </div>
+                    {href ? (
+                      <a href={href} target="_blank" rel="noopener noreferrer" className="btn-primary btn-sm shrink-0">
+                        Pay <ExternalLink size={14} />
+                      </a>
+                    ) : copy ? (
+                      <CopyButton value={copy} label={`${m.label} number`} />
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {direct.claimsUsed ? (
+            <p className="mt-4 text-sm">Please message {business.name} about your payment.</p>
+          ) : (
+            <ClaimForm token={booking.manageToken} methods={direct.methods.map((m) => ({ id: m.id, label: m.label }))} business={business.name} />
+          )}
+        </section>
+      ) : null}
 
       {showWhatsapp ? <WhatsappUpdates token={booking.manageToken} on={whatsappOn} /> : null}
 

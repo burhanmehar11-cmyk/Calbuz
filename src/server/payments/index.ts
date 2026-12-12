@@ -164,6 +164,30 @@ export async function startCheckout(origin: string, manageToken: string, provide
  * Marks a payment paid and adds it to the booking, once: a second call (the
  * webhook after the return page, or the other way round) changes nothing.
  */
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Adds money the client paid to a booking, inside the caller's transaction
+ * (the booking row is locked). Paying what was due makes it "paid" when that
+ * was the full price, else "deposit_paid". With `capAtDue`, only what is
+ * still owed is added, so a payment the owner already recorded by hand isn't
+ * counted twice.
+ */
+export async function applyPayment(tx: Tx, bookingId: string, amountMinor: number, capAtDue = false): Promise<Booking> {
+  const [b] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).for("update");
+  const service = await tx.query.services.findFirst({ where: eq(services.id, b.serviceId) });
+  const add = capAtDue ? Math.min(amountMinor, outstanding(b)) : amountMinor;
+  const paid = b.amountPaidMinor + add;
+  const status =
+    b.paymentStatus === "due" && paid >= b.amountDueMinor
+      ? b.amountDueMinor >= (service?.priceMinor ?? 0)
+        ? ("paid" as const)
+        : ("deposit_paid" as const)
+      : b.paymentStatus;
+  const [updated] = await tx.update(bookings).set({ amountPaidMinor: paid, paymentStatus: status }).where(eq(bookings.id, b.id)).returning();
+  return updated;
+}
+
 export async function markPaid(paymentId: string, ref: string | null): Promise<boolean> {
   const changed = await db.transaction(async (tx) => {
     const [p] = await tx
@@ -172,16 +196,7 @@ export async function markPaid(paymentId: string, ref: string | null): Promise<b
       .where(and(eq(payments.id, paymentId), inArray(payments.status, ["pending", "expired", "failed"])))
       .returning();
     if (!p) return null;
-    const [b] = await tx.select().from(bookings).where(eq(bookings.id, p.bookingId)).for("update");
-    const service = await tx.query.services.findFirst({ where: eq(services.id, b.serviceId) });
-    const paid = b.amountPaidMinor + p.amountMinor;
-    const status =
-      b.paymentStatus === "due" && paid >= b.amountDueMinor
-        ? b.amountDueMinor >= (service?.priceMinor ?? 0)
-          ? ("paid" as const)
-          : ("deposit_paid" as const)
-        : b.paymentStatus;
-    const [updated] = await tx.update(bookings).set({ amountPaidMinor: paid, paymentStatus: status }).where(eq(bookings.id, b.id)).returning();
+    const updated = await applyPayment(tx, p.bookingId, p.amountMinor);
     return { p, booking: updated };
   });
   if (!changed) return false;

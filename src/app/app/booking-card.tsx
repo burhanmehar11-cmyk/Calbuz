@@ -1,4 +1,4 @@
-import { Banknote, Check, Clock, MessageCircle, Phone, UserX, X, Video } from "lucide-react";
+import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
@@ -10,6 +10,7 @@ import { bookingVars, messageLink, type SavedTemplates } from "@/server/messages
 import {
   approveBooking,
   cancelOwnedBooking,
+  decidePaymentClaim,
   recordPayment,
   setAttendance,
 } from "./actions";
@@ -27,7 +28,11 @@ function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }
     case "pay_at_visit":
       return <span className="badge bg-canvas text-ink">{formatMoney(outstanding, currency)} at visit</span>;
     case "due":
-      return <span className="badge bg-accent/20 text-ink">{formatMoney(outstanding, currency)} deposit due</span>;
+      return (
+        <span className="badge bg-accent/20 text-ink">
+          {formatMoney(outstanding, currency)} {booking.amountDueMinor < item.service.priceMinor ? "deposit due" : "due"}
+        </span>
+      );
   }
 }
 
@@ -125,6 +130,44 @@ export function BookingCard({
             </dl>
           ) : null}
           {booking.notes ? <p className="mt-2 text-sm text-muted">Note: {booking.notes}</p> : null}
+          {item.claim ? (
+            <div className="mt-3 rounded-[10px] border border-accent/60 bg-accent/10 p-3 text-sm" data-testid="payment-claim">
+              <p className="flex items-center gap-1.5 font-bold">
+                <ReceiptText size={15} /> Payment to check
+              </p>
+              <p className="mt-1">
+                {client.name} says they paid {formatMoney(item.claim.amountMinor, item.claim.currency)} by {item.claim.method}
+                {item.claim.reference ? (
+                  <>
+                    {" "}
+                    · Ref <span className="font-mono font-semibold">{item.claim.reference}</span>
+                  </>
+                ) : null}
+                .
+              </p>
+              <p className="mt-0.5 text-xs text-muted">Check your account before you confirm. CalBuz doesn’t see the money.</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {item.claim.hasProof ? (
+                  <a href={`/app/payments/proof/${item.claim.id}`} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
+                    <ImageIcon size={15} /> Screenshot
+                  </a>
+                ) : null}
+                <form action={decidePaymentClaim.bind(null, item.claim.id, "confirmed")}>
+                  <button className="btn-primary btn-sm">
+                    <Check size={15} /> Confirm payment
+                  </button>
+                </form>
+                <form action={decidePaymentClaim.bind(null, item.claim.id, "rejected")}>
+                  <ConfirmButton
+                    message={`Mark ${client.name}'s payment as not received? They'll be asked to pay again.`}
+                    className="btn-ghost btn-sm text-muted hover:text-alert"
+                  >
+                    <X size={15} /> Not received
+                  </ConfirmButton>
+                </form>
+              </div>
+            </div>
+          ) : null}
         </div>
         {!cancelled && client.phone ? (
           <a
@@ -181,16 +224,16 @@ export function BookingCard({
             )
           ) : null}
 
-          {booking.paymentStatus === "due" ? (
+          {booking.paymentStatus === "due" && !item.claim ? (
             <>
               {payLink && client.phone ? (
                 <a href={payLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
-                  <MessageCircle size={15} /> Ask for deposit
+                  <MessageCircle size={15} /> {booking.amountDueMinor < service.priceMinor ? "Ask for deposit" : "Ask for payment"}
                 </a>
               ) : null}
               <form action={recordPayment.bind(null, booking.id, "deposit")}>
                 <button className="btn-secondary btn-sm">
-                  <Banknote size={15} /> Deposit received
+                  <Banknote size={15} /> {booking.amountDueMinor < service.priceMinor ? "Deposit received" : "Payment received"}
                 </button>
               </form>
             </>

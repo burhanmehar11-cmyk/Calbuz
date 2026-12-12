@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { and, count, eq } from "drizzle-orm";
-import { BellRing, CalendarCheck, Check, ChevronLeft, ChevronRight, Hourglass, Plus, Share2, Wallet } from "lucide-react";
+import { BellRing, CalendarCheck, Check, ChevronLeft, ChevronRight, Hourglass, Plus, ReceiptText, Share2, Wallet } from "lucide-react";
 import { db } from "@/db";
 import { services } from "@/db/schema";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
@@ -12,6 +12,7 @@ import { addDaysToKey, dateKeyInZone, formatDateKey, isDateKey } from "@/lib/tim
 import { requireBusiness } from "@/server/auth";
 import { bookingPageUrl, bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { agendaBetween, bookingCounts, dayBounds, noShowCounts, pendingApprovals } from "@/server/owner";
+import { pendingClaimCount } from "@/server/payments/manual";
 import { BookingCard } from "./booking-card";
 
 export const metadata: Metadata = { title: "Today" };
@@ -81,12 +82,13 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
 
   const { start, end } = dayBounds(business, dateKey);
   const tomorrow = dayBounds(business, addDaysToKey(todayKey, 1));
-  const [agenda, pending, counts, templates, tomorrowAgenda] = await Promise.all([
+  const [agenda, pending, counts, templates, tomorrowAgenda, claims] = await Promise.all([
     agendaBetween(business.id, start, end),
     pendingApprovals(business.id, now),
     bookingCounts(business.id),
     loadTemplates(business.id),
     agendaBetween(business.id, tomorrow.start, tomorrow.end),
+    pendingClaimCount(business.id),
   ]);
   const noShows = await noShowCounts(
     business.id,
@@ -160,6 +162,20 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
         totalBookings={counts.total}
         paidBookings={counts.paid}
       />
+
+      {claims > 0 ? (
+        <Link
+          href="/app/bookings?view=payments"
+          className="mb-5 flex items-center justify-between gap-3 rounded-[12px] border border-accent/60 bg-accent/10 p-4 font-semibold hover:bg-accent/20"
+          data-testid="claims-banner"
+        >
+          <span className="flex items-center gap-2">
+            <ReceiptText size={18} className="text-brand" />
+            {claims === 1 ? "1 client says they paid." : `${claims} clients say they paid.`} Check and confirm.
+          </span>
+          <ChevronRight size={18} />
+        </Link>
+      ) : null}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[

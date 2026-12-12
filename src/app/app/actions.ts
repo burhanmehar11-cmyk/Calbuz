@@ -28,6 +28,7 @@ import { examplePhone, normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
 import { isDateKey, parseTimeToMinutes, zonedToUtc } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
+import { decideClaim } from "@/server/payments/manual";
 import { recordEventSafe } from "@/server/activity";
 import { BookingError, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
 import { after } from "next/server";
@@ -68,7 +69,11 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
   if (kind === "deposit") {
     await db
       .update(bookings)
-      .set({ paymentStatus: "deposit_paid", amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor) })
+      // A booking that asked for the full price up front is paid, not "deposit paid".
+      .set({
+        paymentStatus: booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
+        amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor),
+      })
       .where(eq(bookings.id, booking.id));
   } else {
     await db
@@ -78,6 +83,14 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
   }
   // Money the host received from their client: host revenue, never CalBuz revenue.
   await recordBookingEvent(booking, "booking.payment_recorded", { type: "user", id: business.ownerId }, { kind, currency: business.currency });
+  refresh();
+}
+
+/** The owner checked their account: the client's "I've paid" is confirmed or not received. */
+export async function decidePaymentClaim(claimId: string, decision: "confirmed" | "rejected") {
+  const { business } = await requireBusiness();
+  if (!z.uuid().safeParse(claimId).success) return;
+  await decideClaim(business.id, claimId, decision, business.ownerId);
   refresh();
 }
 

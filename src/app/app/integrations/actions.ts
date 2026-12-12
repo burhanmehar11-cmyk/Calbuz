@@ -8,6 +8,7 @@ import { integrationConnections, staff } from "@/db/schema";
 import { recordEventSafe } from "@/server/activity";
 import { requireBusiness } from "@/server/auth";
 import { revoke } from "@/server/integrations/oauth";
+import { addMethod, removeMethod } from "@/server/payments/manual";
 
 const settingsSchema = z.object({
   id: z.uuid(),
@@ -58,5 +59,32 @@ export async function disconnect(id: string): Promise<void> {
     result: "ok",
     metadata: { provider: conn.provider },
   });
+  refresh();
+}
+
+/* ---------- The business's own payment methods ---------- */
+
+export async function addPaymentMethod(_: unknown, fd: FormData): Promise<{ error?: string; ok?: string }> {
+  const { business } = await requireBusiness();
+  const str = (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string) : "");
+  const result = await addMethod(business.id, { kind: str("kind"), label: str("label"), value: str("value"), accountName: str("accountName") });
+  if (result.error) return { error: result.error };
+  await recordEventSafe({
+    key: "payment_method.added",
+    category: "customer",
+    businessId: business.id,
+    actor: { type: "user", id: business.ownerId },
+    channel: "web",
+    result: "ok",
+    metadata: { kind: str("kind") },
+  });
+  refresh();
+  return { ok: "Added. Clients see it on their booking page." };
+}
+
+export async function removePaymentMethod(id: string): Promise<void> {
+  const { business } = await requireBusiness();
+  if (!z.uuid().safeParse(id).success) return;
+  await removeMethod(business.id, id);
   refresh();
 }

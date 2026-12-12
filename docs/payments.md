@@ -1,4 +1,42 @@
-# Online payments: Stripe and PayPal
+# Payments
+
+There are two ways clients pay a business through CalBuz. Neither one sends money through CalBuz.
+
+1. **Direct payments.** These need no setup on the server. The owner adds their own payment links and accounts. The client pays the business and taps "I've paid", and the owner confirms. See below.
+2. **Online checkout with Stripe and PayPal.** This needs platform keys on the server (see "Online checkout" below). Until the keys are set, the Stripe and PayPal cards in Integrations say **Coming soon**.
+
+## Direct payments (the business's own links and accounts)
+
+The owner adds ways to pay in **Integrations → Payments → Get paid directly**. A business can add up to 8.
+
+| Kind | What the owner enters | What the client sees |
+| --- | --- | --- |
+| JazzCash, Easypaisa, SadaPay | A Pakistani mobile number and the name on the account | The number in local style (0300 1234567), the account name and a **Copy** button |
+| NayaPay | A NayaPay ID (`name@nayapay`) or a mobile number, and the account name | The same as above |
+| Raast | A Raast ID (a mobile number or IBAN) and the account name | The same as above |
+| Bank transfer | The bank's name, an IBAN or account number, and the account name | The IBAN in groups of four, the account name and **Copy** |
+| PayPal.me | A `paypal.me/name` link | A **Pay** button. The link includes the amount when PayPal takes the business's currency; PayPal doesn't take PKR. |
+| Stripe Payment Link | A `https://buy.stripe.com/…` link. It should let customers choose the amount. | A **Pay** button. The link carries `client_reference_id=calbuz-<booking code>` and the client's email. |
+| Other link | Button text and an `https://` link, for example Wise | A **Pay** button |
+
+Local wallets are listed first for businesses in Pakistan. Other countries only see the kinds that work everywhere.
+
+**The flow:**
+
+1. A confirmed booking that owes a deposit or price shows **Pay [business] directly** on the client's booking page (`/b/<token>`). The section lists the methods.
+2. The client pays in their own app, then fills in **Paid? Let [business] know**: which method, an optional transaction ID and an optional screenshot. Screenshots must be JPEG, PNG or WebP, up to 2 MB. The server checks the file's first bytes. The page shrinks larger images before sending them.
+3. The owner gets an email, "Payment to check". **Today** shows a banner, and **Bookings** gets a **Payments to check** tab. The booking card shows the amount, the method, the reference and a **Screenshot** link. The screenshot is served only to that business (`/app/payments/proof/<id>`, `Cache-Control: private, no-store`).
+4. The owner checks their account and taps one of two buttons:
+   - **Confirm payment** adds the amount to the booking. Paying the deposit makes the booking "deposit paid"; paying the full price makes it "paid".
+   - **Not received** shows the client a notice and the form again.
+
+A booking can have one claim waiting at a time, and five claims in all. The activity log records `booking.payment_claimed`, `booking.payment_confirmed` and `booking.payment_rejected`.
+
+If a business has added no methods, the booking page still shows the free-text **How clients pay a deposit** from Settings.
+
+Test: `npm run test:e2e:manual-payments`. Run it against a server started **without** `INTEGRATIONS_MOCK` and without the Stripe and PayPal keys.
+
+# Online checkout: Stripe and PayPal
 
 Owners connect these in **Integrations** (`/app/integrations`). Clients then pay deposits and prices online from their booking page.
 
