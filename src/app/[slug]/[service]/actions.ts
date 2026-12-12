@@ -6,7 +6,7 @@ import { z } from "zod";
 import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { BookingError, createOnlineBooking } from "@/server/bookings";
-import { sendBookingEmails } from "@/server/email";
+import { afterBookingSaved } from "@/server/booking-hooks";
 import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { resolveBookingTarget } from "@/server/public";
 
@@ -71,7 +71,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     });
     token = booking.manageToken;
     // Sent after the response; the reminders job retries any that don't go out.
-    after(() => sendBookingEmails(booking.id).catch((e) => console.error("[email] confirmation failed", e)));
+    after(() => afterBookingSaved(booking.id));
     if (booking.queueTicket && booking.whatsappOptIn) {
       // Ticket message now; the turn alert is queued for later.
       after(async () => {

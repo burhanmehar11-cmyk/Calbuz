@@ -60,7 +60,7 @@ export function bookingIcs(data: BookingWithRelations): string {
     description: [staff ? `With ${staff.name}` : null, `Booking #${booking.code}`, `Change or cancel: ${manageUrl(booking)}`]
       .filter(Boolean)
       .join("\n"),
-    location: business.address ?? service.locationDetail ?? undefined,
+    location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
     url: manageUrl(booking),
     organizerName: business.name,
   });
@@ -92,7 +92,8 @@ function whenRows(data: BookingWithRelations, tz: string): [string, string][] {
     ["When", `${formatDate(booking.startAt, tz)}, ${formatTime(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`],
   ];
   if (staff) rows.push(["With", staff.name]);
-  if (business.address) rows.push(["Where", business.address]);
+  if (booking.meetingUrl) rows.push([booking.meetingProvider === "zoom" ? "Join on Zoom" : "Join on Google Meet", booking.meetingUrl]);
+  else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   if (booking.paymentStatus === "due" && outstanding > 0) {
     rows.push(["Deposit due", `${formatMoney(outstanding, business.currency)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`]);

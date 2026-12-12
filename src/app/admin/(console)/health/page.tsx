@@ -10,6 +10,10 @@ import { mailTransportName } from "@/server/email";
 import { adminEmails, requireStaff } from "@/server/staff";
 import { schedulerStatus } from "@/server/message-jobs";
 import { senderStatus } from "@/server/whatsapp";
+import { db as database } from "@/db";
+import { integrationConnections } from "@/db/schema";
+import { count } from "drizzle-orm";
+import { missingSetup, PROVIDERS } from "@/server/integrations/providers";
 import { Freshness, Panel, Pill, Stat, ago, td, th, type Tone } from "../ui";
 
 export const metadata: Metadata = { title: "System health" };
@@ -25,6 +29,13 @@ async function Health() {
     attentionQueue(now),
     schedulerStatus(now),
   ]);
+  const links = await database
+    .select({ status: integrationConnections.status, n: count() })
+    .from(integrationConnections)
+    .groupBy(integrationConnections.status);
+  const linked = links.reduce((a, r) => a + r.n, 0);
+  const brokenLinks = links.filter((r) => r.status !== "active").reduce((a, r) => a + r.n, 0);
+  const unready = Object.values(PROVIDERS).filter((p) => missingSetup(p).length);
   const sender = senderStatus();
   const n = (key: string, result: string) => counts.find((c) => c.key === key && c.result === result)?.n ?? 0;
   const failedSends = n("messaging.confirmation_email", "failed") + n("messaging.reminder_email", "failed");
@@ -71,6 +82,14 @@ async function Health() {
       last: scheduler.lastRun ? ago(scheduler.lastRun, now) : "never ran",
       next: scheduler.ok ? "—" : "Call /api/cron/messages every minute with CRON_SECRET",
       href: "/admin/queue",
+    },
+    {
+      service: "Calendar and video integrations",
+      tone: brokenLinks ? "warn" : unready.length === 3 ? "neutral" : "good",
+      status: brokenLinks ? "Needs reconnecting" : unready.length === 3 ? "Not configured" : "Healthy",
+      affected: `${linked} connected · ${brokenLinks} broken`,
+      last: "—",
+      next: unready.length ? `Not set up: ${unready.map((p) => p.name).join(", ")} (docs/integrations.md)` : "—",
     },
     { service: "Google sign-in", tone: googleConfigured() ? "good" : "bad", status: googleConfigured() ? "Configured" : "Not configured", affected: `${n("account.login", "failed")} failed sign-ins (24 h)`, last: "—", next: googleConfigured() ? "—" : "Required for admin sign-in", href: "/admin/activity?view=security" },
     { service: "Admin access", tone: adminEmails().size ? "good" : "bad", status: adminEmails().size ? "Configured" : "Missing", affected: `${adminEmails().size} admin address${adminEmails().size === 1 ? "" : "es"}`, last: "—", next: adminEmails().size ? "—" : "Set ADMIN_EMAILS" },

@@ -222,6 +222,8 @@ export async function createFrontDeskBooking(args: {
       dateKeyInZone(start, business.timezone),
       1,
       new Date(),
+      undefined,
+      { calendarBusy: false },
     );
     const capacity = service.kind === "group" ? service.capacity : 1;
     const free = candidates.find((id) => {

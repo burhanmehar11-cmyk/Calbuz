@@ -20,7 +20,7 @@ import { ServiceGrid, type ServiceCardData } from "./service-grid";
 export const metadata: Metadata = { title: "Scheduling" };
 
 const KIND_LABEL = { one_on_one: "One-on-one", group: "Group", package: "Package" } as const;
-const LOCATION_LABEL = { in_person: "In person", google_meet: "Google Meet", phone: "Phone call", custom: "Online" } as const;
+const LOCATION_LABEL = { in_person: "In person", google_meet: "Google Meet", zoom: "Zoom", phone: "Phone call", custom: "Online" } as const;
 
 async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/services">["searchParams"] }) {
   const { business } = await requireBusiness();

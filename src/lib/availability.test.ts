@@ -220,3 +220,38 @@ describe("pickResourceForSlot", () => {
     expect(pickResourceForSlot(input, "not a date")).toEqual({ ok: false });
   });
 });
+
+describe("connected calendar busy times", () => {
+  // 11:00–12:30 Karachi on Monday 14 Dec
+  const meeting = { start: new Date("2026-12-14T06:00:00Z"), end: new Date("2026-12-14T07:30:00Z") };
+  const staffHours = (id: string) => ({ id, hours: weekdays, overrides: [] });
+
+  it("blocks slots that overlap a busy block", () => {
+    const [day] = computeAvailability(base({ busy: [{ staffId: null, allResources: true, ...meeting }] }));
+    const t = times(day);
+    expect(t).toContain("10:00 AM");
+    expect(t).not.toContain("10:30 AM");
+    expect(t).not.toContain("11:00 AM");
+    expect(t).not.toContain("12:00 PM");
+    expect(t).toContain("12:30 PM");
+  });
+
+  it("only blocks the person whose calendar it is", () => {
+    const input = base({ resources: [staffHours("ayesha"), staffHours("bilal")], busy: [{ staffId: "ayesha", ...meeting }] });
+    const [day] = computeAvailability(input);
+    const eleven = day.slots.find((s) => formatTime(new Date(s.start), TZ) === "11:00 AM");
+    expect(eleven?.resourceIds).toEqual(["bilal"]);
+  });
+
+  it("a business-wide calendar blocks everyone", () => {
+    const input = base({ resources: [staffHours("ayesha"), staffHours("bilal")], busy: [{ staffId: null, allResources: true, ...meeting }] });
+    const [day] = computeAvailability(input);
+    expect(times(day)).not.toContain("11:00 AM");
+  });
+
+  it("doesn't count toward the daily limit", () => {
+    const input = base({ service: { ...base().service, maxPerDay: 1 }, busy: [{ staffId: null, allResources: true, ...meeting }] });
+    const [day] = computeAvailability(input);
+    expect(day.slots.length).toBeGreaterThan(0);
+  });
+});

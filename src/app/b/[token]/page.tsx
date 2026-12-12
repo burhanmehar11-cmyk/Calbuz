@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CheckCircle2, Hourglass, MapPin, XCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
@@ -138,6 +138,11 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
 
       {!cancelled ? (
         <div className="mt-6 space-y-3">
+          {booking.meetingUrl && !past ? (
+            <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="btn-primary w-full" data-testid="join-meeting">
+              <Video size={18} /> Join on {booking.meetingProvider === "zoom" ? "Zoom" : "Google Meet"}
+            </a>
+          ) : null}
           {messageBusiness ? (
             <a href={messageBusiness} target="_blank" rel="noopener noreferrer" className="btn-whatsapp w-full">
               <WhatsAppIcon /> Message {business.name} on WhatsApp

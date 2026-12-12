@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import type { AvailabilityInput, ResourceInput } from "@/lib/availability";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
+import { externalBusy } from "./integrations/sync";
 
 /** Active staff who can perform a service (empty list = business has no staff). */
 export async function staffForService(db: Db, businessId: string, serviceId: string) {
@@ -40,6 +41,8 @@ export async function loadAvailabilityInput(
   days: number,
   now: Date,
   onlyStaffId?: string | null,
+  /** Busy times from connected calendars block slots (online booking). The front desk can book over them. */
+  opts: { calendarBusy?: boolean } = {},
 ): Promise<AvailabilityInput> {
   const tz = business.timezone;
   const toDate = addDaysToKey(fromDate, days);
@@ -50,7 +53,7 @@ export async function loadAvailabilityInput(
   const allPeople = await staffForService(db, business.id, service.id);
   const people = onlyStaffId ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
 
-  const [hours, overrides, closed, existing] = await Promise.all([
+  const [hours, overrides, closed, existing, busy] = await Promise.all([
     db.select().from(weeklyHours).where(eq(weeklyHours.businessId, business.id)),
     db
       .select()
@@ -92,6 +95,7 @@ export async function loadAvailabilityInput(
           gte(bookings.endAt, rangeStart),
         ),
       ),
+    opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business.id, rangeStart, rangeEnd),
   ]);
 
   const resources: ResourceInput[] =
@@ -128,6 +132,7 @@ export async function loadAvailabilityInput(
     closedDates: closed.map((c) => c.date),
     resources,
     bookings: existing,
+    busy,
     now,
     fromDate,
     days,

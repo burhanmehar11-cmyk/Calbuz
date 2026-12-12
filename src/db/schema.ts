@@ -29,6 +29,7 @@ export const locationKindEnum = pgEnum("location_kind", [
   "google_meet",
   "phone",
   "custom",
+  "zoom",
 ]);
 
 export const bookingStatusEnum = pgEnum("booking_status", [
@@ -344,6 +345,13 @@ export const bookings = pgTable(
     queueCompletedAt: timestamp("queue_completed_at", { withTimezone: true }),
     /** The patient ticked "send me WhatsApp updates" (unchecked by default). */
     whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
+    // Integrations (see src/server/integrations)
+    /** Video meeting made for this booking: "zoom" or "google_meet". */
+    meetingProvider: text("meeting_provider"),
+    meetingUrl: text("meeting_url"),
+    meetingExternalId: text("meeting_external_id"),
+    /** When calendar events and the meeting were made; null = still to do (the reminders job retries). */
+    integrationsSyncedAt: timestamp("integrations_synced_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   },
@@ -576,3 +584,76 @@ export type ClinicQueue = typeof clinicQueues.$inferSelect;
 export type MessageJob = typeof messageJobs.$inferSelect;
 export type MessageJobKind = (typeof messageJobKindEnum.enumValues)[number];
 export type QueueStatus = (typeof queueStatusEnum.enumValues)[number];
+
+/* ---------- Integrations: connected calendars, video and payment accounts ---------- */
+
+export const integrationProviderEnum = pgEnum("integration_provider", [
+  "google_calendar",
+  "outlook_calendar",
+  "zoom",
+  "stripe",
+  "paypal",
+]);
+
+/**
+ * One connected account. Tokens are sealed with INTEGRATIONS_KEY (AES-256-GCM)
+ * and never leave the server. staff_id says whose calendar it is; null means
+ * the whole business (it blocks every bookable person).
+ */
+export const integrationConnections = pgTable(
+  "integration_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    provider: integrationProviderEnum("provider").notNull(),
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
+    /** The connected account's email or name, shown to the owner. */
+    accountLabel: text("account_label"),
+    externalAccountId: text("external_account_id").notNull(),
+    accessTokenEnc: text("access_token_enc"),
+    refreshTokenEnc: text("refresh_token_enc"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    scopes: text("scopes"),
+    /** Calendars: { checkConflicts, addEvents }. */
+    settings: jsonb("settings").$type<IntegrationSettings>().notNull().default({}),
+    /** "active", or "error" when it needs reconnecting. */
+    status: text("status").notNull().default("active"),
+    lastError: text("last_error"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("integration_connections_account_idx").on(t.businessId, t.provider, t.externalAccountId),
+    index("integration_connections_business_idx").on(t.businessId),
+  ],
+);
+
+export interface IntegrationSettings {
+  /** Calendars: busy times block online booking slots (default on). */
+  checkConflicts?: boolean;
+  /** Calendars: confirmed bookings are added as events (default on). */
+  addEvents?: boolean;
+}
+
+/** A calendar event made for a booking, so a cancellation can remove it. */
+export const bookingCalendarEvents = pgTable(
+  "booking_calendar_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => integrationConnections.id, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("booking_calendar_events_idx").on(t.bookingId, t.connectionId)],
+);
+
+export type IntegrationConnection = typeof integrationConnections.$inferSelect;
+export type IntegrationProvider = (typeof integrationProviderEnum.enumValues)[number];

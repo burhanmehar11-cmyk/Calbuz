@@ -1,4 +1,4 @@
-import { Banknote, Check, Clock, MessageCircle, Phone, UserX, X } from "lucide-react";
+import { Banknote, Check, Clock, MessageCircle, Phone, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
@@ -108,6 +108,11 @@ export function BookingCard({
               </span>
             ) : null}
             {booking.clientConfirmedAt ? <span className="badge bg-success/10 text-success">Client confirmed</span> : null}
+            {booking.meetingUrl && !cancelled ? (
+              <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="badge bg-tint text-brand hover:underline">
+                <Video size={11} /> {booking.meetingProvider === "zoom" ? "Zoom" : "Meet"} link
+              </a>
+            ) : null}
           </div>
           {booking.answers && Object.keys(booking.answers).length > 0 ? (
             <dl className="mt-2 space-y-1 rounded-[8px] bg-canvas px-2.5 py-1.5 text-sm">

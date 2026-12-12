@@ -31,7 +31,7 @@ import { requireBusiness } from "@/server/auth";
 import { recordEventSafe } from "@/server/activity";
 import { BookingError, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
 import { after } from "next/server";
-import { sendBookingEmails } from "@/server/email";
+import { afterBookingCancelled, afterBookingSaved } from "@/server/booking-hooks";
 import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
 
@@ -96,7 +96,7 @@ export async function approveBooking(bookingId: string) {
   });
   if (!approved) return refresh();
   await recordBookingEvent(approved, "booking.approved", { type: "user", id: business.ownerId });
-  after(() => sendBookingEmails(approved.id).catch((e) => console.error("[email] approval confirmation failed", e)));
+  after(() => afterBookingSaved(approved.id));
   if (approved.queueTicket) {
     await recordQueueEvent(approved, "queue.ticket_issued", business.ownerId, { ticket: approved.queueTicket, source: "approval" });
     if (approved.whatsappOptIn) {
@@ -123,6 +123,7 @@ export async function cancelOwnedBooking(bookingId: string) {
     });
     await touchLineOf(booking);
     if (booking.queueDate) after(() => afterLineChange(booking));
+    after(() => afterBookingCancelled(booking.id));
   }
   refresh();
 }
@@ -179,7 +180,7 @@ export async function createWalkIn(_: ActionState, fd: FormData): Promise<Action
     });
     bookingId = booking.id;
     // The client's confirmation email (with calendar file), when they gave an address.
-    if (email) after(() => sendBookingEmails(booking.id).catch((e) => console.error("[email] walk-in confirmation failed", e)));
+    after(() => afterBookingSaved(booking.id));
     if (booking.queueTicket && booking.whatsappOptIn) {
       after(async () => {
         await scheduleForConfirmed(booking.id);
@@ -207,7 +208,7 @@ const serviceSchema = z.object({
   bufferBeforeMinutes: z.coerce.number().int().min(0).max(240).default(0),
   bufferAfterMinutes: z.coerce.number().int().min(0).max(240).default(0),
   maxPerDay: z.string().optional(),
-  locationKind: z.enum(["in_person", "google_meet", "phone", "custom"]).default("in_person"),
+  locationKind: z.enum(["in_person", "google_meet", "zoom", "phone", "custom"]).default("in_person"),
   locationDetail: z.string().trim().max(200).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#3B35E1"),
   questions: z.string().optional(),

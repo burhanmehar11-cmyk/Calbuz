@@ -44,6 +44,19 @@ export interface ExistingBooking {
   bufferAfterMinutes?: number;
 }
 
+/**
+ * Time a connected calendar shows as busy. It blocks slots like a booking
+ * but is not counted as one (daily limits, least-busy pick).
+ */
+export interface BusyBlock {
+  /** Whose calendar; ignored when allResources is set. */
+  staffId: string | null;
+  /** A business-wide calendar: blocks every bookable person. */
+  allResources?: boolean;
+  start: Date;
+  end: Date;
+}
+
 export interface ServiceRules {
   id: string;
   durationMinutes: number;
@@ -70,6 +83,8 @@ export interface AvailabilityInput {
   closedDates: Iterable<string>;
   resources: ResourceInput[];
   bookings: ExistingBooking[];
+  /** Busy times from connected calendars. */
+  busy?: BusyBlock[];
   now: Date;
   fromDate: string;
   days: number;
@@ -184,6 +199,14 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
     const list = bookingsByResource.get(b.staffId) ?? [];
     list.push(b);
     bookingsByResource.set(b.staffId, list);
+  }
+  for (const b of input.busy ?? []) {
+    const targets = b.allResources ? input.resources.map((r) => r.id) : [b.staffId];
+    for (const id of targets) {
+      const list = bookingsByResource.get(id) ?? [];
+      list.push({ staffId: id, serviceId: "__calendar_busy__", start: b.start, end: b.end });
+      bookingsByResource.set(id, list);
+    }
   }
 
   const result: DayAvailability[] = [];

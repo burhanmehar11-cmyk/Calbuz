@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { saveService } from "../actions";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
@@ -22,7 +23,7 @@ export interface ServiceFormValues {
   maxPerDay: string;
   requiresApproval: boolean;
   active: boolean;
-  locationKind: "in_person" | "google_meet" | "phone" | "custom";
+  locationKind: "in_person" | "google_meet" | "zoom" | "phone" | "custom";
   locationDetail: string;
   color: string;
   staffIds: string[];
@@ -180,6 +181,7 @@ export function ServiceForm({
                 <option value="in_person">At your place</option>
                 <option value="phone">Phone call</option>
                 <option value="google_meet">Google Meet</option>
+                <option value="zoom">Zoom</option>
                 <option value="custom">Other</option>
               </select>
             </div>
@@ -188,6 +190,11 @@ export function ServiceForm({
               <input className="field" id="locationDetail" name="locationDetail" defaultValue={initial.locationDetail} />
             </div>
           </div>
+          <p className="hint -mt-2">
+            Zoom and Google Meet: each booking gets its own link once Zoom or Google Calendar is connected in{" "}
+            <Link className="font-semibold text-brand" href="/app/integrations">Integrations</Link>. For Google Meet you can paste one fixed link
+            under details instead.
+          </p>
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="label" htmlFor="bufferBeforeMinutes">Gap before</label>
