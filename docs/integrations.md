@@ -75,7 +75,7 @@ ZOOM_CLIENT_SECRET=
    - `email`
 
    None of these needs admin consent for personal accounts. Some work or school tenants require their admin to approve the app.
-5. Optional: under **Branding & properties**, add a publisher domain so users don't see "unverified".
+5. Optional, and only with a domain of your own: under **Branding & properties**, set a publisher domain and add a Microsoft AI Cloud Partner Program (MPN) ID, so users don't see "unverified". Microsoft refuses `onmicrosoft.com` domains, and the domain must be DNS-verified in your directory, so `calbuz.vercel.app` can't be used. Without it, users see "unverified" on the consent screen but can still connect. Some organisations need their IT admin to approve the app once.
 
 ## Zoom
 
