@@ -217,6 +217,9 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                 </div>
                 <h3 className="mt-4 font-bold text-ink">{a.name}</h3>
                 <p className="mt-1 flex-1 text-sm leading-relaxed text-muted">{a.body}</p>
+                {a.provider === "zoom" && (
+                  <Link href="/integrations/zoom" className="mt-2 text-sm font-semibold text-brand">Zoom setup guide</Link>
+                )}
                 {a.note ? <p className="mt-2 text-sm text-muted">{a.note}</p> : null}
                 {a.href ? (
                   <Link href={a.href} className="btn-secondary btn-sm mt-4 self-start">

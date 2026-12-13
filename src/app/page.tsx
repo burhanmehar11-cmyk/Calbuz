@@ -180,6 +180,8 @@ const FOOTER = [
       ["Log in", "/login"],
       ["Example booking page", "/glow-salon"],
       ["FAQ", "#faq"],
+      ["Support", "/support"],
+      ["Zoom guide", "/integrations/zoom"],
     ],
   },
 ];

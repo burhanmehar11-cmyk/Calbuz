@@ -5,11 +5,12 @@ export default function LegalLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-5 py-4">
           <Link href="/" aria-label="CalBuz home">
             <Logo size={28} />
           </Link>
-          <nav className="flex gap-5 text-sm font-bold text-muted" aria-label="Legal">
+          <nav className="flex flex-wrap gap-4 text-sm font-bold text-muted" aria-label="Help and policies">
+            <Link href="/support" className="hover:text-brand">Support</Link>
             <Link href="/privacy" className="hover:text-brand">Privacy</Link>
             <Link href="/terms" className="hover:text-brand">Terms</Link>
             <Link href="/refunds" className="hover:text-brand">Refunds</Link>
