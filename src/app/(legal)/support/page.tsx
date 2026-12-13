@@ -4,6 +4,7 @@ import { CalendarDays, Video } from "lucide-react";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/support" },
   title: "Support",
   description: "Get help with CalBuz bookings, Zoom meetings and account access.",
 };

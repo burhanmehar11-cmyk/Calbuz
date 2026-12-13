@@ -35,6 +35,14 @@ import { RevealOnScroll } from "@/components/landing/reveal";
 import { RotatingWords } from "@/components/landing/rotating-words";
 import { SiteNav } from "@/components/landing/site-nav";
 import { TimezoneDemo } from "@/components/landing/timezone-demo";
+import { JsonLd } from "@/components/landing/json-ld";
+import { pageMetadata, siteUrl } from "@/lib/seo";
+
+export const metadata = pageMetadata(
+  "/",
+  "CalBuz | Free Online Appointment Scheduling Software",
+  "Create a free booking page for your business. Let clients book appointments in their time zone, get email reminders and pay deposits on eligible plans.",
+);
 
 const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
 
@@ -158,18 +166,19 @@ const FOOTER = [
   {
     h: "Product",
     l: [
-      ["How it works", "#how"],
+      ["How CalBuz works", "/help/how-calbuz-works"],
       ["Features", "#features"],
       ["Time zones", "#timezones"],
-      ["Pricing", "#pricing"],
+      ["Pricing", "/pricing"],
+      ["Scheduling guides", "/help"],
     ],
   },
   {
     h: "Who it's for",
     l: [
-      ["Salons and spas", "#who"],
+      ["Salons and spas", "/help/salon-booking-system"],
       ["Clinics and therapy", "#who"],
-      ["Tutors", "#who"],
+      ["Tutors", "/help/online-tutoring-schedule"],
       ["Coaches", "#who"],
     ],
   },
@@ -189,6 +198,17 @@ const FOOTER = [
 export default function Home() {
   return (
     <div className="theme-light min-h-screen overflow-x-clip bg-white">
+      <JsonLd data={{
+        "@graph": [
+          { "@type": "WebSite", name: "CalBuz", url: siteUrl("/") },
+          { "@type": "Organization", name: "CalBuz", url: siteUrl("/"), logo: siteUrl("/icon.svg") },
+          {
+            "@type": "WebApplication", name: "CalBuz", url: siteUrl("/"),
+            applicationCategory: "BusinessApplication", operatingSystem: "Web",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: siteUrl("/pricing") },
+          },
+        ],
+      }} />
       <RevealOnScroll />
 
       <a
@@ -223,8 +243,8 @@ export default function Home() {
                 </span>
               </h1>
               <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-muted [animation-delay:160ms] sm:text-xl">
-                One link where clients pick a time, answer your questions, pay a deposit and get reminded, in their
-                own time zone and language. You just show up.
+                CalBuz is a free appointment scheduling app for service businesses. Share one link so clients can
+                pick a time in their own time zone and get email reminders.
               </p>
               <div className="mt-8 flex animate-fade-up flex-col gap-3 [animation-delay:240ms] sm:flex-row">
                 <Link
@@ -588,9 +608,12 @@ export default function Home() {
             <div data-reveal>
               <p className="eyebrow text-brand">FAQ</p>
               <h2 className="section-title text-ink">Questions, answered</h2>
-              <p className="mt-4 text-lg text-muted">
-                Something else? Sign up and look around. It&rsquo;s free and there&rsquo;s no card to enter.
-              </p>
+              <nav aria-label="Popular scheduling guides" className="mt-6 grid gap-3 text-base font-semibold text-brand [&_a:hover]:underline">
+                <Link href="/help/appointment-scheduling-website">Add scheduling to your website →</Link>
+                <Link href="/help/calendar-sync">Prevent double bookings →</Link>
+                <Link href="/help/appointment-reminder-messages">Get appointment reminder templates →</Link>
+                <Link href="/help">Browse all scheduling guides →</Link>
+              </nav>
             </div>
             <div data-reveal style={delay(100)} className="divide-y divide-line border-y border-line">
               {FAQS.map((f) => (
@@ -653,6 +676,10 @@ export default function Home() {
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
               Online booking for appointment businesses, in every country, currency and time zone.
             </p>
+            <nav aria-label="Compare scheduling apps" className="mt-4 grid gap-2 text-sm text-muted">
+              <Link href="/help/calendly-alternative" className="hover:text-brand">Calendly alternative</Link>
+              <Link href="/help/tidycal-alternative" className="hover:text-brand">TidyCal alternative</Link>
+            </nav>
           </div>
           {FOOTER.map((col) => (
             <nav key={col.h} aria-label={col.h}>

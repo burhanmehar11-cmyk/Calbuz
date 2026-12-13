@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import { GoogleSignIn } from "../google-button";
 import { SignupForm } from "./signup-form";
 import { SignedInRedirect } from "../signed-in-redirect";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata = pageMetadata("/signup", "Create a free account", "Set up your free CalBuz booking page, add services and start accepting appointments online.");
 
 export default function SignupPage(props: PageProps<"/signup">) {
   return (

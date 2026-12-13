@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/integrations/zoom" },
   title: "Zoom integration guide",
   description: "Connect Zoom to CalBuz, set up online appointments, find meeting links and remove access.",
 };

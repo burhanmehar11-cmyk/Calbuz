@@ -4,6 +4,7 @@ import { LEGAL } from "@/lib/legal";
 import { Contact } from "../contact";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy policy",
   description: "What CalBuz collects, why, who it is shared with and the choices you have.",
 };

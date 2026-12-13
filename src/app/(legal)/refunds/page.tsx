@@ -4,6 +4,7 @@ import { LEGAL } from "@/lib/legal";
 import { Contact } from "../contact";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/refunds" },
   title: "Refund policy",
   description: `CalBuz paid plans can be refunded in full within ${LEGAL.refundDays} days. How to cancel and ask for a refund.`,
 };

@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/seo";
 import type { Metadata, Viewport } from "next";
 import { DM_Mono, DM_Sans, Noto_Naskh_Arabic } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -23,7 +24,7 @@ const naskh = Noto_Naskh_Arabic({
 
 export const metadata: Metadata = {
   // Absolute links in link previews (Open Graph images) use the public address.
-  metadataBase: new URL(process.env.APP_URL?.trim() || "https://calbuz.vercel.app"),
+  metadataBase: new URL(siteOrigin),
   title: { default: "CalBuz: bookings that buzz", template: "%s · CalBuz" },
   description:
     "Online booking for salons, clinics, tutors and coaches worldwide. Clients book in their own time zone, with reminders, deposits and no-show tracking.",
