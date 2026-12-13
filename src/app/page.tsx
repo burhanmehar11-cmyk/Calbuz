@@ -1,3 +1,4 @@
+import { PROVIDERS, missingSetup } from "@/server/integrations/providers";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
@@ -121,9 +122,9 @@ const INTEGRATIONS = [
   { name: "WhatsApp", live: true },
   { name: "Email + calendar invites", live: true },
   { name: "Your website", live: true },
-  { name: "Google Calendar", live: false },
-  { name: "Outlook", live: false },
-  { name: "Zoom", live: false },
+  { name: "Google Calendar", live: missingSetup(PROVIDERS.google_calendar).length === 0, unavailable: "Setup required" },
+  { name: "Outlook", live: missingSetup(PROVIDERS.outlook_calendar).length === 0, unavailable: "Setup required" },
+  { name: "Zoom", live: missingSetup(PROVIDERS.zoom).length === 0, unavailable: "Setup required" },
   { name: "Stripe", live: false },
   { name: "PayPal", live: false },
 ];
@@ -567,6 +568,10 @@ export default function Home() {
               <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink sm:text-[30px]">
                 Works with the tools you already use
               </h2>
+              <p className="mx-auto mt-3 max-w-xl text-muted">
+                Free includes one Google or Outlook calendar. Connect Google Calendar to generate Meet links.
+                Zoom and website embeds require Pro. <Link className="font-semibold text-brand" href="/help/calendar-sync">Calendar setup guide →</Link>
+              </p>
               <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
                 {INTEGRATIONS.map((x) => (
                   <li
@@ -579,7 +584,7 @@ export default function Home() {
                     {x.name}
                     {x.live ? null : (
                       <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                        Coming
+                        {x.unavailable ?? "Coming"}
                       </span>
                     )}
                   </li>
