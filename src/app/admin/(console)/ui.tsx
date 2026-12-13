@@ -173,11 +173,11 @@ export function Freshness({ now }: { now: Date }) {
 }
 
 /** Preset range chips. Keeps the other filters through `keep`. */
-export function RangeChips({ range, base, keep = "" }: { range: ReportRange; base: string; keep?: string }) {
+export function RangeChips({ range, base, keep = "", allTime = false }: { range: ReportRange; base: string; keep?: string; allTime?: boolean }) {
   return (
     <nav aria-label="Date range" className="flex flex-wrap items-center gap-1.5">
       {RANGE_PRESETS.map((p) => {
-        const active = range.preset === p.id;
+        const active = !allTime && range.preset === p.id;
         return (
           <Link
             key={p.id}
@@ -191,7 +191,7 @@ export function RangeChips({ range, base, keep = "" }: { range: ReportRange; bas
           </Link>
         );
       })}
-      <span className="ml-1 font-mono text-[12px] text-muted">{range.label} · UTC</span>
+      <span className="ml-1 font-mono text-[12px] text-muted">{allTime ? "All dates" : range.label} · UTC</span>
     </nav>
   );
 }

@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <article>
       <h1>Privacy policy</h1>
-      <p className="text-muted">Last updated {LEGAL.updated}</p>
+      <p className="text-muted">Last updated 13 December 2026</p>
 
       <p>
         CalBuz is an online booking service. Businesses (&ldquo;owners&rdquo;) use it to publish a booking page, and
@@ -37,6 +37,9 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <h3>When an owner creates an account</h3>
       <ul>
+        <li>If you upload a business logo, we resize it for display on public booking pages. You can replace or remove it in Business settings.</li>
+        <li>We record the campaign source or referring website, when available, to understand how people discover CalBuz. We keep this label with your account.</li>
+        <li>We use IP addresses from successful sign-ins to identify shared networks and investigate abuse. Only platform owners can review these matches. A shared connection alone does not establish account misuse.</li>
         <li>Name, email address and a password (stored only as a salted scrypt hash, never in plain text).</li>
         <li>
           If you choose <strong>Continue with Google</strong>: your name, email address, whether Google has verified
@@ -77,6 +80,9 @@ export default function PrivacyPage() {
       </ul>
       <h3>Stored on your device</h3>
       <ul>
+        <li>
+          <code>calbuz_source</code> remembers a campaign label or referring domain for up to 30 days and is cleared at sign-in. It does not store the full referring URL.
+        </li>
         <li>
           <code>calbuz_session</code>: a cookie that keeps an owner signed in until they log out (it is renewed while they use CalBuz, and ends after 400 days without a visit). Only a hash of it is
           stored on our side.
@@ -158,6 +164,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Account and business data: while the account exists.</li>
         <li>Bookings and client records: while the business&rsquo;s account exists, unless the business deletes them sooner.</li>
+        <li>Sign-in IP addresses are visible for up to 30 days after the last use per account and removed at the next daily cleanup.</li>
         <li>Sign-in sessions: until you log out, or 400 days after your last visit.</li>
       </ul>
       <p>When an account is deleted, its business, services, bookings and client records are deleted with it.</p>

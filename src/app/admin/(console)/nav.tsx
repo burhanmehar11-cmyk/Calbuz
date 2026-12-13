@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CreditCard,
   Layers,
+  Network,
   LayoutGrid,
   MonitorCheck,
   Settings,
@@ -20,8 +21,6 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string;
-  /** Present when the page isn't built yet: shown, not clickable, with the reason. */
-  disabledReason?: string;
 }
 export interface NavGroup {
   label: string;
@@ -34,6 +33,7 @@ const ICONS: Record<string, LucideIcon> = {
   bookings: CalendarDays,
   queue: Ticket,
   plans: Layers,
+  networks: Network,
   billing: CreditCard,
   activity: Activity,
   health: MonitorCheck,
@@ -52,21 +52,6 @@ export function AdminNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigat
             {g.items.map((item) => {
               const Icon = ICONS[item.icon] ?? LayoutGrid;
               const active = item.href === "/admin" ? path === "/admin" : path.startsWith(item.href);
-              if (item.disabledReason) {
-                return (
-                  <li key={item.href}>
-                    <span
-                      aria-disabled="true"
-                      title={item.disabledReason}
-                      className="flex cursor-not-allowed items-center gap-3 rounded-[12px] px-3 py-2 text-[15px] text-muted/60"
-                    >
-                      <Icon size={18} aria-hidden />
-                      {item.label}
-                      <span className="ml-auto rounded-[6px] bg-line/70 px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted">Next</span>
-                    </span>
-                  </li>
-                );
-              }
               return (
                 <li key={item.href}>
                   <Link

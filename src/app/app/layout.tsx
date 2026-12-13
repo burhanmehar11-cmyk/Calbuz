@@ -25,6 +25,7 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
         userName={user.name}
         userEmail={user.email}
         businessName={business.name}
+        logoId={business.logoId}
         bookingUrl={appUrl(path)}
         bookingPath={path}
       />

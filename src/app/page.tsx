@@ -1,3 +1,4 @@
+import { requestTrial } from "@/app/(auth)/actions";
 import { PROVIDERS, missingSetup } from "@/server/integrations/providers";
 import type { CSSProperties } from "react";
 import Link from "next/link";
@@ -252,10 +253,14 @@ export default function Home() {
                 >
                   Sign up free <ArrowRight size={18} />
                 </Link>
-                <Link href="/glow-salon" className="btn-secondary h-13 px-7 text-[17px]">
-                  See a live booking page
-                </Link>
+                <form action={requestTrial}>
+                  <button className="btn-secondary h-13 w-full px-6 text-[17px]">Try Pro free for 14 days</button>
+                </form>
               </div>
+              <p className="mt-3 text-sm text-muted">
+                No card required. After the trial, you return to Free unless you subscribe.{" "}
+                <Link href="/glow-salon" className="font-semibold text-brand hover:underline">See a live booking page →</Link>
+              </p>
               <div className="mt-8 flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:320ms]">
                 <AvatarStack names={["aisha", "james", "sophie", "nadia", "claire"]} size={40} />
                 <p className="min-w-[10rem] flex-1 text-sm leading-snug text-muted">

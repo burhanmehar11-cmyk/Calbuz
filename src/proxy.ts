@@ -1,3 +1,4 @@
+import { entrySource, SOURCE_COOKIE } from "@/lib/acquisition";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, bookings, singleUseLinks } from "@/db/schema";
@@ -78,6 +79,19 @@ export async function proxy(request: NextRequest) {
     canonical.search = request.nextUrl.search;
     return NextResponse.redirect(canonical, 303);
   }
+  if (/^\/(?:login|signup|pricing|blog|help|integrations|support|about|terms|privacy|refunds)?(?:\/.*)?$/.test(path)
+    && request.method === "GET" && !request.cookies.has(COOKIE)
+    && !request.headers.has("next-router-prefetch") && !request.headers.has("rsc")
+    && request.headers.get("sec-fetch-dest") !== "iframe") {
+    const res = NextResponse.next();
+    const source = entrySource(request.nextUrl, request.headers.get("referer"));
+    if (source && !request.cookies.has(SOURCE_COOKIE)) {
+      res.cookies.set(SOURCE_COOKIE, source, {path:"/", httpOnly:true, sameSite:"lax",
+        secure:process.env.NODE_ENV === "production", maxAge:30*86400});
+      res.headers.set("Cache-Control", "private, no-store");
+    }
+    return res;
+  }
   if (path === "/") return NextResponse.next();
   if (!/^\/(app|admin|onboarding)(\/|$)/.test(path))
     return /^(iframe|frame|object|embed)$/.test(request.headers.get("sec-fetch-dest") ?? "")
@@ -111,6 +125,7 @@ export const config = {
         { type: "host", value: "(localhost|127\\.0\\.0\\.1|calbuz\\.com|www\\.calbuz\\.com|.*\\.vercel\\.app)" },
       ],
     },
+    "/login", "/signup", "/pricing", "/blog/:path*", "/help/:path*", "/integrations/:path*", "/support", "/about", "/terms", "/privacy", "/refunds",
     "/app/:path*",
     "/onboarding/:path*",
     "/admin/:path*",

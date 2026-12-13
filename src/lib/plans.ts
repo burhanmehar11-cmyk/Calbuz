@@ -13,6 +13,7 @@ export const PLANS = [
       "Email confirmations and reminders",
       "WhatsApp links and reminder queue",
       "Custom questions and one-time links",
+      "Business logo on your booking page",
       "Small CalBuz badge",
     ],
   },

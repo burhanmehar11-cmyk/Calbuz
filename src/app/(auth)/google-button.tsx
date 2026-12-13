@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { GoogleLink, GoogleLinkView } from "./google-link";
+import { GoogleLink } from "./google-link";
 import { OAuthError } from "./oauth-error";
 
 /** "Continue with Google" and the "or" divider. Hidden until Google keys are set. */
@@ -10,7 +10,7 @@ export function GoogleSignIn() {
       <Suspense fallback={null}>
         <OAuthError />
       </Suspense>
-      <Suspense fallback={<GoogleLinkView href="/api/auth/google/start" />}>
+      <Suspense fallback={<div className="h-12" />}>
         <GoogleLink />
       </Suspense>
       <div className="my-6 flex items-center gap-3 text-sm text-muted" role="separator">

@@ -1,13 +1,11 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { businesses } from "@/db/schema";
-import { db } from "@/db";
+import { beginTrial } from "@/server/trial";
 import { revalidatePath, refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireBusiness } from "@/server/auth";
+import { getCurrentSession, requireBusiness } from "@/server/auth";
 import { adminEmails } from "@/server/staff";
 import { billingPortal, startPlanCheckout, type CheckoutResult } from "@/server/billing";
 
@@ -38,9 +36,9 @@ export async function openBillingPortal(): Promise<void> {
 
 /** A single card-free trial per workspace. Never change Paddle subscription state. */
 export async function startTrial() {
-  const { business, user } = await requireBusiness();
-  await db.update(businesses).set({ trialEndsAt: sql`now() + interval '336 hours'` })
-    .where(and(eq(businesses.id, business.id), eq(businesses.ownerId, user.id),
-      eq(businesses.plan, "free"), isNull(businesses.paddleSubscriptionId), isNull(businesses.trialEndsAt)));
+  const current = await getCurrentSession();
+  if (!current) redirect("/login");
+  const destination = await beginTrial(current.user.id, current.session.id);
+  if (destination === "/onboarding") redirect(destination);
   revalidatePath("/app", "layout");
 }

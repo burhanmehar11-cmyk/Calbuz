@@ -36,7 +36,7 @@ export function parseRange(sp: { range?: unknown; from?: unknown; to?: unknown }
 
   if (sp.range === "custom" && isDateKey(sp.from) && isDateKey(sp.to) && diffDays(sp.from, sp.to) >= 0) {
     preset = "custom";
-    firstDay = sp.from;
+    firstDay = sp.from > today ? today : sp.from;
     // At most a year, and never past today.
     lastDay = diffDays(sp.to, today) < 0 ? today : sp.to;
     if (diffDays(firstDay, lastDay) > 365) firstDay = addDaysToKey(lastDay, -365);

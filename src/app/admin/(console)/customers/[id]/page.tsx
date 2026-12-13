@@ -14,8 +14,12 @@ import { mailTransportName } from "@/server/email";
 import { appUrl } from "@/server/messages";
 import { requireStaff } from "@/server/staff";
 import { ActivityTable } from "../../activity-table";
-import { KV, Mono, NextPage, NotConnected, Panel, Pill, ago, localTime, td, th, utc, utcDay } from "../../ui";
-import { NoteForm, RevealEmail } from "../forms";
+import { KV, Mono, NextPage, Panel, Pill, ago, localTime, td, th, utc, utcDay } from "../../ui";
+import { connectionsFor } from "@/server/integrations/sync";
+import { calendarProvider, enabledConnections, onTrial } from "@/lib/access";
+import { PLAN_NAME } from "@/server/billing/paddle";
+import { PlanEditor } from "../../plans/editor";
+import { NoteForm } from "../forms";
 
 export const metadata: Metadata = { title: "Workspace" };
 
@@ -54,6 +58,8 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
   if (!data) notFound();
   const { business, owner, people, services, statusCounts, firsts, hasHours, notes } = data;
   const role = ctx.staff.role;
+  const connections = tab === "summary" ? enabledConnections(business, await connectionsFor(id)) : [];
+  const calendar = connections.filter(c => c.status === "active" && calendarProvider(c.provider));
   const liveServices = services.filter((s) => s.active).length;
   const total = Object.values(statusCounts).reduce<number>((a, b) => a + (b ?? 0), 0);
   const pending = statusCounts.pending_approval ?? 0;
@@ -91,7 +97,7 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel>
             <div className="flex items-center gap-3 border-b border-line pb-4 pt-5">
-              <BusinessAvatar name={business.name} size={52} />
+              <BusinessAvatar name={business.name} logoId={business.logoId} size={52} />
               <div>
                 <p className="text-lg font-bold">{business.name}</p>
                 <p className="font-mono text-[13px] text-muted">
@@ -102,12 +108,14 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
             <KV
               rows={[
                 ["Booking link", <Mono key="l">/{business.slug}</Mono>],
-                ["Owner", owner ? (roleCan(role, "customers.reveal") ? <RevealEmail key="o" userId={owner.id} masked={maskEmail(owner.email)} /> : <Mono key="o">{maskEmail(owner.email)}</Mono>) : "—"],
+                ["Owner", owner ? (roleCan(role, "customers.reveal") ? <Link key="o" className="text-brand" href={`/admin/customers/users/${owner.id}`}>{owner.email}</Link> : <Mono key="o">{maskEmail(owner.email)}</Mono>) : "—"],
+                ["Signup source", owner?.signupSource ?? "Unknown"],
+                ["Access", <Link key="plan" className="font-bold text-brand" href={`/admin/customers/${id}?tab=plan`}>{onTrial(business)?"Pro trial":PLAN_NAME[business.plan]} →</Link>],
                 ["Owner sign-in", owner?.googleId ? <Pill key="g" tone="good">Google-verified</Pill> : <Pill key="g" tone="neutral">Password</Pill>],
                 ["Country · zone", `${business.country} · ${business.timezone}`],
                 ["Last booking", firsts.lastBookingAt ? `${utc(firsts.lastBookingAt)} UTC` : "never"],
                 ["Bookings · 7 days", <Mono key="b">{firsts.last7d}</Mono>],
-                ["Calendar", <Pill key="c" tone="neutral">Not connected</Pill>],
+                ["Calendar", calendar.length ? calendar.map(c=>c.provider).join(", ") : "No active connection"],
               ]}
             />
             {issues.length ? (
@@ -176,10 +184,13 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
       {tab === "plan" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="Plan">
-            <KV rows={[["Plan value on the workspace", <Mono key="p">{business.plan}</Mono>], ["Purchased version", "—"], ["Overrides and grants", "—"]]} />
-            <p className="mt-3 text-[13px] text-muted">
-              No feature limits are enforced yet: every workspace can use every feature. Versioned plans and the access resolver come in the next stage, so this tab can explain each locked feature.
-            </p>
+            <KV rows={[
+              ["Current access",onTrial(business)?"Pro trial":PLAN_NAME[business.plan]],
+              ["Trial ends",business.trialEndsAt ? utc(business.trialEndsAt) + " UTC" : "No trial"],
+            ]}/>
+            {roleCan(role,"plans.edit") && (business.paddleSubscriptionId && business.subscriptionStatus !== "canceled"
+              ? <p className="mt-4 text-sm text-muted">Paddle manages this subscription. Use Paddle for subscription changes.</p>
+              : <PlanEditor id={business.id} previous={onTrial(business)?"trial":business.plan}/>)}
           </Panel>
           <Panel title="Usage">
             <KV
@@ -197,7 +208,12 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
       {tab === "billing" && roleCan(role, "billing.view") ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="CalBuz subscription">
-            <NotConnected what="Billing provider" why="CalBuz has no checkout or subscription records yet, so there are no invoices, renewals or payment attempts to show." />
+            <KV rows={[
+              ["Plan", onTrial(business)?"Pro trial":PLAN_NAME[business.plan]],
+              ["Paddle status",business.subscriptionStatus ?? "No subscription"],
+              ["Billing interval",business.billingInterval ?? "—"],
+              ["Period ends",utcDay(business.currentPeriodEnd)],
+            ]}/>
           </Panel>
           <Panel title="Host payments">
             <KV rows={[["Recorded by the host, all time", <Mono key="h">{formatMoney(firsts.hostPaid, business.currency)}</Mono>]]} />
@@ -210,7 +226,7 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
 
       {tab === "activity" ? (
         <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-          {roleCan(role, "activity.view") ? <WorkspaceActivity id={id} /> : <Panel title="Activity"><p className="text-sm text-muted">Your role can&rsquo;t view activity.</p></Panel>}
+          {roleCan(role, "activity.view") ? <WorkspaceActivity id={id} contacts={roleCan(role,"customers.reveal")} /> : <Panel title="Activity"><p className="text-sm text-muted">Your role can&rsquo;t view activity.</p></Panel>}
           <Panel title="Support notes">
             {roleCan(role, "notes.write") ? <NoteForm businessId={id} /> : null}
             <ul className="mt-4 space-y-3">
@@ -227,13 +243,14 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
       ) : null}
 
       <p className="mt-5 flex items-center gap-2 text-[13px] text-muted">
-        <ShieldCheck size={15} aria-hidden /> Contact details are masked. Client names, answers and notes are not shown here.
+        <ShieldCheck size={15} aria-hidden /> Booking clients’ contact details and answers stay private.
       </p>
     </>
   );
 }
 
 async function Scheduling({ id, data, cursor }: { id: string; data: NonNullable<Awaited<ReturnType<typeof workspaceDetail>>>; cursor: ReturnType<typeof decodeCursor> }) {
+  const connections = enabledConnections(data.business, await connectionsFor(id));
   const { rows, next } = await listBookings({ businessId: id, basis: "created", cursor });
   const tz = data.business.timezone;
   return (
@@ -243,7 +260,7 @@ async function Scheduling({ id, data, cursor }: { id: string; data: NonNullable<
           <KV rows={(["confirmed", "pending_approval", "cancelled"] as const).map((s) => [s.replace("_", " "), <Mono key={s}>{data.statusCounts[s] ?? 0}</Mono>])} />
         </Panel>
         <Panel title="Calendar and video">
-          <NotConnected what="Calendar sync" why="CalBuz sends .ics files; it doesn't read or write anyone's calendar, so there is nothing to refresh or reconnect." />
+          {connections.length ? <ul>{connections.map(c=><li key={c.id} className="capitalize">{c.provider} · {c.status}</li>)}</ul> : <p className="text-muted">No integrations in use.</p>}
         </Panel>
         <Panel title="Reminders">
           <KV rows={[["Email delivery", mailTransportName() === "smtp" ? <Pill key="e" tone="good">SMTP</Pill> : <Pill key="e" tone="warn">Log only</Pill>], ["WhatsApp", "Click-to-send links"]]} />
@@ -297,11 +314,11 @@ async function Scheduling({ id, data, cursor }: { id: string; data: NonNullable<
   );
 }
 
-async function WorkspaceActivity({ id }: { id: string }) {
+async function WorkspaceActivity({ id, contacts }: { id: string; contacts: boolean }) {
   const { rows, next } = await listEvents({ businessId: id, limit: 15 });
   return (
     <Panel title="Activity" pad={false} action={<Link href={`/admin/activity?workspace=${id}`} className="text-sm font-bold text-brand">All →</Link>}>
-      <ActivityTable rows={rows} showWorkspace={false} />
+      <ActivityTable rows={rows} contacts={contacts} showWorkspace={false} />
       <NextPage href={next ? `/admin/activity?workspace=${id}&cursor=${next}` : null} />
     </Panel>
   );

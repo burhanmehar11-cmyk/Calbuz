@@ -104,7 +104,10 @@ export async function overviewNumbers(range: ReportRange, includeStaff: boolean)
       )
       .groupBy(sql`1`),
     db
-      .select({ paid: sql<number>`count(*) filter (where ${businesses.plan} <> 'free')`.mapWith(Number) })
+      .select({
+        activeTrials: sql<number>`count(*) filter (where ${activeTrial})`.mapWith(Number),
+        subscribers: sql<number>`count(*) filter (where ${businesses.paddleSubscriptionId} is not null and ${businesses.subscriptionStatus} = 'active')`.mapWith(Number),
+      })
       .from(businesses)
       .where(notIn(businesses.id, excluded)),
   ]);
@@ -115,7 +118,8 @@ export async function overviewNumbers(range: ReportRange, includeStaff: boolean)
     bookingsCancelled: bk.cancelled,
     bookingsCreatedPrev: bkPrev.n,
     perDay: new Map(perDay.map((r) => [r.day, r.n])),
-    workspacesOnPaidPlanField: planRows?.paid ?? 0,
+    activeTrials: planRows.activeTrials,
+    subscribers: planRows.subscribers,
     excludedWorkspaces: excluded.length,
   };
 }
@@ -220,11 +224,12 @@ export async function listEvents(f: EventFilters) {
       event: activityEvents,
       businessName: businesses.name,
       actorName: users.name,
+      actorEmail: users.email,
+      signupSource: users.signupSource,
     })
     .from(activityEvents)
     .leftJoin(businesses, eq(businesses.id, activityEvents.businessId))
-    // Names only for staff actors; customers appear by role, not by name.
-    .leftJoin(users, and(eq(activityEvents.actorType, "staff"), sql`${users.id}::text = ${activityEvents.actorId}`))
+    .leftJoin(users, and(inArray(activityEvents.actorType, ["staff","user"]), sql`${users.id}::text = ${activityEvents.actorId}`))
     .where(and(...where))
     .orderBy(desc(activityEvents.occurredAt), desc(activityEvents.id))
     .limit(limit + 1);
@@ -245,6 +250,18 @@ export async function earliestEventAt(): Promise<Date | null> {
 
 /* ---------- Customers ---------- */
 
+const activeTrial = sql`(${businesses.plan} = 'free' and ${businesses.paddleSubscriptionId} is null and ${businesses.trialEndsAt} is not null and ${businesses.trialEndsAt} > now())`;
+
+export async function accessCounts() {
+  const [counts] = await db.select({
+    free:sql<number>`count(*) filter (where ${businesses.plan} = 'free' and not ${activeTrial})`.mapWith(Number),
+    trial:sql<number>`count(*) filter (where ${activeTrial})`.mapWith(Number),
+    starter:sql<number>`count(*) filter (where ${businesses.plan} = 'starter')`.mapWith(Number),
+    business:sql<number>`count(*) filter (where ${businesses.plan} = 'business')`.mapWith(Number),
+  }).from(businesses);
+  return counts;
+}
+
 export async function listWorkspaces(opts: { q?: string; filter?: string; cursor?: { time: Date; id: string } | null }) {
   const q = opts.q?.trim();
   const where: (SQL | undefined)[] = [
@@ -262,6 +279,8 @@ export async function listWorkspaces(opts: { q?: string; filter?: string; cursor
     opts.filter === "no_booking"
       ? sql`not exists (select 1 from ${bookings} b where b.business_id = ${OUTER_BUSINESS_ID} and b.source = 'online')`
       : undefined,
+    opts.filter === "trial" ? activeTrial : opts.filter === "free" ? sql`${businesses.plan} = 'free' and not ${activeTrial}`
+      : opts.filter === "starter" || opts.filter === "business" ? eq(businesses.plan,opts.filter) : undefined,
     opts.filter === "paid_plan_field" ? ne(businesses.plan, "free") : undefined,
     opts.cursor ? sql`(${businesses.createdAt}, ${businesses.id}) < (${opts.cursor.time.toISOString()}::timestamptz, ${opts.cursor.id}::uuid)` : undefined,
   ];
@@ -274,6 +293,10 @@ export async function listWorkspaces(opts: { q?: string; filter?: string; cursor
       plan: businesses.plan,
       country: businesses.country,
       createdAt: businesses.createdAt,
+      trialEndsAt: businesses.trialEndsAt,
+      paddleSubscriptionId: businesses.paddleSubscriptionId,
+      subscriptionStatus: businesses.subscriptionStatus,
+      signupSource: users.signupSource,
       ownerEmail: users.email,
       ownerGoogle: sql<boolean>`${users.googleId} is not null`,
       services: sql<number>`(select count(*) from ${services} s where s.business_id = ${OUTER_BUSINESS_ID} and s.active)`.mapWith(Number),
@@ -298,6 +321,7 @@ export async function listUsers(opts: { q?: string; cursor?: { time: Date; id: s
       id: users.id,
       name: users.name,
       email: users.email,
+      signupSource: users.signupSource,
       google: sql<boolean>`${users.googleId} is not null`,
       createdAt: users.createdAt,
       workspaces: sql<number>`(select count(*) from ${businesses} b where b.owner_id = ${OUTER_USER_ID})`.mapWith(Number),
@@ -339,7 +363,7 @@ export async function workspaceDetail(id: string) {
   const business = await db.query.businesses.findFirst({ where: eq(businesses.id, id) });
   if (!business) return null;
   const [owner, people, svc, statusCounts, firsts, hoursCount, notes] = await Promise.all([
-    db.query.users.findFirst({ where: eq(users.id, business.ownerId), columns: { id: true, name: true, email: true, googleId: true, createdAt: true } }),
+    db.query.users.findFirst({ where: eq(users.id, business.ownerId), columns: { id: true, name: true, email: true, googleId: true, signupSource: true, createdAt: true } }),
     db.select({ id: staff.id, name: staff.name, active: staff.active }).from(staff).where(eq(staff.businessId, id)).orderBy(asc(staff.sortOrder)),
     db
       .select({

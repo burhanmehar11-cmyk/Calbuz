@@ -1,6 +1,12 @@
+import Image from "next/image";
 import type { Business } from "@/db/schema";
 
-export function BusinessAvatar({ name, size = 56 }: { name: string; size?: number }) {
+export function BusinessAvatar({ name, logoId, size = 56 }: { name: string; logoId?: string | null; size?: number }) {
+  if (logoId) return (
+    <Image src={`/api/logos/${logoId}`} unoptimized width={size} height={size} alt={`${name} logo`}
+      className="shrink-0 rounded-[22%] border border-line bg-white object-contain p-0.5"
+      style={{width:size,height:size}}/>
+  );
   const initials = name
     .split(/\s+/)
     .slice(0, 2)
@@ -20,7 +26,7 @@ export function BusinessAvatar({ name, size = 56 }: { name: string; size?: numbe
 export function BusinessHeader({ business, compact = false }: { business: Business; compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <BusinessAvatar name={business.name} size={compact ? 40 : 56} />
+      <BusinessAvatar name={business.name} logoId={business.logoId} size={compact ? 40 : 56} />
       <div className="min-w-0">
         <p className={`${compact ? "text-base" : "text-xl"} truncate font-bold`}>{business.name}</p>
         {business.brandHeadline && <p className="text-sm font-semibold text-brand">{business.brandHeadline}</p>}

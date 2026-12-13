@@ -13,7 +13,9 @@ import { isValidBusinessSlug, slugify } from "@/lib/slug";
 import { dateKeyInZone } from "@/lib/time";
 import { safeNext } from "@/lib/safe-next";
 import { recordEventSafe } from "@/server/activity";
-import { createSession, destroySession, requireUser } from "@/server/auth";
+import { TRIAL_NEXT, trialAuthPath } from "@/lib/trial";
+import { beginTrial, trialExpiry } from "@/server/trial";
+import { signupSource, createSession, destroySession, getCurrentSession, requireUser } from "@/server/auth";
 
 export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
 
@@ -36,9 +38,9 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
 
   const [user] = await db
     .insert(users)
-    .values({ name, email, passwordHash: await hashPassword(password) })
+    .values({ name, email, signupSource: await signupSource(), passwordHash: await hashPassword(password) })
     .returning();
-  await createSession(user.id);
+  const sessionId = await createSession(user.id);
   await recordEventSafe({
     key: "account.signed_up",
     category: "customer",
@@ -48,11 +50,14 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
     result: "ok",
     metadata: { method: "password" },
   });
+  if (fd.get("next") === TRIAL_NEXT) redirect(await beginTrial(user.id, sessionId));
   redirect("/onboarding");
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
-  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  const email = String(fd.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const password = String(fd.get("password") ?? "");
   const user = email ? await db.query.users.findFirst({ where: eq(users.email, email) }) : null;
   if (user && !user.passwordHash) {
@@ -71,7 +76,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
     });
     return { error: "Email or password is wrong.", fields: fieldsOf(fd) };
   }
-  await createSession(user.id);
+  const sessionId = await createSession(user.id);
   await recordEventSafe({
     key: "account.login",
     category: "customer",
@@ -80,7 +85,14 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
     result: "ok",
     metadata: { method: "password" },
   });
+  if (fd.get("next") === TRIAL_NEXT) redirect(await beginTrial(user.id, sessionId));
   redirect(safeNext(String(fd.get("next") ?? "")) ?? "/app");
+}
+
+export async function requestTrial() {
+  const current = await getCurrentSession();
+  if (!current) redirect(trialAuthPath("login"));
+  redirect(await beginTrial(current.user.id, current.session.id));
 }
 
 export async function logout() {
@@ -99,6 +111,7 @@ const businessSchema = z.object({
 
 export async function createBusiness(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
+  const current = await getCurrentSession();
   const parsed = businessSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields: fieldsOf(fd) };
   const { name, address } = parsed.data;
@@ -121,23 +134,32 @@ export async function createBusiness(_: FormState, fd: FormData): Promise<FormSt
   const taken = await db.query.businesses.findFirst({ where: eq(businesses.slug, slug) });
   if (taken) return { error: `calbuz.com/${slug} is taken. Try another link name.`, fields: fieldsOf(fd) };
 
-  const [business] = await db
-    .insert(businesses)
-    .values({
-      ownerId: user.id,
-      name,
-      slug,
-      whatsappNumber,
-      address: address || null,
-      country: country.code,
-      timezone,
-      currency: country.currency,
-      defaultLanguage: country.language,
-      contactMode: whatsappNumber ? country.contact : "email",
-      fridayBreakEnabled: country.fridayBreak,
-    })
-    .returning();
-  await setupBusinessDefaults(db, business.id, dateKeyInZone(new Date(), business.timezone), country.code);
+  const business = await db.transaction(async (tx) => {
+    // Serialize duplicate submissions so one owner can't get two trial workspaces.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for("update");
+    if (await tx.query.businesses.findFirst({ where: eq(businesses.ownerId, user.id), columns: { id: true } }))
+      return null;
+    const [created] = await tx
+      .insert(businesses)
+      .values({
+        ownerId: user.id,
+        trialEndsAt: current?.session.trialRequested ? trialExpiry : null,
+        name,
+        slug,
+        whatsappNumber,
+        address: address || null,
+        country: country.code,
+        timezone,
+        currency: country.currency,
+        defaultLanguage: country.language,
+        contactMode: whatsappNumber ? country.contact : "email",
+        fridayBreakEnabled: country.fridayBreak,
+      })
+      .returning();
+    await setupBusinessDefaults(tx, created.id, dateKeyInZone(new Date(), created.timezone), country.code);
+    return created;
+  });
+  if (!business) redirect("/app");
   await recordEventSafe({
     key: "workspace.created",
     category: "customer",
@@ -148,5 +170,14 @@ export async function createBusiness(_: FormState, fd: FormData): Promise<FormSt
     result: "ok",
     metadata: { country: country.code, contact_mode: business.contactMode },
   });
+  if (business.trialEndsAt)
+    await recordEventSafe({
+      key: "billing.trial_started",
+      category: "billing",
+      actor: { type: "user", id: user.id },
+      businessId: business.id,
+      channel: "web",
+      result: "ok",
+    });
   redirect("/app/services/new?welcome=1");
 }

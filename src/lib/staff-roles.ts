@@ -8,7 +8,10 @@ import type { StaffRole } from "@/db/schema";
 export const PERMISSIONS = [
   "overview.view",
   "customers.view",
-  "customers.reveal", // show an owner's full email, with a logged reason
+  "customers.reveal", // account emails and exact email lookup
+  "plans.edit",
+  "networks.view",
+  "settings.manage",
   "bookings.view",
   "bookings.diagnose", // read-only slot explanation
   "activity.view",

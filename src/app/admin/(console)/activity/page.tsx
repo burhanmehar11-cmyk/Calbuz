@@ -90,15 +90,13 @@ async function Activity({ searchParams }: { searchParams: Promise<SP> }) {
         <Link href={qs({ range: "", from: "", to: "", cursor: "" })} aria-current={allTime ? "true" : undefined} className={`rounded-[10px] border px-2.5 py-1 text-[13px] font-bold ${allTime ? "border-brand bg-tint text-brand" : "border-line bg-surface text-muted hover:text-ink"}`}>
           All time
         </Link>
-        {!allTime ? <RangeChips range={range} base="/admin/activity" keep={new URLSearchParams(Object.entries({ view: view.id, q, result, workspace }).filter(([, v]) => v)).toString()} /> : (
-          <RangeChips range={{ ...range, preset: "custom" }} base="/admin/activity" keep={new URLSearchParams(Object.entries({ view: view.id, q, result, workspace }).filter(([, v]) => v)).toString()} />
-        )}
+        <RangeChips allTime={allTime} range={range} base="/admin/activity" keep={new URLSearchParams(Object.entries({ view: view.id, q, result, workspace }).filter(([, v]) => v)).toString()} />
         {workspace ? (
           <span className="text-[13px]">Workspace <Mono>{shortId(workspace)}</Mono> <Link className="font-bold text-brand" href={qs({ workspace: "", cursor: "" })}>remove</Link></span>
         ) : null}
       </div>
       <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <ActivityTable rows={rows} />
+        <ActivityTable rows={rows} contacts={roleCan(ctx.staff.role,"customers.reveal")} />
         <NextPage href={next ? qs({ cursor: next }) : null} />
       </section>
       <p className="mt-3 text-[13px] text-muted">Showing {rows.length} events. Refresh the page for newer events; the list keeps its place by event time and ID.</p>

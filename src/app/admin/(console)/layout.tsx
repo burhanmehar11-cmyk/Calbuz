@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const NAV: { label: string; items: { href: string; label: string; icon: string; permission?: Permission; disabledReason?: string }[] }[] = [
+const NAV: { label: string; items: { href: string; label: string; icon: string; permission: Permission }[] }[] = [
   {
     label: "Operations",
     items: [
@@ -30,7 +30,7 @@ const NAV: { label: string; items: { href: string; label: string; icon: string; 
   {
     label: "Revenue",
     items: [
-      { href: "/admin/plans", label: "Plans & access", icon: "plans", disabledReason: "Next stage: versioned plans and the access resolver." },
+      { href: "/admin/plans", label: "Plans & access", icon: "plans", permission: "plans.edit" },
       { href: "/admin/billing", label: "Billing", icon: "billing", permission: "billing.view" },
     ],
   },
@@ -38,9 +38,10 @@ const NAV: { label: string; items: { href: string; label: string; icon: string; 
     label: "Management",
     items: [
       { href: "/admin/activity", label: "Activity", icon: "activity", permission: "activity.view" },
+      { href: "/admin/networks", label: "Shared IPs", icon: "networks", permission: "networks.view" },
       { href: "/admin/health", label: "System health", icon: "health", permission: "health.view" },
-      { href: "/admin/reports", label: "Reports", icon: "reports", disabledReason: "Later stage: reports with definitions and CSV export." },
-      { href: "/admin/settings", label: "Settings", icon: "settings", disabledReason: "Later stage: staff access, alerts and feature flags. Staff are managed with npm run admin for now." },
+      { href: "/admin/reports", label: "Reports", icon: "reports", permission: "overview.view" },
+      { href: "/admin/settings", label: "Settings", icon: "settings", permission: "settings.manage" },
     ],
   },
 ];
@@ -50,8 +51,8 @@ async function navFor(): Promise<{ groups: NavGroup[]; name: string; role: strin
   const groups = NAV.map((g) => ({
     label: g.label,
     items: g.items
-      .filter((i) => i.disabledReason || (i.permission && roleCan(ctx.staff.role, i.permission)))
-      .map(({ href, label, icon, disabledReason }) => ({ href, label, icon, disabledReason })),
+      .filter((i) => roleCan(ctx.staff.role, i.permission))
+      .map(({ href, label, icon }) => ({ href, label, icon })),
   })).filter((g) => g.items.length > 0);
   return { groups, name: ctx.user.name, role: ROLE_LABELS[ctx.staff.role] };
 }

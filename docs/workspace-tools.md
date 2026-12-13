@@ -2,7 +2,7 @@
 
 ## Owner controls
 
-- **Plan & billing** offers one 14-day Pro trial per Free workspace with no linked subscription. Starting it requires an explicit click. It creates no charge or Paddle subscription. At expiry the workspace returns to Free unless subscribed. Existing saved settings are retained.
+- **Plan & billing** offers one 14-day Pro trial per Free workspace with no linked subscription. Choose the trial on the homepage, pricing, sign-in or signup page to start after authentication or on creation of a new workspace. Ordinary sign-ins leave the plan unchanged. You can also start from billing. It creates no charge or Paddle subscription. At expiry the workspace returns to Free unless subscribed. Existing saved settings are retained.
 - **Integrations** allows one shared Google or Outlook calendar on Free. A downgrade keeps the earliest shared connection, even if disconnected at the provider. Disconnect it in CalBuz to switch. Pro allows multiple shared calendars. Team adds staff calendars. Automatic Meet links require a writable Google Calendar for the host. Fixed Meet links also work.
 - **Scheduling** imports up to 100 hidden one-on-one drafts per file, with a 500 KB limit. Use CSV headers `name,duration,description` with duration in minutes or a JSON array of event types, optionally under `collection`, `data` or `booking_types`. Name and duration are required. Duplicate names are skipped. Review prices, hours, questions and staff before publishing. No credentials, existing appointments or clients are imported.
 - **Service editor** offers weekly visits on Pro for regular services, excluding single-use links and package redemptions. Two to four appointments share a local start time in the host zone. They are reserved together, managed individually and charged separately. Each service can have one percentage code, from 1% to 99%, with no deposit. For packages the discount applies to the total price.
@@ -24,3 +24,5 @@ One HTTPS Zapier Catch Hook or Make EU/US webhook per workspace receives booking
 ## Local verification
 
 Use a disposable local database and the same environment for a production build and server. Set `INTEGRATIONS_MOCK=1`, a local `INTEGRATIONS_KEY`, `INTEGRATIONS_MOCK_FILE`, `WHATSAPP_MOCK=1` and a test-only `CRON_SECRET`. With the local server URL as `BASE_URL`, run `npm run test:e2e:growth` then `npm run test:e2e:plans` against a seeded demo workspace. Run the separate integration suite last because it clears its mock file.
+
+- **Business logo** is available on every plan under Settings → Business. Choose a JPG, PNG or WebP up to 2 MB, check the preview, then save. The logo appears on the public booking page and in the account menu. Removal restores initials. Free retains the CalBuz badge.

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { signupSource } from "./auth";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { randomToken } from "@/lib/password";
@@ -166,7 +167,7 @@ async function findOrCreateGoogleUser(profile: GoogleProfile) {
 
   const [created] = await db
     .insert(users)
-    .values({ email: profile.email, name: profile.name, googleId: profile.sub, passwordHash: null })
+    .values({ email: profile.email, name: profile.name, googleId: profile.sub, passwordHash: null, signupSource: await signupSource() })
     .returning();
   return { user: created, created: true };
 }

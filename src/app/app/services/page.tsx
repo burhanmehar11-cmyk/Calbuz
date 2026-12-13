@@ -16,7 +16,7 @@ import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { appUrl, loadTemplates, messageLink } from "@/server/messages";
 import { deleteSingleUseLink } from "../actions";
-import { initials } from "@/lib/initials";
+import { BusinessAvatar } from "@/components/business-header";
 import { OneTimeLinkForm } from "./one-time-link-form";
 import { ServiceGrid, type ServiceCardData } from "./service-grid";
 
@@ -147,9 +147,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
     <>
       {tabs}
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-line bg-surface p-4">
-        <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-base font-bold text-on-brand">
-          {initials(business.name)}
-        </span>
+        <BusinessAvatar name={business.name} logoId={business.logoId} size={48} />
         <div className="min-w-0 flex-1">
           <p className="font-bold text-ink">{business.name}</p>
           <p className="truncate text-sm text-muted">{appUrl(pagePath).replace(/^https?:\/\//, "")}</p>

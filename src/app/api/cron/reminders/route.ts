@@ -1,3 +1,4 @@
+import { purgeSignIns } from "@/server/admin/networks";
 import { sendDueReminders } from "@/server/email";
 import { retryIntegrationSync } from "@/server/integrations/sync";
 
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   // Calendar events and meeting links first, so retried confirmations carry the link.
+  await purgeSignIns().catch(() => console.error("Sign-in history cleanup failed"));
   const synced = await retryIntegrationSync();
   const result = await sendDueReminders();
   return Response.json({ ...result, integrationsRetried: synced }, { headers: { "Cache-Control": "no-store" } });

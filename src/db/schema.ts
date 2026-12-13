@@ -101,7 +101,21 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash"),
   /** Google's stable account id ("sub"), set on first Google sign-in. */
   googleId: text("google_id").unique(),
+  signupSource: text("signup_source"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Successful account sign-ins only. Kept separately from the append-only activity log for expiry.
+export const signInIps = pgTable("sign_in_ips", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ip: text("ip").notNull(),
+  lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.userId, t.ip] }), index("sign_in_ips_match_idx").on(t.ip, t.lastSeen), index("sign_in_ips_expiry_idx").on(t.lastSeen)]);
+
+export const consoleSettings = pgTable("console_settings", {
+  id: integer("id").primaryKey(),
+  retentionDays: integer("retention_days").notNull().default(30),
+  sharedThreshold: integer("shared_threshold").notNull().default(2),
 });
 
 export const sessions = pgTable(
@@ -118,6 +132,7 @@ export const sessions = pgTable(
     staffVerifiedAt: timestamp("staff_verified_at", { withTimezone: true }),
     /** How this session was started: "password" or "google". Admin access needs "google". */
     authMethod: text("auth_method"),
+    trialRequested: boolean("trial_requested").notNull().default(false),
     /** The address Google verified when this session started (Google sign-ins only). */
     verifiedEmail: text("verified_email"),
   },
@@ -147,6 +162,7 @@ export const businesses = pgTable("businesses", {
   /** free, "starter" (sold as Pro) or "business" (sold as Team). Paid plans follow the Paddle subscription. */
   plan: planEnum("plan").notNull().default("free"),
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  logoId: uuid("logo_id"),
   brandColor: text("brand_color"),
   brandHeadline: text("brand_headline"),
   customDomain: text("custom_domain").unique(),
@@ -183,6 +199,13 @@ export const businesses = pgTable("businesses", {
   /** Clinic queue: confirmed one-to-one bookings get a ticket per doctor per day, with a live queue. */
   clinicQueueEnabled: boolean("clinic_queue_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Keep image bytes out of workspace queries. Replacing the logo rotates its public URL.
+export const businessLogos = pgTable("business_logos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  businessId: uuid("business_id").notNull().unique().references(() => businesses.id, { onDelete: "cascade" }),
+  image: bytea("image").notNull(),
 });
 
 export const staff = pgTable(
