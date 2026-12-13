@@ -11,7 +11,7 @@ export function slugify(value: string): string {
 /** Slugs that would clash with app routes. */
 export const RESERVED_SLUGS = new Set([
   "app", "api", "login", "signup", "logout", "m", "b", "onboarding", "settings",
-  "admin", "pricing", "about", "help", "support", "integrations", "terms", "privacy", "refunds", "_next", "static",
+  "admin", "pricing", "about", "blog", "help", "support", "integrations", "terms", "privacy", "refunds", "_next", "static",
 ]);
 
 export function isValidBusinessSlug(slug: string): boolean {

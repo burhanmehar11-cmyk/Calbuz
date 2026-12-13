@@ -121,6 +121,7 @@ export function SiteNav() {
             Pricing
           </Link>
           <Link href="/help" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">Guides</Link>
+          <Link href="/blog" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">Blog</Link>
           <Link href="/#faq" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">
             FAQ
           </Link>
@@ -162,6 +163,7 @@ export function SiteNav() {
             Pricing
           </Link>
           <Link href="/help" onClick={() => setMobile(false)} className="block border-b border-line py-4 font-semibold text-ink">Scheduling guides</Link>
+          <Link href="/blog" onClick={() => setMobile(false)} className="block border-b border-line py-4 font-semibold text-ink">Blog</Link>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Link href="/login" className="btn-secondary">Log in</Link>
             <Link href="/signup" className="btn-primary">Get started</Link>

@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/api/", "/app$", "/app/", "/admin$", "/admin/", "/onboarding$", "/onboarding/"],
     },
-    sitemap: [siteUrl("/sitemap.xml"), siteUrl("/help/sitemap.xml")],
+    sitemap: [siteUrl("/sitemap.xml"), siteUrl("/help/sitemap.xml"), siteUrl("/blog/sitemap.xml")],
   };
 }

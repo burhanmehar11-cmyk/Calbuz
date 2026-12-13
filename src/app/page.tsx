@@ -171,6 +171,7 @@ const FOOTER = [
       ["Time zones", "#timezones"],
       ["Pricing", "/pricing"],
       ["Scheduling guides", "/help"],
+      ["CalBuz Blog", "/blog"],
     ],
   },
   {
@@ -677,8 +678,8 @@ export default function Home() {
               Online booking for appointment businesses, in every country, currency and time zone.
             </p>
             <nav aria-label="Compare scheduling apps" className="mt-4 grid gap-2 text-sm text-muted">
-              <Link href="/help/calendly-alternative" className="hover:text-brand">Calendly alternative</Link>
-              <Link href="/help/tidycal-alternative" className="hover:text-brand">TidyCal alternative</Link>
+              <Link href="/blog/calendly-vs-calbuz" className="hover:text-brand">Calendly vs. CalBuz</Link>
+              <Link href="/blog/tidycal-vs-calbuz" className="hover:text-brand">TidyCal vs. CalBuz</Link>
             </nav>
           </div>
           {FOOTER.map((col) => (
