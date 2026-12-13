@@ -1,3 +1,4 @@
+import { hasPro } from "@/lib/access";
 import "server-only";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -71,7 +72,7 @@ export function claimable(booking: Booking): boolean {
 /** What the client's booking page shows: the business's methods and their latest claim. */
 export async function manualPayState(business: Business, booking: Booking) {
   const [methods, claims] = await Promise.all([
-    listMethods(business.id),
+    hasPro(business) ? listMethods(business.id) : [],
     db.select(summaryColumns).from(paymentClaims).where(eq(paymentClaims.bookingId, booking.id)).orderBy(desc(paymentClaims.createdAt)),
   ]);
   const latest = claims[0] ? summary(claims[0]) : null;
@@ -114,7 +115,7 @@ export async function submitClaim(token: string, input: ClaimInput): Promise<{ e
   }
 
   const business = await db.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) });
-  if (!business) return { error: "This booking wasn’t found." };
+  if (!business || !hasPro(business)) return { error: "This booking wasn’t found." };
   const result = await db.transaction(async (tx) => {
     // Lock the booking so two taps can't make two claims.
     const [b] = await tx.select().from(bookings).where(eq(bookings.id, booking.id)).for("update");

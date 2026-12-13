@@ -34,7 +34,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
   if (!business) notFound();
-  const services = await getActiveServices(business.id);
+  const services = await getActiveServices(business);
 
   const askLink = business.whatsappNumber
     ? waLink(
@@ -64,7 +64,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
                   <span className="block font-bold">{s.name}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                     <span className="inline-flex items-center gap-1">
-                      <Clock size={14} /> {durationLabel(s.durationMinutes)}
+                      <Clock size={14} /> {durationLabel(s.durationMinutes)}{s.kind === "package" ? ` × ${s.sessionsCount} sessions` : ""}
                     </span>
                     <span className="font-semibold text-ink">
                       {s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free"}

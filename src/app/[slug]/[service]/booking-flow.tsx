@@ -26,6 +26,7 @@ interface Props {
   businessSlug: string;
   /** Set when booking through a single-use link. */
   linkToken: string | null;
+  packageToken?: string;
   timezone: string;
   zones: string[];
   currency: string;
@@ -58,7 +59,7 @@ function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[]
 }
 
 export function BookingFlow(props: Props) {
-  const { businessSlug, linkToken, timezone: businessTz, currency, service, staff, contactMode } = props;
+  const { businessSlug, linkToken, packageToken, timezone: businessTz, currency, service, staff, contactMode } = props;
   // Times show in the visitor's own zone once the browser tells us; the server renders the business zone.
   const [viewTz, setViewTz] = useState(businessTz);
   const [hour12, setHour12] = useState(true);
@@ -86,7 +87,7 @@ export function BookingFlow(props: Props) {
       setLoading(true);
       try {
         const q = new URLSearchParams(
-          linkToken ? { link: linkToken, days: String(PAGE_DAYS) } : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
+          packageToken ? { pack: packageToken, days: String(PAGE_DAYS) } : linkToken ? { link: linkToken, days: String(PAGE_DAYS) } : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
         );
         if (from) q.set("from", from);
         if (staff) q.set("staff", staff);
@@ -102,7 +103,7 @@ export function BookingFlow(props: Props) {
         setLoading(false);
       }
     },
-    [businessSlug, linkToken, service.slug, viewTz, businessTz],
+    [businessSlug, linkToken, packageToken, service.slug, viewTz, businessTz],
   );
 
   // A slot was taken while the client typed: refresh times and go back.
@@ -160,6 +161,12 @@ export function BookingFlow(props: Props) {
           <input type="hidden" name="inviteeTimezone" value={viewTz} />
           <input type="hidden" name="start" value={selectedStart} />
           <input type="hidden" name="staffId" value={staffId} />
+          {packageToken ? (
+            <>
+              <input type="hidden" name="pack" value={packageToken} />
+              <p className="rounded-xl bg-tint p-4 text-sm">This booking will use one session from your package. No additional payment is needed.</p>
+            </>
+          ) : <>
           <div>
             <label className="label" htmlFor="name">Your name</label>
             <input className="field" id="name" name="name" autoComplete="name" required />
@@ -175,6 +182,7 @@ export function BookingFlow(props: Props) {
               <EmailField required={contactMode === "both"} />
             </>
           )}
+          </>}
           {service.questions.map((q) => (
             <QuestionField key={q.id} question={q} />
           ))}
@@ -200,7 +208,7 @@ export function BookingFlow(props: Props) {
           {service.priceMinor > 0 ? (
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
               <div className="flex justify-between">
-                <span>Price</span>
+                <span>{service.kind === "package" ? "Package total" : "Price"}</span>
                 <span className="font-semibold">{formatMoney(service.priceMinor, currency)}</span>
               </div>
               {dueNow > 0 ? (

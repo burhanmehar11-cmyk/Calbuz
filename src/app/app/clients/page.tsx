@@ -32,7 +32,7 @@ async function Clients({
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
   const [rows, templates] = await Promise.all([
     clientsWithStats(business.id, new Date(), { q, filter }),
-    loadTemplates(business.id),
+    loadTemplates(business),
   ]);
   const tz = business.timezone;
 

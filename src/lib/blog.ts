@@ -95,14 +95,14 @@ export const posts: Post[] = [
         heading: "What can you offer for free?",
         paragraphs: [
           "Both TidyCal and CalBuz let an individual publish multiple booking types and take unlimited bookings on Free. Consider what a client buys. A language teacher might want to sell four lessons in one transaction. A massage therapist may prefer a small deposit now and a balance after the appointment.",
-          "TidyCal lists paid, package, recurring and group bookings on Free. If a package is central to your business, try it first. CalBuz Free includes email reminders, a WhatsApp reminder queue, one-time links and custom questions. CalBuz lists packages as coming soon, so don’t count on them when making a decision today.",
+          "TidyCal lists paid, package, recurring and group bookings on Free. If a package is central to your business, try it first. CalBuz Free includes email reminders, a WhatsApp reminder queue, one-time links and custom questions. CalBuz Pro and Team offer multi-session packages. Clients book the first visit and schedule remaining sessions after full payment.",
         ],
         table: {
           columns: ["Decision", "TidyCal", "CalBuz"],
           rows: [
             ["Calendar connections", "One on Free, ten on Individual Lifetime", "Google Calendar and Outlook on Pro and Team"],
             ["Video links", "Automatic links on Individual Lifetime and higher", "Zoom on Pro and Team"],
-            ["Selling a series", "Packages on Free", "Packages planned"],
+            ["Selling a series", "Packages on Free", "Session packages on Pro and Team"],
             ["Team workflow", "Agency Lifetime includes round robin", "Team supports staff choice and walk-ins"],
             ["Removing branding", "Pro", "Pro and Team"],
           ],

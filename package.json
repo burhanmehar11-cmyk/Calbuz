@@ -15,6 +15,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "admin": "tsx scripts/admin.ts",
     "test:e2e": "node scripts/e2e.cjs",
+    "test:e2e:plans": "node scripts/e2e-plans.cjs",
     "test:e2e:admin": "node scripts/e2e-admin.cjs",
     "test:e2e:queue": "node scripts/e2e-queue.cjs",
     "test:e2e:integrations": "node scripts/e2e-integrations.cjs",

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Settings" };
 async function Profile() {
   const { business: b } = await requireBusiness();
   return (
-    <ProfileForm
+    <ProfileForm plan={b.plan}
       countries={countryOptions().map(({ code, name }) => ({ code, name }))}
       zones={allTimeZones()}
       currencies={allCurrencies()}

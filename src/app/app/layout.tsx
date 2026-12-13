@@ -1,3 +1,4 @@
+import { hasPro, hasTeam } from "@/lib/access";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ExternalLink, Sparkles } from "lucide-react";
@@ -14,7 +15,7 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2">
       {compact ? (
-        <CreateMenu compact />
+        <CreateMenu compact team={hasTeam(business)} />
       ) : (
         <Link href={path} target="_blank" className="btn-secondary btn-sm hidden lg:inline-flex">
           <ExternalLink size={15} /> View booking page
@@ -29,6 +30,11 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
       />
     </div>
   );
+}
+
+async function OwnerCreateMenu() {
+  const { business } = await requireBusiness();
+  return <CreateMenu team={hasTeam(business)} />;
 }
 
 async function PlanCard() {
@@ -55,12 +61,12 @@ async function PlanCard() {
 /** The nav, with the Clinic queue page for businesses that run one. */
 async function OwnerSidebarNav() {
   const { business } = await requireBusiness();
-  return <SidebarNav clinicQueue={business.clinicQueueEnabled} />;
+  return <SidebarNav pro={hasPro(business)} clinicQueue={business.clinicQueueEnabled} />;
 }
 
 async function OwnerMobileBar() {
   const { business } = await requireBusiness();
-  return <MobileBar clinicQueue={business.clinicQueueEnabled} />;
+  return <MobileBar pro={hasPro(business)} clinicQueue={business.clinicQueueEnabled} />;
 }
 
 const barFallback = <div className="size-9 rounded-full bg-canvas" />;
@@ -73,7 +79,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
           <Logo />
         </Link>
         <div className="mb-5">
-          <CreateMenu />
+          <Suspense fallback={<div className="h-11" />}><OwnerCreateMenu /></Suspense>
         </div>
         <div className="-mx-4 flex-1 overflow-y-auto px-4">
           <Suspense fallback={<SidebarNavView />}>

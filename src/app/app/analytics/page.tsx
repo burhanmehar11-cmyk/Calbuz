@@ -1,3 +1,5 @@
+import { hasPro } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -62,6 +64,7 @@ function Panel({ title, subtitle, children }: { title: string; subtitle?: string
 
 async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analytics">["searchParams"] }) {
   const { business } = await requireBusiness();
+  if (!hasPro(business)) return <PlanLock feature="Analytics" />;
   const tz = business.timezone;
   const sp = await searchParams;
   const range = RANGES.find((r) => String(r) === sp.range) ?? 30;

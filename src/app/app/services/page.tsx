@@ -1,3 +1,5 @@
+import { canOffer } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -25,21 +27,25 @@ const LOCATION_LABEL = { in_person: "In person", google_meet: "Google Meet", zoo
 async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/services">["searchParams"] }) {
   const { business } = await requireBusiness();
   const tab = (await searchParams).tab === "links" ? "links" : "services";
-  const [list, templates, openLinks] = await Promise.all([
+  const [allServices, templates, links] = await Promise.all([
     db.query.services.findMany({
       where: eq(services.businessId, business.id),
       orderBy: [asc(services.sortOrder), asc(services.name)],
     }),
-    loadTemplates(business.id),
+    loadTemplates(business),
     db.query.singleUseLinks.findMany({
       where: and(eq(singleUseLinks.businessId, business.id), isNull(singleUseLinks.usedAt)),
       orderBy: [desc(singleUseLinks.createdAt)],
     }),
   ]);
+  const list = allServices.filter((s) => canOffer(business, s));
+  const locked = allServices.filter((s) => !canOffer(business, s));
+  const openLinks = links.filter((l) => list.some((s) => s.id === l.serviceId));
   const origin = appUrl("");
   const pagePath = `/${business.slug}`;
 
   const tabs = (
+    <>
     <Tabs
       label="Scheduling"
       tabs={[
@@ -47,6 +53,8 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
         { href: "/app/services?tab=links", label: "One-time links", active: tab === "links", count: openLinks.length },
       ]}
     />
+    {locked.length > 0 && <div className="my-4"><PlanLock feature={`Paused until upgrade · ${locked.map((s) => s.name).join(", ")}`} /></div>}
+    </>
   );
 
   if (tab === "links") {
@@ -119,7 +127,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
       active: s.active,
       meta: [
         `${s.durationMinutes} min`,
-        KIND_LABEL[s.kind] + (s.kind === "group" ? ` (${s.capacity} seats)` : ""),
+        s.kind === "package" ? `Package · ${s.sessionsCount} sessions` : KIND_LABEL[s.kind] + (s.kind === "group" ? ` (${s.capacity} seats)` : ""),
         LOCATION_LABEL[s.locationKind],
       ].join(" · "),
       price: s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free",

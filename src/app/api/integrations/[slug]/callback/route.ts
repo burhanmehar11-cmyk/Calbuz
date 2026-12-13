@@ -1,3 +1,4 @@
+import { hasPro, upgradeUrl } from "@/lib/access";
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -18,6 +19,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   const provider = providerBySlug(slug);
   if (!provider) return new Response("Not found", { status: 404 });
   const { business } = await requireBusiness();
+  if (!hasPro(business)) redirect(upgradeUrl());
   const params = new URL(request.url).searchParams;
   const store = await cookies();
   const raw = store.get(INTEGRATION_COOKIE)?.value;

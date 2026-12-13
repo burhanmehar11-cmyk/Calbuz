@@ -1,3 +1,5 @@
+import { hasPro } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -19,11 +21,12 @@ export const metadata: Metadata = { title: "WhatsApp messages" };
 
 async function Messages({ searchParams }: { searchParams: PageProps<"/app/settings/messages">["searchParams"] }) {
   const { business } = await requireBusiness();
+  if (!hasPro(business)) return <PlanLock feature="Custom message templates" />;
   const sp = await searchParams;
   const language: Language = (languageEnum.enumValues as readonly string[]).includes(String(sp.lang))
     ? (sp.lang as Language)
     : business.defaultLanguage;
-  const saved = await loadTemplates(business.id);
+  const saved = await loadTemplates(business);
   const sample = {
     name: "Hira",
     business: business.name,

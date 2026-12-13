@@ -47,7 +47,7 @@ export const guides: Guide[] = [
         "If you don’t have a website yet, use the hosted booking page as your appointment scheduling site. Paste its public address into your business profile, Instagram bio or email signature."],
       ["Add the scheduler to your site",
         "In CalBuz, open Settings → Share & embed. For a site builder with a button editor, copy Your booking link and paste it into the button’s destination field. For an HTML block, copy the Book now button code.",
-        "To keep visitors on your page, copy Show booking on your website into an HTML or Embed block. The Embed one service option skips the service list. Check the service name before publishing. The example uses your first active service.",
+        "On Pro or Team, to keep visitors on your page, copy Show booking on your website into an HTML or Embed block. The Embed one service option skips the service list. Check the service name before publishing. The example uses your first active service.",
         "If the editor strips the iframe when you save, use the link option. Include a plain booking link under the embed so visitors can open it in a separate tab."],
       ["Test the published page on a small screen",
         "Open the live URL while signed out. Select a date close to the end of the month, scroll to the last available time and complete a test appointment. If the submit button is clipped, increase the embed height or switch to the standalone link.",

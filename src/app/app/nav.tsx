@@ -12,6 +12,7 @@ import {
   Clock,
   Home,
   Link2,
+  LockKeyhole,
   MoreHorizontal,
   Settings,
   Ticket,
@@ -63,12 +64,12 @@ const isActive = (item: Item, pathname: string) => (item.match ?? startsWith(ite
 /** The clinic queue page is listed only for businesses that turned it on. */
 const visible = (item: Item, clinicQueue: boolean) => clinicQueue || item.href !== "/app/queue";
 
-export function SidebarNav({ clinicQueue = false }: { clinicQueue?: boolean }) {
-  return <SidebarNavView pathname={usePathname()} clinicQueue={clinicQueue} />;
+export function SidebarNav({ clinicQueue = false, pro = true }: { clinicQueue?: boolean; pro?: boolean }) {
+  return <SidebarNavView pathname={usePathname()} clinicQueue={clinicQueue} pro={pro} />;
 }
 
 /** With no path nothing is highlighted (used as the prerender fallback). */
-export function SidebarNavView({ pathname = "", clinicQueue = false }: { pathname?: string; clinicQueue?: boolean }) {
+export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true }: { pathname?: string; clinicQueue?: boolean; pro?: boolean }) {
   return (
     <nav aria-label="Main" className="space-y-5">
       {NAV.map((section, i) => (
@@ -79,7 +80,7 @@ export function SidebarNavView({ pathname = "", clinicQueue = false }: { pathnam
           <ul className="space-y-0.5">
             {section.items.filter((item) => visible(item, clinicQueue)).map((item) => (
               <li key={item.href}>
-                <SideLink item={item} active={isActive(item, pathname)} />
+                <SideLink item={item} active={isActive(item, pathname)} locked={!pro && item.href === "/app/analytics"} />
               </li>
             ))}
           </ul>
@@ -97,7 +98,7 @@ export function SettingsLinkView() {
   return <SideLink item={SETTINGS_ITEM} active={false} />;
 }
 
-function SideLink({ item, active }: { item: Item; active: boolean }) {
+function SideLink({ item, active, locked }: { item: Item; active: boolean; locked?: boolean }) {
   const Icon = item.icon;
   return (
     <Link
@@ -110,6 +111,7 @@ function SideLink({ item, active }: { item: Item; active: boolean }) {
       {active ? <span className="absolute -left-4 top-1.5 bottom-1.5 w-1 rounded-r-full bg-brand" /> : null}
       <Icon size={19} strokeWidth={active ? 2.4 : 2} className={active ? "" : "text-muted group-hover:text-ink"} />
       {item.label}
+      {locked && <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted"><LockKeyhole size={13} /> Pro</span>}
     </Link>
   );
 }
@@ -118,11 +120,11 @@ function SideLink({ item, active }: { item: Item; active: boolean }) {
 
 const BAR = ["/app", "/app/bookings", "/app/calendar", "/app/services"];
 
-export function MobileBar({ clinicQueue = false }: { clinicQueue?: boolean }) {
-  return <MobileBarView pathname={usePathname()} clinicQueue={clinicQueue} />;
+export function MobileBar({ clinicQueue = false, pro = true }: { clinicQueue?: boolean; pro?: boolean }) {
+  return <MobileBarView pathname={usePathname()} clinicQueue={clinicQueue} pro={pro} />;
 }
 
-export function MobileBarView({ pathname = "", clinicQueue = false }: { pathname?: string; clinicQueue?: boolean }) {
+export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }: { pathname?: string; clinicQueue?: boolean; pro?: boolean }) {
   const [more, setMore] = useState(false);
   const all = [...NAV.flatMap((s) => s.items), SETTINGS_ITEM].filter((item) => visible(item, clinicQueue));
   const bar = BAR.map((h) => all.find((i) => i.href === h)!);
@@ -160,7 +162,7 @@ export function MobileBarView({ pathname = "", clinicQueue = false }: { pathname
                       }`}
                     >
                       <Icon size={20} />
-                      {item.label}
+                      {item.label}{!pro && item.href === "/app/analytics" && " · Pro"}
                     </Link>
                   </li>
                 );

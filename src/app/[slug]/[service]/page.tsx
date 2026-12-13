@@ -10,7 +10,7 @@ type Params = PageProps<"/[slug]/[service]">["params"];
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug, service: serviceSlug } = await params;
   const business = await getBusinessBySlug(slug);
-  const service = business ? await getActiveService(business.id, serviceSlug) : null;
+  const service = business ? await getActiveService(business, serviceSlug) : null;
   if (!business || !service) return { title: "Not found" };
   return { title: `${service.name} · ${business.name}`, description: `Book ${service.name} with ${business.name}.` };
 }

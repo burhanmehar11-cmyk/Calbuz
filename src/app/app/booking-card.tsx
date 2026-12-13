@@ -1,3 +1,4 @@
+import { hasPro } from "@/lib/access";
 import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -30,7 +31,7 @@ function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }
     case "due":
       return (
         <span className="badge bg-accent/20 text-ink">
-          {formatMoney(outstanding, currency)} {booking.amountDueMinor < item.service.priceMinor ? "deposit due" : "due"}
+          {formatMoney(outstanding, currency)} {!booking.packageSize && booking.amountDueMinor < item.service.priceMinor ? "deposit due" : "due"}
         </span>
       );
   }
@@ -105,7 +106,12 @@ export function BookingCard({
             {pending ? <span className="badge bg-accent text-night">Awaiting approval</span> : null}
             {cancelled ? <span className="badge bg-line text-ink">Cancelled</span> : null}
             <AttendanceBadge attendance={booking.attendance} />
-            <PaymentBadge item={item} currency={business.currency} />
+            {hasPro(business) && <PaymentBadge item={item} currency={business.currency} />}
+            {booking.packageSize || booking.packageRootId ? (
+              <a href={`/b/${booking.manageToken}`} target="_blank" rel="noopener noreferrer" className="badge bg-tint text-brand">
+                {booking.packageSize ? `Package · ${booking.packageSize} sessions` : "Package session"} ↗
+              </a>
+            ) : null}
             {booking.source === "walk_in" ? <span className="badge bg-tint text-brand">Walk-in</span> : null}
             {booking.source === "phone" ? (
               <span className="badge bg-tint text-brand">
@@ -224,21 +230,21 @@ export function BookingCard({
             )
           ) : null}
 
-          {booking.paymentStatus === "due" && !item.claim ? (
+          {hasPro(business) && booking.paymentStatus === "due" && !item.claim ? (
             <>
               {payLink && client.phone ? (
                 <a href={payLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
-                  <MessageCircle size={15} /> {booking.amountDueMinor < service.priceMinor ? "Ask for deposit" : "Ask for payment"}
+                  <MessageCircle size={15} /> {!booking.packageSize && booking.amountDueMinor < service.priceMinor ? "Ask for deposit" : "Ask for payment"}
                 </a>
               ) : null}
               <form action={recordPayment.bind(null, booking.id, "deposit")}>
                 <button className="btn-secondary btn-sm">
-                  <Banknote size={15} /> {booking.amountDueMinor < service.priceMinor ? "Deposit received" : "Payment received"}
+                  <Banknote size={15} /> {!booking.packageSize && booking.amountDueMinor < service.priceMinor ? "Deposit received" : "Payment received"}
                 </button>
               </form>
             </>
           ) : null}
-          {booking.paymentStatus === "pay_at_visit" || booking.paymentStatus === "deposit_paid" ? (
+          {hasPro(business) && (booking.paymentStatus === "pay_at_visit" || booking.paymentStatus === "deposit_paid") ? (
             <form action={recordPayment.bind(null, booking.id, "full")}>
               <button className="btn-secondary btn-sm">
                 <Banknote size={15} /> Paid in full

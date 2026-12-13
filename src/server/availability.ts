@@ -1,3 +1,4 @@
+import { hasPro, hasTeam, STAFF_LIMIT } from "@/lib/access";
 import "server-only";
 import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
 import type { DbLike as Db } from "@/db/create";
@@ -17,10 +18,12 @@ import { addDaysToKey, zonedToUtc } from "@/lib/time";
 import { externalBusy } from "./integrations/sync";
 
 /** Active staff who can perform a service (empty list = business has no staff). */
-export async function staffForService(db: Db, businessId: string, serviceId: string) {
+export async function staffForService(db: Db, business: Business, serviceId: string) {
+  if (!hasTeam(business)) return [];
+  const businessId = business.id;
   const all = await db.query.staff.findMany({
     where: and(eq(staff.businessId, businessId), eq(staff.active, true)),
-    orderBy: [asc(staff.sortOrder), asc(staff.name)],
+    orderBy: [asc(staff.sortOrder), asc(staff.name), asc(staff.id)], limit: STAFF_LIMIT,
   });
   if (all.length === 0) return [];
   const links = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));
@@ -50,7 +53,7 @@ export async function loadAvailabilityInput(
   const rangeStart = zonedToUtc(addDaysToKey(fromDate, -1), 0, tz);
   const rangeEnd = zonedToUtc(addDaysToKey(toDate, 1), 0, tz);
 
-  const allPeople = await staffForService(db, business.id, service.id);
+  const allPeople = await staffForService(db, business, service.id);
   const people = onlyStaffId ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
 
   const [hours, overrides, closed, existing, busy] = await Promise.all([
@@ -95,7 +98,7 @@ export async function loadAvailabilityInput(
           gte(bookings.endAt, rangeStart),
         ),
       ),
-    opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business.id, rangeStart, rangeEnd),
+    !hasPro(business) || opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business.id, rangeStart, rangeEnd, hasTeam(business)),
   ]);
 
   const resources: ResourceInput[] =
@@ -131,8 +134,8 @@ export async function loadAvailabilityInput(
     businessOverrides: overrides.filter((o) => o.staffId === null),
     closedDates: closed.map((c) => c.date),
     resources,
-    bookings: existing,
-    busy,
+    bookings: hasTeam(business) ? existing : existing.map((b) => ({ ...b, staffId: null })),
+    busy: hasTeam(business) ? busy : busy.filter((b) => !b.staffId),
     now,
     fromDate,
     days,

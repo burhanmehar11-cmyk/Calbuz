@@ -340,6 +340,9 @@ export const bookings = pgTable(
     attendance: attendanceEnum("attendance").notNull().default("unknown"),
     source: bookingSourceEnum("source").notNull().default("online"),
     paymentStatus: paymentStatusEnum("payment_status").notNull().default("none"),
+    /** Purchased session count on the first booking. Later sessions reference it. */
+    packageSize: integer("package_size"),
+    packageRootId: uuid("package_root_id"),
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
     answers: jsonb("answers").$type<Record<string, string>>(),
@@ -375,6 +378,7 @@ export const bookings = pgTable(
   (t) => [
     index("bookings_business_start_idx").on(t.businessId, t.startAt),
     index("bookings_queue_idx").on(t.businessId, t.queueDate),
+    index("bookings_package_idx").on(t.packageRootId),
     index("bookings_client_idx").on(t.clientId),
     uniqueIndex("bookings_business_code_idx").on(t.businessId, t.code),
   ],

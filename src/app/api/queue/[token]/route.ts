@@ -11,7 +11,7 @@ import { patientQueueState } from "@/server/queue";
 export async function GET(_req: Request, ctx: RouteContext<"/api/queue/[token]">) {
   const { token } = await ctx.params;
   const data = await getBookingByToken(token);
-  if (!data) return Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (!data?.business.clinicQueueEnabled) return Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   const state = await patientQueueState(data.booking, data.business);
   // Patients waiting keep the turn alerts moving between scheduler runs (throttled per business).
   if (state.phase === "live") after(() => kickDispatch(data.business.id));

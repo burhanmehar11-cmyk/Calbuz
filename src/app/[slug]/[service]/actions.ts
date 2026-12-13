@@ -16,10 +16,11 @@ const schema = z.object({
   business: z.string().optional(),
   service: z.string().optional(),
   link: z.string().optional(),
+  pack: z.string().min(8).max(100).optional(),
   start: z.iso.datetime(),
   staffId: z.string().optional(),
   inviteeTimezone: z.string().optional(),
-  name: z.string().trim().min(2, "Please enter your name.").max(80),
+  name: z.string().trim().min(2, "Please enter your name.").max(80).optional(),
   phone: z.string().trim().optional(),
   email: z.union([z.literal(""), z.email("Please check your email address.")]).optional(),
   notes: z.string().trim().max(500).optional(),
@@ -30,8 +31,10 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const data = parsed.data;
 
-  const target = await resolveBookingTarget({ business: data.business, service: data.service, link: data.link });
+  if (!data.pack && !data.name) return { error: "Please enter your name." };
+  const target = await resolveBookingTarget({ business: data.business, service: data.service, link: data.link, pack: data.pack });
   if (!target) {
+    if (data.pack) return { error: "No sessions available. Return to your package to check the balance." };
     return { error: data.link ? "This link has already been used." : "This service is no longer available." };
   }
   const { business, service, link } = target;
@@ -43,8 +46,8 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     return { error: `Please enter a valid mobile number${ex ? `, like ${ex}` : ""}, or start with + and your country code.` };
   }
   const email = data.email?.toLowerCase() || null;
-  if (business.contactMode !== "email" && !phone) return { error: "Please enter your WhatsApp number." };
-  if (business.contactMode !== "whatsapp" && !email) return { error: "Please enter your email address." };
+  if (!data.pack && business.contactMode !== "email" && !phone) return { error: "Please enter your WhatsApp number." };
+  if (!data.pack && business.contactMode !== "whatsapp" && !email) return { error: "Please enter your email address." };
 
   // The service's own questions.
   const answers: Record<string, string> = {};
@@ -63,7 +66,8 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       service,
       startIso: data.start,
       staffId: data.staffId || null,
-      client: { name: data.name, phone, email },
+      packageToken: data.pack,
+      client: { name: data.name ?? "", phone, email },
       answers: Object.keys(answers).length ? answers : undefined,
       inviteeTimezone: data.inviteeTimezone && isTimeZone(data.inviteeTimezone) ? data.inviteeTimezone : null,
       singleUseLinkId: link?.id ?? null,

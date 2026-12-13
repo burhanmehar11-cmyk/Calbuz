@@ -99,6 +99,13 @@
       "when": 1797076367192,
       "tag": "0013_paddle_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797184979948,
+      "tag": "0014_package_sessions",
+      "breakpoints": true
     }
   ]
 }

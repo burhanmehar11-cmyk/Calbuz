@@ -1,11 +1,12 @@
 "use client";
 
+import { hasPro, hasTeam, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { saveService } from "../actions";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
-import type { BookingQuestion } from "@/db/schema";
+import type { BookingQuestion, Business } from "@/db/schema";
 import { currencySymbol } from "@/lib/money";
 import { QuestionsEditor } from "./questions-editor";
 
@@ -13,7 +14,8 @@ export interface ServiceFormValues {
   id?: string;
   name: string;
   description: string;
-  kind: "one_on_one" | "group";
+  kind: "one_on_one" | "group" | "package";
+  sessionsCount: number;
   durationMinutes: number;
   price: string;
   deposit: string;
@@ -38,22 +40,25 @@ const COLORS = ["#3B35E1", "#0284C7", "#DB2777", "#F97316", "#FFB020", "#12805C"
 const KINDS = [
   { id: "one_on_one", title: "1:1", diagram: "You → 1 client", example: "Haircut, consultation, tuition" },
   { id: "group", title: "Group", diagram: "You → many clients", example: "Classes, workshops" },
-  { id: "package", title: "Package", diagram: "Several sessions, one price", example: "Coming soon", disabled: true },
+  { id: "package", title: "Package", diagram: "Several sessions, one price", example: "Coaching, lesson packs" },
 ] as const;
 
 export function ServiceForm({
   initial,
+  plan,
   staff,
   currency,
   clinicQueue = false,
 }: {
   initial: ServiceFormValues;
+  plan: Business["plan"];
   staff: { id: string; name: string }[];
   currency: string;
   /** The clinic queue is on: offer the WhatsApp follow-up interval. */
   clinicQueue?: boolean;
 }) {
   const [state, action] = useActionState(saveService, undefined);
+  const pro = hasPro({ plan });
   const [kind, setKind] = useState(initial.kind);
   const [length, setLength] = useState(initial.durationMinutes);
   const [custom, setCustom] = useState(!LENGTHS.includes(initial.durationMinutes));
@@ -77,13 +82,13 @@ export function ServiceForm({
           <div className="grid grid-cols-3 gap-2">
             {KINDS.map((k) => {
               const active = kind === k.id;
-              const disabled = "disabled" in k && k.disabled;
+              const disabled = k.id === "package" && !pro;
               return (
                 <button
                   key={k.id}
                   type="button"
                   disabled={disabled}
-                  onClick={() => setKind(k.id as "one_on_one" | "group")}
+                  onClick={() => setKind(k.id)}
                   aria-pressed={active}
                   className={`rounded-[12px] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                     active ? "border-brand bg-tint" : "border-line bg-surface hover:border-brand"
@@ -91,7 +96,7 @@ export function ServiceForm({
                 >
                   <span className="block font-bold">{k.title}</span>
                   <span className="mt-0.5 block text-xs font-semibold text-brand">{k.diagram}</span>
-                  <span className="mt-1 block text-xs text-muted">{k.example}</span>
+                  <span className="mt-1 block text-xs text-muted">{disabled ? "Locked · Pro" : k.example}</span>
                 </button>
               );
             })}
@@ -104,7 +109,7 @@ export function ServiceForm({
         </div>
 
         <fieldset>
-          <legend className="label">Length</legend>
+          <legend className="label">{kind === "package" ? "Length per session" : "Length"}</legend>
           <div className="flex flex-wrap gap-2">
             {LENGTHS.map((m) => (
               <button
@@ -146,15 +151,23 @@ export function ServiceForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label" htmlFor="price">Price ({symbol})</label>
-            <input className="field" id="price" name="price" inputMode="decimal" defaultValue={initial.price} placeholder="0 for free" />
+            <label className="label" htmlFor="price">{kind === "package" ? "Total package price" : "Price"} ({symbol})</label>
+            <input className="field" id="price" name="price" inputMode="decimal" defaultValue={initial.price} required={kind === "package"} placeholder={kind === "package" ? "e.g. 200" : "0 for free"} />
           </div>
-          <div>
+          {kind === "package" ? (
+            <div>
+              <label className="label" htmlFor="sessionsCount">Sessions per package</label>
+              <input className="field" type="number" id="sessionsCount" name="sessionsCount" min={2} max={PACKAGE_LIMIT} required defaultValue={initial.sessionsCount} />
+            </div>
+          ) : pro ? <div>
             <label className="label" htmlFor="deposit">Deposit ({symbol}) <span className="font-normal text-muted">(optional)</span></label>
             <input className="field" id="deposit" name="deposit" inputMode="decimal" defaultValue={initial.deposit} placeholder="e.g. 500" />
             <p className="hint">Clients are asked to pay it after booking.</p>
-          </div>
+          </div> : <Link href={upgradeUrl()} className="self-center text-sm font-semibold text-brand">Unlock packages, deposits and video calls with Pro →</Link>}
         </div>
+        {kind === "package" && (
+          <p className="rounded-xl bg-tint p-4 text-sm">Clients book the first session and pay once for the whole package. After you confirm payment, they can schedule the remaining sessions from their private booking link.</p>
+        )}
 
         {kind === "group" ? (
           <div>
@@ -180,8 +193,8 @@ export function ServiceForm({
               <select className="field" id="locationKind" name="locationKind" defaultValue={initial.locationKind}>
                 <option value="in_person">At your place</option>
                 <option value="phone">Phone call</option>
-                <option value="google_meet">Google Meet</option>
-                <option value="zoom">Zoom</option>
+                <option disabled={!pro} value="google_meet">Google Meet{!pro && " · Pro"}</option>
+                <option disabled={!pro} value="zoom">Zoom{!pro && " · Pro"}</option>
                 <option value="custom">Other</option>
               </select>
             </div>
@@ -279,6 +292,8 @@ export function ServiceForm({
                 ))}
               </div>
             </fieldset>
+          ) : !hasTeam({ plan }) ? (
+            <Link className="block text-sm font-semibold text-brand" href={upgradeUrl("team")}>Assign staff with Team →</Link>
           ) : null}
 
           <fieldset>

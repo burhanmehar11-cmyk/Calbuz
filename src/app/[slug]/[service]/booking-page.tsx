@@ -14,12 +14,12 @@ import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target }: { target: BookingTarget }) {
+export async function BookingPage({ target, packageToken }: { target: BookingTarget; packageToken?: string }) {
   const { business, service, link } = target;
   await io();
   const now = new Date();
   const [people, input] = await Promise.all([
-    staffForService(db, business.id, service.id),
+    staffForService(db, business, service.id),
     loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now),
   ]);
   const initialDays = toPublicDays(computeAvailability(input));
@@ -28,7 +28,7 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
     <>
       <div className="mb-5 flex items-center justify-between gap-3">
         <BusinessHeader business={business} compact />
-        {link ? null : (
+        {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
           <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
             <ArrowLeft size={16} /> Services
           </Link>
@@ -45,12 +45,16 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
           <Clock size={15} /> {service.durationMinutes} min
         </span>
         <span className="font-semibold text-ink">
-          {service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
+          {packageToken ? "Included in your package" : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
         </span>
       </p>
-      {service.description ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
+      {service.kind === "package" && !packageToken && (
+        <p className="mt-3 rounded-xl bg-tint p-4 text-sm">One price for {service.sessionsCount} sessions of {service.durationMinutes} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.</p>
+      )}
+      {service.description && !packageToken ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
       <div className="mt-6">
         <BookingFlow
+          packageToken={packageToken}
           businessSlug={business.slug}
           linkToken={link?.token ?? null}
           timezone={business.timezone}

@@ -65,8 +65,8 @@ async function makeOwner(stamp, tag) {
   const { user, token } = await makeOwner(stamp, "direct");
   const slug = `e2e-direct-${stamp}`;
   const [biz] = await sql`
-    insert into businesses (owner_id, slug, name, timezone, country, currency, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days, allow_pay_at_visit)
-    values (${user.id}, ${slug}, 'Sana Salon', 'Asia/Karachi', 'PK', 'PKR', 0, 30, false, 30, false) returning id`;
+    insert into businesses (plan, owner_id, slug, name, timezone, country, currency, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days, allow_pay_at_visit)
+    values ('starter', ${user.id}, ${slug}, 'Sana Salon', 'Asia/Karachi', 'PK', 'PKR', 0, 30, false, 30, false) returning id`;
   for (let d = 0; d < 7; d++) await sql`insert into weekly_hours (business_id, weekday, start_minute, end_minute) values (${biz.id}, ${d}, 0, 1440)`;
   const [sana] = await sql`insert into staff (business_id, name) values (${biz.id}, 'Sana') returning id`;
   const svc = async (s, name, price, deposit) => {
@@ -139,6 +139,8 @@ async function makeOwner(stamp, tag) {
   async function book(serviceSlug, name) {
     n++;
     await c.goto(`${BASE}/${slug}/${serviceSlug}`);
+    // The current day can have just one slot left near midnight.
+    await c.locator('button[role="option"]:enabled').nth(1).click();
     const slotBtn = c.locator("button", { hasText: /^\d{1,2}:\d{2}/ }).nth(n);
     await slotBtn.waitFor();
     await slotBtn.click();

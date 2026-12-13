@@ -1,3 +1,4 @@
+import { hasTeam } from "@/lib/access";
 import "server-only";
 import { and, eq, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -48,13 +49,13 @@ async function enqueue(b: Pick<Booking, "id" | "businessId">, kind: MessageJobKi
 /** Called once a booking is confirmed with a ticket (online, walk-in or approved). */
 export async function scheduleForConfirmed(bookingId: string, now = new Date()) {
   const row = await db
-    .select({ booking: bookings, phone: clients.phone, enabled: businesses.clinicQueueEnabled })
+    .select({ booking: bookings, phone: clients.phone, plan: businesses.plan, enabled: businesses.clinicQueueEnabled })
     .from(bookings)
     .innerJoin(clients, eq(clients.id, bookings.clientId))
     .innerJoin(businesses, eq(businesses.id, bookings.businessId))
     .where(eq(bookings.id, bookingId))
     .then((r) => r[0]);
-  if (!row || !row.enabled || !row.booking.queueTicket || !row.booking.whatsappOptIn || !row.phone) return;
+  if (!row || !hasTeam(row) || !row.enabled || !row.booking.queueTicket || !row.booking.whatsappOptIn || !row.phone) return;
   await enqueue(row.booking, "queue_ticket", now);
   await enqueue(row.booking, "turn_alert", turnAlertDue(row.booking.startAt, now));
   await refreshTurnAlerts(row.booking.businessId, resourceKeyOf(row.booking.staffId), row.booking.queueDate!, now);
@@ -130,7 +131,7 @@ async function decide(job: MessageJob, now: Date): Promise<Outcome> {
   if (!business || !service || !client) return { skip: "booking_missing" };
   if (booking.status === "cancelled") return { skip: "cancelled" };
   if (booking.status !== "confirmed") return { skip: "not_confirmed" };
-  if (!business.clinicQueueEnabled) return { skip: "queue_off" };
+  if (!hasTeam(business) || !business.clinicQueueEnabled) return { skip: "queue_off" };
   if (!booking.whatsappOptIn) return { skip: "no_consent" };
   if (!client.phone) return { skip: "no_phone" };
   if (await isOptedOut(client.phone, business.id)) return { skip: "opted_out" };
@@ -369,6 +370,10 @@ export async function setPatientWhatsapp(token: string, on: boolean): Promise<{ 
     });
     await recordBookingEvent(booking, "messaging.whatsapp_opted_out", { type: "client", id: booking.clientId }, { source: "booking_page" });
     return {};
+  }
+  const account = await db.query.businesses.findFirst({ where: eq(businesses.id, booking.businessId) });
+  if (!account || !hasTeam(account) || !account.clinicQueueEnabled || !booking.queueTicket) {
+    return { error: "Queue alerts are unavailable for this booking." };
   }
   const global = await db.query.whatsappOptOuts.findFirst({
     where: and(eq(whatsappOptOuts.phone, client.phone), isNull(whatsappOptOuts.businessId)),

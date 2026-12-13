@@ -11,7 +11,7 @@ import { resolveBookingTarget } from "@/server/public";
  */
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
-  const target = await resolveBookingTarget({ business: q.get("b"), service: q.get("s"), link: q.get("link") });
+  const target = await resolveBookingTarget({ business: q.get("b"), service: q.get("s"), link: q.get("link"), pack: q.get("pack") });
   if (!target) return Response.json({ error: "not_found" }, { status: 404 });
   const { business, service } = target;
 

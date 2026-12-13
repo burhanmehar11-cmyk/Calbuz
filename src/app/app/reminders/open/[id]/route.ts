@@ -21,7 +21,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/app/reminders/open/
   if (!row) return new Response("Not found", { status: 404 });
 
   await db.update(bookings).set({ reminderOpenedAt: new Date() }).where(eq(bookings.id, row.booking.id));
-  const templates = await loadTemplates(business.id);
+  const templates = await loadTemplates(business);
   const link = messageLink(
     "reminder",
     bookingVars(business, row.service, row.booking, row.client),

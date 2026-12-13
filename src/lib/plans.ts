@@ -25,7 +25,8 @@ export const PLANS = [
       "Deposits and pay-at-visit tracking",
       "Your own message templates",
       "Google Calendar, Outlook and Zoom",
-      "Packages (coming)",
+      "Multi-session packages",
+      "Analytics and website embeds",
     ],
   },
   {
@@ -37,7 +38,7 @@ export const PLANS = [
       "Everything in Pro",
       "Staff, each with their own services",
       "Book with anyone available",
-      "Front desk and walk-ins",
+      "Front desk, walk-ins and clinic queue",
       "Round robin and roles (coming)",
     ],
   },

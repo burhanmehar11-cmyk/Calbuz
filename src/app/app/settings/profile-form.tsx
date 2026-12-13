@@ -1,11 +1,13 @@
 "use client";
 
+import { hasPro, hasTeam } from "@/lib/access";
 import { useActionState } from "react";
 import { saveProfile } from "../actions";
 import { FormStatus } from "@/components/form-status";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
-import type { ContactMode, Language } from "@/db/schema";
+import { PlanLock } from "@/components/plan-lock";
+import type { Business, ContactMode, Language } from "@/db/schema";
 import { LANGUAGE_LABELS } from "@/lib/whatsapp";
 
 export interface ProfileValues {
@@ -31,12 +33,14 @@ export interface ProfileValues {
 }
 
 export function ProfileForm({
+  plan,
   initial,
   countries,
   zones,
   currencies,
 }: {
   initial: ProfileValues;
+  plan: Business["plan"];
   countries: { code: string; name: string }[];
   zones: string[];
   currencies: string[];
@@ -114,42 +118,46 @@ export function ProfileForm({
         </div>
       </section>
 
-      <section className="card space-y-4 p-5">
-        <h2 className="font-bold">Payments</h2>
-        <div>
-          <label className="label" htmlFor="paymentInstructions">How clients pay a deposit</label>
-          <input
-            className="field"
-            id="paymentInstructions"
-            name="paymentInstructions"
-            maxLength={200}
-            defaultValue={initial.paymentInstructions}
-            placeholder="e.g. Bank transfer to IBAN …, or paypal.me/yourname"
-          />
-          <p className="hint">Shown to clients who owe a deposit when you haven’t added ways to pay in Integrations → Payments. Payment links and wallets you add there come with Pay and “I’ve paid” buttons.</p>
-        </div>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" name="allowPayAtVisit" defaultChecked={initial.allowPayAtVisit} className="mt-1 size-5 accent-brand" />
-          <span>
-            <span className="block font-semibold">Allow pay at visit</span>
-            <span className="text-sm text-muted">For services without a deposit, clients pay when they come.</span>
-          </span>
-        </label>
-      </section>
-
-      <section className="card space-y-4 p-5">
-        <h2 className="font-bold">Clinic queue</h2>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" name="clinicQueueEnabled" defaultChecked={initial.clinicQueueEnabled} className="mt-1 size-5 accent-brand" />
-          <span>
-            <span className="block font-semibold">Run a live queue for 1:1 appointments</span>
-            <span className="text-sm text-muted">
-              Confirmed patients get a ticket per doctor per day and a live wait on their booking link. Adds a Clinic queue
-              page for the desk, and optional WhatsApp ticket, turn and follow-up messages.
+      {hasPro({ plan }) ? (
+        <section className="card space-y-4 p-5">
+          <h2 className="font-bold">Payments</h2>
+          <div>
+            <label className="label" htmlFor="paymentInstructions">How clients pay a deposit</label>
+            <input
+              className="field"
+              id="paymentInstructions"
+              name="paymentInstructions"
+              maxLength={200}
+              defaultValue={initial.paymentInstructions}
+              placeholder="e.g. Bank transfer to IBAN …, or paypal.me/yourname"
+            />
+            <p className="hint">Shown to clients who owe a deposit when you haven’t added ways to pay in Integrations → Payments. Payment links and wallets you add there come with Pay and “I’ve paid” buttons.</p>
+          </div>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="allowPayAtVisit" defaultChecked={initial.allowPayAtVisit} className="mt-1 size-5 accent-brand" />
+            <span>
+              <span className="block font-semibold">Allow pay at visit</span>
+              <span className="text-sm text-muted">For services without a deposit, clients pay when they come.</span>
             </span>
-          </span>
-        </label>
-      </section>
+          </label>
+        </section>
+      ) : <PlanLock feature="Payments" />}
+
+      {hasTeam({ plan }) ? (
+        <section className="card space-y-4 p-5">
+          <h2 className="font-bold">Clinic queue</h2>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="clinicQueueEnabled" defaultChecked={initial.clinicQueueEnabled} className="mt-1 size-5 accent-brand" />
+            <span>
+              <span className="block font-semibold">Run a live queue for 1:1 appointments</span>
+              <span className="text-sm text-muted">
+                Confirmed patients get a ticket per doctor per day and a live wait on their booking link. Adds a Clinic queue
+                page for the desk, and optional WhatsApp ticket, turn and follow-up messages.
+              </span>
+            </span>
+          </label>
+        </section>
+      ) : <PlanLock feature="Clinic queue" team />}
 
       <section className="card space-y-4 p-5">
         <h2 className="font-bold">Booking rules</h2>

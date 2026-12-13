@@ -46,7 +46,7 @@ async function main() {
       whatsappNumber: "+923001234567",
       address: "12 Main Boulevard, Gulberg III, Lahore",
       mapsUrl: "https://maps.google.com/?q=Gulberg+III+Lahore",
-      plan: "starter",
+      plan: "business", // The demo exercises staff, clinic and front desk flows.
       paymentInstructions: "JazzCash 0300 1234567 (Sana Malik)",
     })
     .returning();

@@ -7,7 +7,10 @@ import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
-import { getBookingByToken, hasEnded } from "@/server/bookings";
+import { BookingPage } from "@/app/[slug]/[service]/booking-page";
+import { resolveBookingTarget } from "@/server/public";
+import { db } from "@/db";
+import { getBookingById, packageBalance, getBookingByToken, hasEnded } from "@/server/bookings";
 import { payOptions } from "@/server/payments";
 import { manualPayState } from "@/server/payments/manual";
 import { copyValue, displayValue, isMethodKind, KIND_INFO, payUrl } from "@/lib/payment-methods";
@@ -24,10 +27,16 @@ export const metadata: Metadata = { title: "Your booking", robots: { index: fals
 
 async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const { token } = await params;
-  const { new: isNew, pay } = await searchParams;
+  const { new: isNew, pay, next } = await searchParams;
   const data = await getBookingByToken(token);
   if (!data) notFound();
   const { booking, business, service, client, staff } = data;
+  const root = booking.packageSize ? booking : booking.packageRootId ? (await getBookingById(booking.packageRootId))?.booking : null;
+  if (next === "1" && root) {
+    const target = await resolveBookingTarget({ pack: root.manageToken });
+    if (target) return <BookingPage target={target} packageToken={root.manageToken} />;
+  }
+  const pack = root ? await packageBalance(db, root) : null;
   // Show times where the client is; the business's zone is noted when it differs.
   const tz = booking.inviteeTimezone ?? business.timezone;
   const otherZone = tz !== business.timezone;
@@ -35,7 +44,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const pending = booking.status === "pending_approval";
   const past = hasEnded(booking);
 
-  const saved = await loadTemplates(business.id);
+  const saved = await loadTemplates(business);
   const vars = bookingVars(business, service, booking, client);
   const lang = business.defaultLanguage;
   const messageBusiness = business.whatsappNumber
@@ -45,7 +54,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     ? messageLink("client_reschedule", vars, business.whatsappNumber, saved, lang)
     : null;
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const isDeposit = booking.amountDueMinor < service.priceMinor;
+  const isDeposit = !booking.packageSize && booking.amountDueMinor < service.priceMinor;
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {
@@ -89,6 +98,23 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           </p>
         ) : null}
       </div>
+
+      {root && pack && (
+        <section className="card mt-6 space-y-3 p-5">
+          <h2 className="font-bold">Your package · {pack.remaining} of {root.packageSize} sessions left</h2>
+          <p className="text-sm text-muted">Save this private link to manage all sessions. Cancelling before a session starts returns the credit.</p>
+          {pack.sessions.map((s) => (
+            <Link key={s.manageToken} href={`/b/${s.manageToken}`} className="block text-sm font-semibold text-brand">
+              {formatDate(s.startAt, tz)} · {formatTime(s.startAt, tz)} {s.status === "pending_approval" ? "(requested)" : ""} {s.manageToken === token ? "· This session" : "→"}
+            </Link>
+          ))}
+          {pack.canBook ? (
+            <Link className="btn-primary" href={`/b/${root.manageToken}?next=1`}>Book next session</Link>
+          ) : pack.remaining > 0 && (!cancelled || pack.paid) ? (
+            <p className="text-sm font-semibold">{pack.paid ? "Waiting for your first booking to be approved." : "Remaining sessions unlock when full payment is confirmed."}</p>
+          ) : null}
+        </section>
+      )}
 
       {queue ? (
         <LiveQueue
@@ -282,7 +308,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                   Need a different time? Ask on WhatsApp
                 </a>
               ) : null}
-              <CancelButton token={booking.manageToken} />
+              {!pack || (booking.startAt > new Date() && booking.attendance === "unknown") ? <CancelButton token={booking.manageToken} /> : null}
             </div>
           ) : null}
         </div>

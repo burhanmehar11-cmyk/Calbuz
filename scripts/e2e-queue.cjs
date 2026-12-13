@@ -122,8 +122,8 @@ async function webhook(body) {
   const [user] = await sql`insert into users (email, name) values (${email}, 'Dr Desk') returning id`;
   const slug = `e2e-clinic-${stamp}`;
   const [biz] = await sql`
-    insert into businesses (owner_id, slug, name, whatsapp_number, timezone, country, currency, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days)
-    values (${user.id}, ${slug}, 'Shifa Clinic', '+923001234567', ${zone.tz}, 'PK', 'PKR', 0, 5, false, 60) returning id`;
+    insert into businesses (plan, owner_id, slug, name, whatsapp_number, timezone, country, currency, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days)
+    values ('business', ${user.id}, ${slug}, 'Shifa Clinic', '+923001234567', ${zone.tz}, 'PK', 'PKR', 0, 5, false, 60) returning id`;
   for (let d = 0; d < 7; d++) await sql`insert into weekly_hours (business_id, weekday, start_minute, end_minute) values (${biz.id}, ${d}, 0, 1440)`;
   const [doc] = await sql`insert into staff (business_id, name) values (${biz.id}, 'Dr Amina') returning id`;
   const [consult] = await sql`

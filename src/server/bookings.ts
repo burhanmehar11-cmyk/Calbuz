@@ -1,8 +1,9 @@
+import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
 import "server-only";
 import { recordEventSafe } from "./activity";
-import { and, eq, isNull, max, ne, sql } from "drizzle-orm";
+import { and, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import type { Tx } from "@/db/create";
+import type { DbLike, Tx } from "@/db/create";
 import {
   bookings,
   clients,
@@ -60,7 +61,7 @@ export interface NewBookingClient {
 
 /** How much the client owes and in what state, before any payment. */
 export function initialPayment(service: Service, business: Business) {
-  if (service.priceMinor === 0) return { paymentStatus: "none" as const, amountDueMinor: 0 };
+  if (!hasPro(business) || service.priceMinor === 0) return { paymentStatus: "none" as const, amountDueMinor: 0 };
   if (service.depositMinor > 0) {
     return { paymentStatus: "due" as const, amountDueMinor: service.depositMinor };
   }
@@ -116,6 +117,22 @@ async function nextCode(tx: Tx, businessId: string) {
   return (row?.value ?? 1000) + 1;
 }
 
+/** The first booking holds the purchase. Pending and missed sessions also consume credit. */
+export async function packageBalance(conn: DbLike, root: Booking) {
+  const sessions = await conn.query.bookings.findMany({
+    where: and(
+      eq(bookings.businessId, root.businessId),
+      or(eq(bookings.id, root.id), eq(bookings.packageRootId, root.id)),
+      ne(bookings.status, "cancelled"),
+    ),
+    columns: { startAt: true, manageToken: true, status: true },
+    orderBy: (b, { asc }) => asc(b.startAt),
+  });
+  const remaining = Math.max(0, (root.packageSize ?? 0) - sessions.length);
+  const paid = root.paymentStatus === "paid" && root.amountPaidMinor >= root.amountDueMinor;
+  return { sessions, remaining, paid, canBook: paid && root.status !== "pending_approval" && remaining > 0 };
+}
+
 /** A client books online. Re-checks the slot inside the lock. */
 export async function createOnlineBooking(args: {
   business: Business;
@@ -127,12 +144,25 @@ export async function createOnlineBooking(args: {
   inviteeTimezone?: string | null;
   /** Books through a single-use link; it is spent with this booking. */
   singleUseLinkId?: string | null;
+  packageToken?: string;
   /** Clinic queue: the patient ticked "send me WhatsApp updates". */
   whatsappOptIn?: boolean;
 }): Promise<Booking> {
   const { business, service } = args;
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
+    // Recount under the same lock as slot selection, even if two different times were requested.
+    let root: Booking | undefined;
+    if (args.packageToken) {
+      root = await tx.query.bookings.findFirst({
+        where: and(eq(bookings.manageToken, args.packageToken), eq(bookings.businessId, business.id), eq(bookings.serviceId, service.id)),
+      });
+      if (args.singleUseLinkId || !root?.packageSize || !(await packageBalance(tx, root)).canBook) {
+        throw new BookingError("invalid", "No paid sessions are available. Check your package.");
+      }
+    } else if (!canOffer(business, service) || (service.kind === "package" && !service.sessionsCount)) {
+      throw new BookingError("invalid", "This service is unavailable.");
+    }
     if (args.singleUseLinkId) {
       const link = await tx.query.singleUseLinks.findFirst({
         where: and(eq(singleUseLinks.id, args.singleUseLinkId), isNull(singleUseLinks.usedAt)),
@@ -152,14 +182,16 @@ export async function createOnlineBooking(args: {
     const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);
     if (!pick.ok) throw new BookingError("slot_taken", "Someone just took that time. Please choose another.");
 
-    const client = await upsertClient(tx, business.id, args.client);
+    const clientId = root?.clientId ?? (await upsertClient(tx, business.id, args.client)).id;
     const [booking] = await tx
       .insert(bookings)
       .values({
         businessId: business.id,
         serviceId: service.id,
         staffId: pick.resourceId,
-        clientId: client.id,
+        clientId,
+        packageRootId: root?.id,
+        packageSize: !root && service.kind === "package" ? service.sessionsCount : null,
         code: await nextCode(tx, business.id),
         manageToken: randomToken(),
         startAt: start,
@@ -169,7 +201,7 @@ export async function createOnlineBooking(args: {
         answers: args.answers ?? null,
         inviteeTimezone: args.inviteeTimezone ?? null,
         whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
-        ...initialPayment(service, business),
+        ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(service, business)),
       })
       .returning();
     if (args.singleUseLinkId) {
@@ -205,10 +237,12 @@ export async function createFrontDeskBooking(args: {
   whatsappOptIn?: boolean;
 }): Promise<Booking> {
   const { business, service, start } = args;
+  if (!hasTeam(business)) throw new BookingError("invalid", "Front desk bookings require Team.");
   const end = new Date(start.getTime() + service.durationMinutes * 60_000);
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
-    const people = await staffForService(tx, business.id, service.id);
+    const people = await staffForService(tx, business, service.id);
+    if (args.staffId && !people.some((p) => p.id === args.staffId)) throw new BookingError("invalid", "Choose a staff member who offers this service.");
     const candidates: (string | null)[] = args.staffId
       ? [args.staffId]
       : people.length > 0
@@ -256,6 +290,7 @@ export async function createFrontDeskBooking(args: {
         businessId: business.id,
         serviceId: service.id,
         staffId: free,
+        packageSize: service.kind === "package" ? service.sessionsCount : null,
         clientId: client.id,
         code: await nextCode(tx, business.id),
         manageToken: randomToken(),
@@ -309,14 +344,16 @@ async function withRelations(booking: Booking) {
       : Promise.resolve(null),
   ]);
   if (!business || !service || !client) return null;
-  return { booking, business, service, client, staff: staffMember ?? null };
+  return { booking, business: effectiveBusiness(business), service, client, staff: staffMember ?? null };
 }
 
 export async function cancelByClient(token: string) {
   const [row] = await db
     .update(bookings)
     .set({ status: "cancelled", cancelledAt: new Date() })
-    .where(and(eq(bookings.manageToken, token), ne(bookings.status, "cancelled")))
+    .where(and(eq(bookings.manageToken, token), ne(bookings.status, "cancelled"),
+      or(and(isNull(bookings.packageSize), isNull(bookings.packageRootId)),
+        and(gt(bookings.startAt, new Date()), eq(bookings.attendance, "unknown")))))
     .returning();
   if (row) {
     await recordBookingEvent(row, "booking.cancelled", { type: "client", id: row.clientId }, { by: "client" });

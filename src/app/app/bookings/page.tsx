@@ -38,7 +38,7 @@ function StatusPill({ item }: { item: AgendaItem }) {
   if (booking.attendance === "no_show") return <span className="badge bg-alert text-white">No-show</span>;
   if (booking.attendance === "arrived") return <span className="badge bg-success text-white">Arrived</span>;
   if (booking.paymentStatus === "due")
-    return <span className="badge bg-accent/20 text-ink">{booking.amountDueMinor < item.service.priceMinor ? "Deposit due" : "Payment due"}</span>;
+    return <span className="badge bg-accent/20 text-ink">{!booking.packageSize && booking.amountDueMinor < item.service.priceMinor ? "Deposit due" : "Payment due"}</span>;
   return null;
 }
 
@@ -54,7 +54,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
     bookingsForView(business.id, view, now, q),
     pendingApprovals(business.id, now),
     pendingClaimCount(business.id),
-    loadTemplates(business.id),
+    loadTemplates(business),
   ]);
   const noShows = await noShowCounts(business.id, items.map((i) => i.client.id));
 

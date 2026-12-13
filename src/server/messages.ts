@@ -1,3 +1,4 @@
+import { hasPro } from "@/lib/access";
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -14,8 +15,9 @@ export function appUrl(path = "") {
 export const bookingPageUrl = (business: Pick<Business, "slug">) => appUrl(`/${business.slug}`);
 export const manageUrl = (booking: Pick<Booking, "manageToken">) => appUrl(`/b/${booking.manageToken}`);
 
-export async function loadTemplates(businessId: string) {
-  return db.select().from(messageTemplates).where(eq(messageTemplates.businessId, businessId));
+export async function loadTemplates(business: Business) {
+  if (!hasPro(business)) return [];
+  return db.select().from(messageTemplates).where(eq(messageTemplates.businessId, business.id));
 }
 
 export function bookingVars(

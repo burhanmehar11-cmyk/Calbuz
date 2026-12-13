@@ -28,7 +28,7 @@ const CREATE = [
   { href: "/app/settings/hours", icon: CalendarOff, title: "Time off", body: "Close a day or change its hours" },
 ];
 
-export function CreateMenu({ compact = false }: { compact?: boolean }) {
+export function CreateMenu({ compact = false, team }: { compact?: boolean; team: boolean }) {
   return (
     <Menu
       label="Create"
@@ -56,7 +56,7 @@ export function CreateMenu({ compact = false }: { compact?: boolean }) {
             <c.icon size={16} />
           </span>
           <span>
-            <span className="block text-[14px] font-bold text-ink">{c.title}</span>
+            <span className="block text-[14px] font-bold text-ink">{c.title}{!team && c.href === "/app/bookings/new" ? " · Team" : ""}</span>
             <span className="block text-xs text-muted">{c.body}</span>
           </span>
         </Link>

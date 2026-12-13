@@ -1,3 +1,4 @@
+import { effectiveBusiness } from "@/lib/access";
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -82,5 +83,5 @@ export const requireBusiness = cache(async () => {
     orderBy: asc(businesses.createdAt),
   });
   if (!business) redirect("/onboarding");
-  return { user, business };
+  return { user, business: effectiveBusiness(business) };
 });

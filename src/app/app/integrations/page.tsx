@@ -1,3 +1,4 @@
+import { hasPro, hasTeam } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -15,7 +16,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { displayValue, isMethodKind, KIND_INFO, kindsFor, MAX_METHODS } from "@/lib/payment-methods";
 import { listMethods } from "@/server/payments/manual";
 import { paypalMissingSetup } from "@/server/payments";
-import { removePaymentMethod } from "./actions";
+import { PlanLock } from "@/components/plan-lock";
+import { disconnect, removePaymentMethod } from "./actions";
 import { AddPaymentMethod } from "./payment-methods";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -48,7 +50,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
   const { business } = await requireBusiness();
   const sp = await searchParams;
   const emailOn = Boolean(process.env.SMTP_URL);
-  const [conns, team, methods] = await Promise.all([connectionsFor(business.id), activeStaff(business.id), listMethods(business.id)]);
+  const [conns, team, methods] = await Promise.all([connectionsFor(business.id), hasTeam(business) ? activeStaff(business.id) : [], hasPro(business) ? listMethods(business.id) : []]);
   const providerStatus = (p: OAuthProvider): App["status"] => {
     const mine = conns.filter((c) => c.provider === p);
     if (mine.some((c) => c.status !== "active")) return "broken";
@@ -94,7 +96,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           tint: "bg-tint text-brand",
           status: emailOn ? "on" : "setup",
           href: "/app/settings/messages",
-          action: "Messages",
+          action: hasPro(business) ? "Messages" : "Custom messages · Pro",
         },
       ],
     },
@@ -190,7 +192,15 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           {typeof sp.code === "string" ? <span className="font-mono text-muted"> ({sp.code.slice(0, 40)})</span> : null}
         </p>
       ) : null}
-      {groups.map((g) => (
+      {!hasPro(business) && conns.map((c) => (
+        <form key={c.id} action={disconnect.bind(null, c.id)} className="card flex items-center justify-between gap-4 p-4">
+          <span>{names[c.provider] ?? c.provider} · Paused</span>
+          <button className="btn-secondary btn-sm">Disconnect</button>
+        </form>
+      ))}
+      {groups.map((g) => !hasPro(business) && g.title !== "Messaging" ? (
+        <PlanLock key={g.title} feature={g.title === "Your website" ? "Website embeds" : g.title} />
+      ) : (
         <section key={g.title}>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.08em] text-muted">{g.title}</h2>
           {g.title === "Payments" ? <DirectPayments methods={methods} country={business.country} /> : null}

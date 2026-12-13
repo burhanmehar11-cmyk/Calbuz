@@ -1,3 +1,4 @@
+import { hasPro, hasTeam } from "@/lib/access";
 import "server-only";
 import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
@@ -29,13 +30,14 @@ const busyCache = new Map<string, { at: number; blocks: { start: Date; end: Date
  * Cached a minute per calendar and range. A calendar that can't be read is
  * skipped (bookings stay open) and its error shows in Integrations.
  */
-export async function externalBusy(businessId: string, from: Date, to: Date): Promise<BusyBlock[]> {
+export async function externalBusy(businessId: string, from: Date, to: Date, includeStaff: boolean): Promise<BusyBlock[]> {
   const conns = await db
     .select()
     .from(integrationConnections)
     .where(
       and(
         eq(integrationConnections.businessId, businessId),
+        includeStaff ? undefined : isNull(integrationConnections.staffId),
         inArray(integrationConnections.provider, [...CALENDARS]),
         eq(integrationConnections.status, "active"),
       ),
@@ -91,11 +93,11 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
     booking.staffId ? db.query.staff.findFirst({ where: eq(staff.id, booking.staffId) }) : Promise.resolve(undefined),
   ]);
-  if (!business || !service || !client) return;
+  if (!business || !service || !client || !hasPro(business)) return;
   const conns = await db
     .select()
     .from(integrationConnections)
-    .where(and(eq(integrationConnections.businessId, business.id), eq(integrationConnections.status, "active")));
+    .where(and(eq(integrationConnections.businessId, business.id), eq(integrationConnections.status, "active"), hasTeam(business) ? undefined : isNull(integrationConnections.staffId)));
   let failed = false;
   let meetingUrl = booking.meetingUrl;
 
@@ -222,8 +224,10 @@ export async function retryIntegrationSync(now = new Date()): Promise<number> {
   const due = await db
     .select({ id: bookings.id })
     .from(bookings)
+    .innerJoin(businesses, eq(bookings.businessId, businesses.id))
     .where(
       and(
+        inArray(businesses.plan, ["starter", "business"]),
         eq(bookings.status, "confirmed"),
         isNull(bookings.integrationsSyncedAt),
         gt(bookings.endAt, now),
