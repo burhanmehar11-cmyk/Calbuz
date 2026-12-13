@@ -17,9 +17,10 @@ const data = async (n) =>
   )[0];
 const visible = (locator) => locator.first().waitFor({ timeout: 6000 });
 const click = async (p, name) => p.getByRole("button", { name }).first().click();
-async function openTrial(p) {
+async function openTrial(p, fromBanner = false) {
   await p.goto(BASE + "/?utm_source=producthunt");
-  await click(p, "Try Pro free for 14 days");
+  const section = fromBanner ? p.getByRole("form", { name: "Pro trial offer" }) : p.getByRole("main");
+  await click(section, "Try Pro free for 14 days");
   await p.waitForURL("**/login?next=*");
   await visible(p.getByText("Your 14-day Pro trial"));
   const google = p.locator('a[href^="/api/auth/google/start"]');
@@ -27,7 +28,7 @@ async function openTrial(p) {
 }
 async function signup(p, n, trial) {
   if (trial) {
-    await openTrial(p);
+    await openTrial(p, true);
     await p.getByRole("link", { name: "Create an account" }).click();
     await p.waitForURL("**/signup?next=*");
   } else await p.goto(BASE + "/signup");
