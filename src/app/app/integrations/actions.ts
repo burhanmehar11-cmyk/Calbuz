@@ -1,6 +1,6 @@
 "use server";
 
-import { hasPro, hasTeam } from "@/lib/access";
+import { enabledConnections, hasPro, hasTeam } from "@/lib/access";
 import { refresh } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -21,10 +21,11 @@ const settingsSchema = z.object({
 /** Whose calendar it is, and whether it blocks slots and gets bookings. */
 export async function saveConnection(_: unknown, fd: FormData): Promise<{ error?: string; ok?: string }> {
   const { business } = await requireBusiness();
-  if (!hasPro(business)) return { error: "Connections require Pro." };
   const parsed = settingsSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: "Something in the form isn't valid." };
   const d = parsed.data;
+  const accounts = await db.select().from(integrationConnections).where(eq(integrationConnections.businessId, business.id));
+  if (!enabledConnections(business, accounts).some((c) => c.id === d.id)) return { error: "This connection is paused on your plan." };
   if (d.staffId) {
     if (!hasTeam(business)) return { error: "Staff calendars require Team." };
     const person = await db.query.staff.findFirst({ where: and(eq(staff.id, d.staffId), eq(staff.businessId, business.id)) });

@@ -1,4 +1,4 @@
-import { hasTeam } from "@/lib/access";
+import { hasPro, hasTeam } from "@/lib/access";
 import "server-only";
 import { and, eq, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -131,6 +131,17 @@ async function decide(job: MessageJob, now: Date): Promise<Outcome> {
   if (!business || !service || !client) return { skip: "booking_missing" };
   if (booking.status === "cancelled") return { skip: "cancelled" };
   if (booking.status !== "confirmed") return { skip: "not_confirmed" };
+  if (job.kind === "appointment_reminder") {
+    if (!hasPro(business) || !business.automaticReminders) return { skip: "reminders_off" };
+    if (!booking.reminderConsent || !client.phone || await isOptedOut(client.phone, business.id)) return { skip: "no_consent" };
+    if (booking.startAt <= now) return { skip: "stale" };
+    const zone = business.timezone;
+    return { send: {
+      kind: job.kind, to: client.phone,
+      body: [business.name, formatDate(booking.startAt, zone), formatTime(booking.startAt, zone) + " " + zone],
+      buttonUrlSuffix: `b/${booking.manageToken}`,
+    } };
+  }
   if (!hasTeam(business) || !business.clinicQueueEnabled) return { skip: "queue_off" };
   if (!booking.whatsappOptIn) return { skip: "no_consent" };
   if (!client.phone) return { skip: "no_phone" };
@@ -285,7 +296,18 @@ export async function dispatchDueJobs(opts: { now?: Date; businessId?: string; l
       break;
     }
 
+    const metered = job.kind === "appointment_reminder";
+    if (metered) {
+      const [reserved] = await db.update(businesses).set({ reminderCredits: sql`${businesses.reminderCredits} - 1` })
+        .where(and(eq(businesses.id, job.businessId), sql`${businesses.reminderCredits} > 0`)).returning({ id: businesses.id });
+      if (!reserved) {
+        await release({ status: "skipped", reason: "no_credits" });
+        result.skipped++;
+        continue;
+      }
+    }
     const sent = await sendTemplate(outcome.send);
+    if (metered && !sent.ok) await db.update(businesses).set({ reminderCredits: sql`${businesses.reminderCredits} + 1` }).where(eq(businesses.id, job.businessId));
     if (sent.ok) {
       await release({ status: "sent", sentAt: now, provider: sent.provider, providerMessageId: sent.id, reason: null });
       await event("ok", undefined, { provider: sent.provider });
@@ -427,4 +449,11 @@ export async function runMessageScheduler(now = new Date()) {
     metadata: { ...result, sender: senderStatus().mode },
   });
   return result;
+}
+
+export async function scheduleAppointmentReminder(bookingId: string) {
+  const b = await db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
+  if (!b?.reminderConsent || b.status !== "confirmed" || b.startAt.getTime() <= Date.now() + 3600_000) return;
+  const lead = b.startAt.getTime() > Date.now() + 86400_000 ? 86400_000 : 3600_000;
+  await enqueue(b, "appointment_reminder", new Date(b.startAt.getTime() - lead));
 }

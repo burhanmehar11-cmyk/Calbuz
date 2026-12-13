@@ -1,3 +1,4 @@
+import { ImportForm } from "./import-form";
 import { canOffer } from "@/lib/access";
 import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
@@ -188,6 +189,7 @@ export default function ServicesPage(props: PageProps<"/app/services">) {
           </Link>
         }
       />
+      <ImportForm />
       <Suspense fallback={<PageSkeleton />}>
         <Scheduling searchParams={props.searchParams} />
       </Suspense>

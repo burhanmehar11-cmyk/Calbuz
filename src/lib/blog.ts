@@ -43,7 +43,7 @@ export const posts: Post[] = [
         heading: "Which free plan covers your week?",
         paragraphs: [
           "Both tools let you share a booking link so a client can pick a time. Calendly Free includes one event type and one calendar connection. If your only public offer is a 20-minute introduction and the rest of your week fills up in Google Calendar, that combination is a strong fit.",
-          "CalBuz Free lets one person publish unlimited services and take unlimited bookings. You could offer a free consultation, a 45-minute review and a 90-minute workshop with different questions. Google Calendar and Outlook sync are paid features, so you’ll need to keep outside commitments blocked manually on Free.",
+          "CalBuz Free lets one person publish unlimited services and take unlimited bookings. You could offer a free consultation, a 45-minute review and a 90-minute workshop with different questions. Connect one Google or Outlook calendar for free. With Google Calendar connected, you can also create Google Meet links.",
           "Think about the last time your schedule changed. If a colleague adding a meeting could make your booking link inaccurate, treat calendar sync as a requirement.",
         ],
         table: {
@@ -51,7 +51,7 @@ export const posts: Post[] = [
           rows: [
             ["One public appointment type", "Free", "Free"],
             ["Multiple active appointment types", "Standard or higher", "Free"],
-            ["External calendar connection", "One on Free", "Pro or Team"],
+            ["External calendar connection", "One on Free", "One on Free"],
             ["Reminders", "Automated workflows on Standard", "Email and a manual WhatsApp queue on Free"],
             ["Team scheduling", "Teams includes round robin and routing", "Team includes staff selection and walk-ins"],
           ],
@@ -100,10 +100,10 @@ export const posts: Post[] = [
         table: {
           columns: ["Decision", "TidyCal", "CalBuz"],
           rows: [
-            ["Calendar connections", "One on Free, ten on Individual Lifetime", "Google Calendar and Outlook on Pro and Team"],
-            ["Video links", "Automatic links on Individual Lifetime and higher", "Zoom on Pro and Team"],
+            ["Calendar connections", "One on Free, ten on Individual Lifetime", "One on Free, multiple on Pro and Team"],
+            ["Video links", "Automatic links on Individual Lifetime and higher", "Google Meet on Free, Zoom on Pro and Team"],
             ["Selling a series", "Packages on Free", "Session packages on Pro and Team"],
-            ["Team workflow", "Agency Lifetime includes round robin", "Team supports staff choice and walk-ins"],
+            ["Team workflow", "Agency Lifetime includes round robin", "Team includes round robin, staff choice and walk-ins"],
             ["Removing branding", "Pro", "Pro and Team"],
           ],
         },
@@ -120,7 +120,7 @@ export const posts: Post[] = [
         heading: "Which team workflow do you need?",
         paragraphs: [
           "Suppose a customer asks for the first available appointment. A sales team may want each new lead assigned in turn. A salon may want a regular customer to choose the same stylist every time. TidyCal Agency Lifetime lists round robin and collective meetings at a one-time $79. CalBuz Team includes up to five staff for $16 monthly, with front-desk tools and an anyone-available option.",
-          "Round robin is still listed as coming soon on CalBuz. If even distribution is essential, choose a tool that already supports it. If walk-ins are common, have your receptionist enter a walk-in and then check what another client can see online.",
+          "On CalBuz Team, enable round robin to rotate online bookings among available staff when the client chooses anyone. If walk-ins are common, have your receptionist enter a walk-in and then check what another client can see online.",
         ],
       },
       {

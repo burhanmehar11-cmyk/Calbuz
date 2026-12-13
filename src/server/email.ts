@@ -108,7 +108,7 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   if (booking.meetingUrl) rows.push([booking.meetingProvider === "zoom" ? "Join on Zoom" : "Join on Google Meet", booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const label = !booking.packageSize && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
+  const label = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
   if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
     rows.push([
       label,

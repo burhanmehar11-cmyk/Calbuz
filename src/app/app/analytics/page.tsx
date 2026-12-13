@@ -6,7 +6,7 @@ import Link from "next/link";
 import { and, count, eq, gte, lt } from "drizzle-orm";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { db } from "@/db";
-import { bookings, clients, services } from "@/db/schema";
+import { bookings, clients, services, staff } from "@/db/schema";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { formatMoney } from "@/lib/money";
 import { addDaysToKey, dateKeyInZone, dateKeyParts, minutesInZone, weekdayOfKey } from "@/lib/time";
@@ -85,9 +85,11 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
         paid: bookings.amountPaidMinor,
         source: bookings.source,
         service: services.name,
+        staffId: staff.id, staffName: staff.name,
       })
       .from(bookings)
       .innerJoin(services, eq(services.id, bookings.serviceId))
+      .leftJoin(staff, eq(staff.id, bookings.staffId))
       .where(and(eq(bookings.businessId, business.id), gte(bookings.startAt, prevStart), lt(bookings.startAt, end))),
     db
       .select({ n: count() })
@@ -254,6 +256,20 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
         </Panel>
       </div>
 
+      {business.plan === "business" && <div className="mt-5 overflow-x-auto">
+        <Panel title="Staff performance" subtitle="Visits in this period, excluding cancellations">
+          <table className="w-full text-right text-sm">
+            <thead><tr><th className="text-left">Staff</th><th>Visits</th><th>No-shows</th><th>Collected</th></tr></thead>
+            <tbody>{Array.from(new Set(scheduled.map((s) => s.staffId))).map((id) => {
+              const visits = scheduled.filter((s) => s.staffId === id);
+              return <tr key={id ?? "owner"} className="border-t border-line"><td className="py-3 text-left">{visits[0].staffName ?? "Unassigned"}</td>
+                <td>{visits.length}</td><td>{visits.filter((s) => s.attendance === "no_show").length}</td>
+                <td>{formatMoney(visits.reduce((sum,s) => sum + s.paid, 0),business.currency)}</td></tr>;
+            })}</tbody>
+          </table>
+          {!scheduled.length && <p className="mt-3 text-muted">No bookings in this period.</p>}
+        </Panel>
+      </div>}
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Panel

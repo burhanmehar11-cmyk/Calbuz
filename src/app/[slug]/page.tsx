@@ -1,9 +1,10 @@
+import { hasPro } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Clock, MapPin } from "lucide-react";
-import { BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
@@ -44,7 +45,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
     : null;
 
   return (
-    <>
+    <Brand business={business}>
       <BusinessHeader business={business} />
       {business.description ? <p className="mt-4 text-[15px] text-muted">{business.description}</p> : null}
 
@@ -101,8 +102,8 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
           </a>
         ) : null}
       </div>
-      <PoweredBy show={business.plan === "free"} />
-    </>
+      <PoweredBy show={!hasPro(business)} />
+    </Brand>
   );
 }
 

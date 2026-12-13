@@ -138,7 +138,7 @@ const STATS = [
 const FAQS = [
   {
     q: "Is it really free?",
-    a: "Yes. One person can take unlimited bookings with email reminders and WhatsApp links at no cost. You pay only to remove the badge or to add staff.",
+    a: "Yes. One person can take unlimited bookings with email reminders and WhatsApp links at no cost. Connect one Google or Outlook calendar for free. Pro adds payments, packages and more calendars. Team adds staff and walk-ins.",
   },
   {
     q: "Do my clients need an account or an app?",
@@ -237,15 +237,12 @@ export default function Home() {
                 Free for one person, forever
               </p>
               <h1 className="mt-6 animate-fade-up text-[44px] font-bold leading-[1.02] tracking-[-0.035em] text-ink [animation-delay:80ms] sm:text-[60px] lg:text-[68px]">
-                Get booked.
+                Unlimited appointment scheduling.
                 <br />
-                <span className="text-brand">
-                  Skip the <span className="whitespace-nowrap">back-and-forth.</span>
-                </span>
+                <span className="text-brand">Free forever.</span>
               </h1>
               <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-muted [animation-delay:160ms] sm:text-xl">
-                CalBuz is a free appointment scheduling app for service businesses. Share one link so clients can
-                pick a time in their own time zone and get email reminders.
+                Take bookings, sync one calendar and follow up on WhatsApp. Built for freelancers, coaches, salons and clinics. Add deposits and session packages with Pro.
               </p>
               <div className="mt-8 flex animate-fade-up flex-col gap-3 [animation-delay:240ms] sm:flex-row">
                 <Link

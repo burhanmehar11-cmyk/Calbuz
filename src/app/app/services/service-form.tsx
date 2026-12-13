@@ -16,6 +16,9 @@ export interface ServiceFormValues {
   description: string;
   kind: "one_on_one" | "group" | "package";
   sessionsCount: number;
+  allowRecurring: boolean;
+  couponCode: string;
+  couponPercent: string;
   durationMinutes: number;
   price: string;
   deposit: string;
@@ -163,12 +166,26 @@ export function ServiceForm({
             <label className="label" htmlFor="deposit">Deposit ({symbol}) <span className="font-normal text-muted">(optional)</span></label>
             <input className="field" id="deposit" name="deposit" inputMode="decimal" defaultValue={initial.deposit} placeholder="e.g. 500" />
             <p className="hint">Clients are asked to pay it after booking.</p>
-          </div> : <Link href={upgradeUrl()} className="self-center text-sm font-semibold text-brand">Unlock packages, deposits and video calls with Pro →</Link>}
+          </div> : <Link href={upgradeUrl()} className="self-center text-sm font-semibold text-brand">Unlock packages, deposits, weekly visits, discount codes and Zoom with Pro →</Link>}
         </div>
         {kind === "package" && (
           <p className="rounded-xl bg-tint p-4 text-sm">Clients book the first session and pay once for the whole package. After you confirm payment, they can schedule the remaining sessions from their private booking link.</p>
         )}
 
+        {pro && kind !== "package" && (
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 accent-brand" name="allowRecurring" defaultChecked={initial.allowRecurring} />
+            <span><strong>Allow weekly appointments</strong><span className="block text-sm text-muted">Up to four visits at the same local time. Clients pay for each visit separately.</span></span>
+          </label>
+        )}
+        {pro && <details open={!!initial.couponCode}>
+          <summary className="cursor-pointer font-semibold">Discount code</summary>
+          <p className="hint">Applies to each weekly visit or to the total package price. Leave the deposit empty. Clear the code to stop accepting it.</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <label className="label">Code<input className="field" name="couponCode" maxLength={30} defaultValue={initial.couponCode} placeholder="WELCOME" /></label>
+            <label className="label">Percent off<input className="field" name="couponPercent" type="number" min={1} max={99} defaultValue={initial.couponPercent} placeholder="15" /></label>
+          </div>
+        </details>}
         {kind === "group" ? (
           <div>
             <label className="label" htmlFor="capacity">Seats per time</label>
@@ -193,7 +210,7 @@ export function ServiceForm({
               <select className="field" id="locationKind" name="locationKind" defaultValue={initial.locationKind}>
                 <option value="in_person">At your place</option>
                 <option value="phone">Phone call</option>
-                <option disabled={!pro} value="google_meet">Google Meet{!pro && " · Pro"}</option>
+                <option value="google_meet">Google Meet</option>
                 <option disabled={!pro} value="zoom">Zoom{!pro && " · Pro"}</option>
                 <option value="custom">Other</option>
               </select>
@@ -204,7 +221,7 @@ export function ServiceForm({
             </div>
           </div>
           <p className="hint -mt-2">
-            Zoom and Google Meet: each booking gets its own link once Zoom or Google Calendar is connected in{" "}
+            Each booking gets a unique link when you connect Zoom or enable adding bookings to Google Calendar in{" "}
             <Link className="font-semibold text-brand" href="/app/integrations">Integrations</Link>. For Google Meet you can paste one fixed link
             under details instead.
           </p>

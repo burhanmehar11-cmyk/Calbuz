@@ -106,7 +106,7 @@ export async function startCheckout(origin: string, manageToken: string, provide
     await db.update(payments).set({ status: "expired" }).where(and(eq(payments.id, p.id), eq(payments.status, "pending")));
   }
 
-  const deposit = !booking.packageSize && booking.amountDueMinor < service.priceMinor;
+  const deposit = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor;
   const what = deposit ? `Deposit: ${service.name}` : service.name;
   const description = `${what} with ${business.name} (booking #${booking.code})`;
   const expiresAt = new Date(now.getTime() + CHECKOUT_MINUTES * 60_000);
@@ -182,7 +182,7 @@ export async function applyPayment(tx: Tx, bookingId: string, amountMinor: numbe
   const paid = b.amountPaidMinor + add;
   const status =
     b.paymentStatus === "due" && paid >= b.amountDueMinor
-      ? b.packageSize || b.amountDueMinor >= (service?.priceMinor ?? 0)
+      ? b.packageSize || b.discountedTotal || b.amountDueMinor >= (service?.priceMinor ?? 0)
         ? ("paid" as const)
         : ("deposit_paid" as const)
       : b.paymentStatus;

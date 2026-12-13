@@ -1,8 +1,9 @@
+import { hasPro } from "@/lib/access";
 import Link from "next/link";
 import { io } from "next/cache";
 import { ArrowLeft, Clock, Link2 } from "lucide-react";
 import { db } from "@/db";
-import { BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { allTimeZones } from "@/lib/countries";
@@ -25,7 +26,7 @@ export async function BookingPage({ target, packageToken }: { target: BookingTar
   const initialDays = toPublicDays(computeAvailability(input));
 
   return (
-    <>
+    <Brand business={business}>
       <div className="mb-5 flex items-center justify-between gap-3">
         <BusinessHeader business={business} compact />
         {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
@@ -55,6 +56,9 @@ export async function BookingPage({ target, packageToken }: { target: BookingTar
       <div className="mt-6">
         <BookingFlow
           packageToken={packageToken}
+          recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}
+          discount={hasPro(business) && !!service.couponCode && !packageToken}
+          reminder={business.automaticReminders && !packageToken}
           businessSlug={business.slug}
           linkToken={link?.token ?? null}
           timezone={business.timezone}
@@ -78,7 +82,7 @@ export async function BookingPage({ target, packageToken }: { target: BookingTar
           initialDays={initialDays}
         />
       </div>
-      <PoweredBy show={business.plan === "free"} />
-    </>
+      <PoweredBy show={!hasPro(business)} />
+    </Brand>
   );
 }

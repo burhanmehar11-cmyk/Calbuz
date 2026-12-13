@@ -1,5 +1,7 @@
 import "server-only";
+import { notifyBooking } from "./automation";
 import { sendBookingEmails } from "./email";
+import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 
 /**
@@ -8,6 +10,11 @@ import { syncBooking, unsyncBooking } from "./integrations/sync";
  * link, then the emails. Each part retries from the reminders job.
  */
 export async function afterBookingSaved(bookingId: string) {
+  try {
+    await scheduleAppointmentReminder(bookingId);
+  } catch (err) {
+    console.error("[reminders] scheduling failed", bookingId, err);
+  }
   try {
     await syncBooking(bookingId);
   } catch (err) {
@@ -18,6 +25,7 @@ export async function afterBookingSaved(bookingId: string) {
   } catch (err) {
     console.error("[email] confirmation failed", bookingId, err);
   }
+  await notifyBooking(bookingId);
 }
 
 /** After a cancellation: take it out of connected calendars and delete its Zoom meeting. */
@@ -27,4 +35,5 @@ export async function afterBookingCancelled(bookingId: string) {
   } catch (err) {
     console.error("[integrations] cancel sync failed", bookingId, err);
   }
+  await notifyBooking(bookingId);
 }

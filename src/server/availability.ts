@@ -1,9 +1,10 @@
-import { hasPro, hasTeam, STAFF_LIMIT } from "@/lib/access";
+import { enabledConnections, hasTeam, STAFF_LIMIT } from "@/lib/access";
 import "server-only";
 import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
 import type { DbLike as Db } from "@/db/create";
 import {
   bookings,
+  integrationConnections,
   dateOverrides,
   holidays,
   serviceStaff,
@@ -16,6 +17,17 @@ import {
 import type { AvailabilityInput, ResourceInput } from "@/lib/availability";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 import { externalBusy } from "./integrations/sync";
+
+/** Only hosts with an active, writable Google Calendar can create Meet links. */
+export async function meetHosts(db: Db, business: Business) {
+  const connections = await db.query.integrationConnections.findMany({
+    where: eq(integrationConnections.businessId, business.id),
+    columns: { id: true, provider: true, createdAt: true, staffId: true, settings: true, status: true },
+  });
+  return new Set(enabledConnections(business, connections)
+    .filter(c => c.provider === "google_calendar" && c.status === "active" && c.settings.addEvents !== false)
+    .map(c => c.staffId));
+}
 
 /** Active staff who can perform a service (empty list = business has no staff). */
 export async function staffForService(db: Db, business: Business, serviceId: string) {
@@ -98,10 +110,10 @@ export async function loadAvailabilityInput(
           gte(bookings.endAt, rangeStart),
         ),
       ),
-    !hasPro(business) || opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business.id, rangeStart, rangeEnd, hasTeam(business)),
+    opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business, rangeStart, rangeEnd),
   ]);
 
-  const resources: ResourceInput[] =
+  let resources: ResourceInput[] =
     allPeople.length === 0
       ? onlyStaffId
         ? []
@@ -111,6 +123,13 @@ export async function loadAvailabilityInput(
           hours: hours.filter((h) => h.staffId === p.id),
           overrides: overrides.filter((o) => o.staffId === p.id),
         }));
+
+  if (service.locationKind === "google_meet" && !service.locationDetail) {
+    const hosts = await meetHosts(db, business);
+    if (!hosts.has(null)) {
+      resources = resources.filter(resource => hosts.has(resource.id));
+    }
+  }
 
   return {
     business: {

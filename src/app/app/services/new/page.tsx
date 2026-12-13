@@ -1,3 +1,4 @@
+import { displayPlan } from "@/lib/access";
 import { hasTeam } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -23,7 +24,7 @@ async function NewService({ searchParams }: { searchParams: PageProps<"/app/serv
           </p>
         </div>
       ) : null}
-      <ServiceForm plan={business.plan} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />
+      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />
     </>
   );
 }

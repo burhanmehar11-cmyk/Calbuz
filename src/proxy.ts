@@ -14,13 +14,20 @@ async function checkFrame(path: string) {
   const [, slug, token] = path.split("/");
   let filter = eq(businesses.slug, slug);
   if (token && (slug === "b" || slug === "s")) {
-    const target = slug === "b"
-      ? await db.query.bookings.findFirst({ where: eq(bookings.manageToken, token), columns: { businessId: true } })
-      : await db.query.singleUseLinks.findFirst({ where: eq(singleUseLinks.token, token), columns: { businessId: true } });
+    const target =
+      slug === "b"
+        ? await db.query.bookings.findFirst({ where: eq(bookings.manageToken, token), columns: { businessId: true } })
+        : await db.query.singleUseLinks.findFirst({
+            where: eq(singleUseLinks.token, token),
+            columns: { businessId: true },
+          });
     if (!target) return new NextResponse(null, { status: 404 });
     filter = eq(businesses.id, target.businessId);
   }
-  const account = await db.query.businesses.findFirst({ where: filter, columns: { plan: true } });
+  const account = await db.query.businesses.findFirst({
+    where: filter,
+    columns: { plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+  });
   const headers = { "Cache-Control": "private, no-store", Vary: "Sec-Fetch-Dest" };
   if (!account || !hasPro(account)) {
     return new NextResponse("Open the booking link in a new tab.", { status: 403, headers });
@@ -35,9 +42,47 @@ async function checkFrame(path: string) {
  *   until they log out (the server renews the session itself the same way).
  * Pages and actions still check the session themselves; this only helps.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (!/^\/(app|admin|onboarding)(\/|$)/.test(path)) return checkFrame(path);
+  const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
+  const firstParty =
+    !host ||
+    ["calbuz.com", "www.calbuz.com", "localhost", "127.0.0.1", "[", "0.0.0.0"].includes(host) ||
+    host.endsWith(".vercel.app") ||
+    host === new URL(process.env.APP_URL || "http://localhost").hostname;
+  if (!firstParty) {
+    // Only verified domains attached to this deployment may serve a booking page.
+    const b = await db.query.businesses.findFirst({
+      where: eq(businesses.customDomain, host),
+      columns: { id: true, slug: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+    });
+    if (!b || !hasPro(b)) return new NextResponse("Domain unavailable", { status: 404 });
+    if (path === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/" + b.slug;
+      return NextResponse.rewrite(url, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    if (path === "/" + b.slug || path.startsWith("/" + b.slug + "/") || path === "/api/availability") {
+      return NextResponse.next();
+    }
+    if (path.startsWith("/b/")) {
+      const visit = await db.query.bookings.findFirst({
+        where: eq(bookings.manageToken, path.split("/")[2]),
+        columns: { businessId: true },
+      });
+      if (!visit || visit.businessId !== b.id) return new NextResponse(null, { status: 404 });
+      return NextResponse.next();
+    }
+    const canonical = new URL("https://www.calbuz.com");
+    canonical.pathname = path;
+    canonical.search = request.nextUrl.search;
+    return NextResponse.redirect(canonical, 303);
+  }
+  if (path === "/") return NextResponse.next();
+  if (!/^\/(app|admin|onboarding)(\/|$)/.test(path))
+    return /^(iframe|frame|object|embed)$/.test(request.headers.get("sec-fetch-dest") ?? "")
+      ? checkFrame(path)
+      : NextResponse.next();
   const token = request.cookies.get(COOKIE)?.value;
   if (!token) {
     // The admin console answers for itself; actions and other methods aren't redirected.
@@ -59,7 +104,19 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/app/:path*", "/onboarding/:path*", "/admin/:path*",
-    { source: "/:slug/:service?", has: [{ type: "header", key: "sec-fetch-dest", value: "(iframe|frame|object|embed)" }] },
+    "/",
+    {
+      source: "/((?!_next|.*\\..*).*)",
+      missing: [
+        { type: "host", value: "(localhost|127\\.0\\.0\\.1|calbuz\\.com|www\\.calbuz\\.com|.*\\.vercel\\.app)" },
+      ],
+    },
+    "/app/:path*",
+    "/onboarding/:path*",
+    "/admin/:path*",
+    {
+      source: "/:slug/:service?",
+      has: [{ type: "header", key: "sec-fetch-dest", value: "(iframe|frame|object|embed)" }],
+    },
   ],
 };

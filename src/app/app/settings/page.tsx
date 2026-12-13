@@ -1,3 +1,4 @@
+import { displayPlan } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-header";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Settings" };
 async function Profile() {
   const { business: b } = await requireBusiness();
   return (
-    <ProfileForm plan={b.plan}
+    <ProfileForm plan={displayPlan(b)}
       countries={countryOptions().map(({ code, name }) => ({ code, name }))}
       zones={allTimeZones()}
       currencies={allCurrencies()}

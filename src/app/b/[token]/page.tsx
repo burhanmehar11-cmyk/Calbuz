@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
-import { BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { BookingPage } from "@/app/[slug]/[service]/booking-page";
 import { resolveBookingTarget } from "@/server/public";
+import { bookings } from "@/db/schema";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { getBookingById, packageBalance, getBookingByToken, hasEnded } from "@/server/bookings";
 import { payOptions } from "@/server/payments";
@@ -36,6 +38,10 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     const target = await resolveBookingTarget({ pack: root.manageToken });
     if (target) return <BookingPage target={target} packageToken={root.manageToken} />;
   }
+  const series = booking.seriesId ? await db.query.bookings.findMany({
+    where: and(eq(bookings.seriesId, booking.seriesId), eq(bookings.businessId, business.id), eq(bookings.clientId, booking.clientId)),
+    columns: { manageToken: true, startAt: true, status: true }, orderBy: asc(bookings.startAt),
+  }) : [];
   const pack = root ? await packageBalance(db, root) : null;
   // Show times where the client is; the business's zone is noted when it differs.
   const tz = booking.inviteeTimezone ?? business.timezone;
@@ -54,7 +60,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     ? messageLink("client_reschedule", vars, business.whatsappNumber, saved, lang)
     : null;
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const isDeposit = !booking.packageSize && booking.amountDueMinor < service.priceMinor;
+  const isDeposit = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor;
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {
@@ -72,7 +78,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const showWhatsapp = inQueue && !!client.phone && !cancelled && !past;
 
   return (
-    <>
+    <Brand business={business}>
       <BusinessHeader business={business} compact />
       <div className="mt-6 text-center">
         {cancelled ? (
@@ -99,6 +105,13 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         ) : null}
       </div>
 
+      {series.length > 0 && <section className="card mt-6 space-y-3 p-5">
+        <h2 className="font-bold">Your weekly appointments</h2>
+        <p className="text-sm text-muted">Open a visit to manage it separately. Keep these links private.</p>
+        {series.map((s) => <Link key={s.manageToken} href={`/b/${s.manageToken}`} className="block text-sm font-semibold text-brand">
+          {formatDate(s.startAt,tz)} · {formatTime(s.startAt,tz)} {s.status === "cancelled" ? "· Cancelled" : s.status === "pending_approval" ? "· Requested" : ""} {s.manageToken === token ? "· This visit" : "→"}
+        </Link>)}
+      </section>}
       {root && pack && (
         <section className="card mt-6 space-y-3 p-5">
           <h2 className="font-bold">Your package · {pack.remaining} of {root.packageSize} sessions left</h2>
@@ -317,7 +330,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           Book another time
         </Link>
       )}
-    </>
+    </Brand>
   );
 }
 

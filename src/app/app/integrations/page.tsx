@@ -1,4 +1,4 @@
-import { hasPro, hasTeam } from "@/lib/access";
+import { enabledConnections, hasPro, hasTeam, upgradeUrl } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -39,6 +39,7 @@ type App = {
 };
 
 const FLASH_ERRORS: Record<string, string> = {
+  calendar_limit: "Free includes one calendar. Disconnect your current calendar first or upgrade to Pro.",
   cancelled: "Connection cancelled.",
   expired: "That took too long or came from another window. Please try again.",
   failed: "The connection didn't go through. Please try again.",
@@ -50,7 +51,10 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
   const { business } = await requireBusiness();
   const sp = await searchParams;
   const emailOn = Boolean(process.env.SMTP_URL);
-  const [conns, team, methods] = await Promise.all([connectionsFor(business.id), hasTeam(business) ? activeStaff(business.id) : [], hasPro(business) ? listMethods(business.id) : []]);
+  const [all, team, methods] = await Promise.all([connectionsFor(business.id), hasTeam(business) ? activeStaff(business.id) : [], hasPro(business) ? listMethods(business.id) : []]);
+  const conns = enabledConnections(business, all);
+  const paused = all.filter((c) => !conns.includes(c));
+  const limited = !hasPro(business) && conns.length > 0;
   const providerStatus = (p: OAuthProvider): App["status"] => {
     const mine = conns.filter((c) => c.provider === p);
     if (mine.some((c) => c.status !== "active")) return "broken";
@@ -192,20 +196,25 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           {typeof sp.code === "string" ? <span className="font-mono text-muted"> ({sp.code.slice(0, 40)})</span> : null}
         </p>
       ) : null}
-      {!hasPro(business) && conns.map((c) => (
+      {paused.map((c) => (
         <form key={c.id} action={disconnect.bind(null, c.id)} className="card flex items-center justify-between gap-4 p-4">
           <span>{names[c.provider] ?? c.provider} · Paused</span>
           <button className="btn-secondary btn-sm">Disconnect</button>
         </form>
       ))}
-      {groups.map((g) => !hasPro(business) && g.title !== "Messaging" ? (
+      {groups.map((g) => !hasPro(business) && g.title !== "Messaging" && g.title !== "Calendars and video" ? (
         <PlanLock key={g.title} feature={g.title === "Your website" ? "Website embeds" : g.title} />
       ) : (
         <section key={g.title}>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.08em] text-muted">{g.title}</h2>
+          {g.title === "Calendars and video" && !hasPro(business) && (
+            <p className="mb-4 text-sm text-muted">Free includes one Google or Outlook calendar. Choose Google to generate Meet links. {limited && "Disconnect your calendar to switch."} <Link className="font-semibold text-brand" href={upgradeUrl()}>Get more calendars with Pro</Link></p>
+          )}
           {g.title === "Payments" ? <DirectPayments methods={methods} country={business.country} /> : null}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {g.apps.map((a) => (
+            {g.apps.map((a) => a.provider === "zoom" && !hasPro(business) ? (
+              <li key={a.name}><PlanLock feature="Zoom" /></li>
+            ) : (
               <li key={a.name} className="flex flex-col rounded-[16px] border border-line bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className={`inline-flex size-11 items-center justify-center rounded-[12px] ${a.tint}`}>
@@ -236,7 +245,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                     {a.action}
                   </Link>
                 ) : null}
-                {a.provider ? <ProviderControls provider={a.provider} conns={conns} team={team} /> : null}
+                {a.provider ? <ProviderControls limited={limited} provider={a.provider} conns={conns} team={team} /> : null}
                 {a.stripe ? <StripeControls conn={stripeConn} /> : null}
               </li>
             ))}
@@ -313,10 +322,12 @@ function DirectPayments({ methods, country }: { methods: Awaited<ReturnType<type
 }
 
 function ProviderControls({
+  limited,
   provider,
   conns,
   team,
 }: {
+  limited: boolean;
   provider: OAuthProvider;
   conns: Awaited<ReturnType<typeof connectionsFor>>;
   team: { id: string; name: string }[];
@@ -347,10 +358,8 @@ function ProviderControls({
           }}
         />
       ))}
-      {missing.length ? (
-        <p className="mt-3 text-xs text-muted">
-          Needs <code className="rounded bg-canvas px-1">{missing.join(", ")}</code> on the server (see docs/integrations.md).
-        </p>
+      {limited ? (mine.length ? null : <Link href={upgradeUrl()} className="btn-secondary btn-sm mt-4">More calendars · Pro</Link>) : missing.length ? (
+        <p className="mt-3 text-xs text-muted">This connection is not configured yet.</p>
       ) : calendar || mine.length === 0 ? (
         // A plain link: the connect route answers with a redirect to the provider.
         <a href={connectHref} className={`${mine.length ? "btn-ghost" : "btn-primary"} btn-sm mt-4 inline-flex`}>

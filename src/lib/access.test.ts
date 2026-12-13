@@ -20,7 +20,7 @@ describe.each([
     expect(canOffer(account, { ...basic, depositMinor: 100 })).toBe(pro);
     expect(canOffer(account, { ...basic, kind: "package" })).toBe(pro);
     expect(canOffer(account, { ...basic, locationKind: "zoom" })).toBe(pro);
-    expect(canOffer(account, { ...basic, locationKind: "google_meet" })).toBe(pro);
+    expect(canOffer(account, { ...basic, locationKind: "google_meet" })).toBe(true);
   });
 
   it("only applies saved settings when included in the current plan", () => {

@@ -146,6 +146,17 @@ export const businesses = pgTable("businesses", {
   contactMode: contactModeEnum("contact_mode").notNull().default("whatsapp"),
   /** free, "starter" (sold as Pro) or "business" (sold as Team). Paid plans follow the Paddle subscription. */
   plan: planEnum("plan").notNull().default("free"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  brandColor: text("brand_color"),
+  brandHeadline: text("brand_headline"),
+  customDomain: text("custom_domain").unique(),
+  domainChallenge: uuid("domain_challenge").defaultRandom(),
+  roundRobin: boolean("round_robin").notNull().default(false),
+  automaticReminders: boolean("automatic_reminders").notNull().default(false),
+  reminderCredits: integer("reminder_credits").notNull().default(0),
+  apiKeyHash: text("api_key_hash").unique(),
+  webhookUrl: text("webhook_url"),
+  webhookSecret: text("webhook_secret"),
   // CalBuz plan billing through Paddle (see src/server/billing)
   paddleCustomerId: text("paddle_customer_id"),
   paddleSubscriptionId: text("paddle_subscription_id"),
@@ -183,6 +194,8 @@ export const staff = pgTable(
       .references(() => businesses.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     phone: text("phone"),
+    portalTokenHash: text("portal_token_hash").unique(),
+    portalRole: text("portal_role"),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
   },
@@ -262,6 +275,9 @@ export const services = pgTable(
     capacity: integer("capacity").notNull().default(1),
     /** Package: number of sessions included. */
     sessionsCount: integer("sessions_count"),
+    allowRecurring: boolean("allow_recurring").notNull().default(false),
+    couponCode: text("coupon_code"),
+    couponPercent: integer("coupon_percent"),
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
     bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
     maxPerDay: integer("max_per_day"),
@@ -343,6 +359,9 @@ export const bookings = pgTable(
     /** Purchased session count on the first booking. Later sessions reference it. */
     packageSize: integer("package_size"),
     packageRootId: uuid("package_root_id"),
+    seriesId: uuid("series_id"),
+    discountedTotal: integer("discounted_total"),
+    reminderConsent: boolean("reminder_consent").notNull().default(false),
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
     answers: jsonb("answers").$type<Record<string, string>>(),
@@ -544,7 +563,7 @@ export const clinicQueues = pgTable(
   (t) => [uniqueIndex("clinic_queues_key_idx").on(t.businessId, t.resourceKey, t.date)],
 );
 
-export const messageJobKindEnum = pgEnum("message_job_kind", ["queue_ticket", "turn_alert", "follow_up"]);
+export const messageJobKindEnum = pgEnum("message_job_kind", ["queue_ticket", "turn_alert", "follow_up", "appointment_reminder"]);
 export const messageJobStatusEnum = pgEnum("message_job_status", ["pending", "sending", "sent", "failed", "skipped"]);
 
 /**

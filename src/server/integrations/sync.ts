@@ -1,4 +1,4 @@
-import { hasPro, hasTeam } from "@/lib/access";
+import { enabledConnections } from "@/lib/access";
 import "server-only";
 import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
@@ -10,7 +10,7 @@ import {
   integrationConnections,
   services,
   staff,
-  type IntegrationConnection,
+  type IntegrationConnection, type Business,
 } from "@/db/schema";
 import type { BusyBlock } from "@/lib/availability";
 import { recordEventSafe } from "../activity";
@@ -30,22 +30,20 @@ const busyCache = new Map<string, { at: number; blocks: { start: Date; end: Date
  * Cached a minute per calendar and range. A calendar that can't be read is
  * skipped (bookings stay open) and its error shows in Integrations.
  */
-export async function externalBusy(businessId: string, from: Date, to: Date, includeStaff: boolean): Promise<BusyBlock[]> {
+export async function externalBusy(business: Business, from: Date, to: Date): Promise<BusyBlock[]> {
   const conns = await db
     .select()
     .from(integrationConnections)
     .where(
       and(
-        eq(integrationConnections.businessId, businessId),
-        includeStaff ? undefined : isNull(integrationConnections.staffId),
+        eq(integrationConnections.businessId, business.id),
         inArray(integrationConnections.provider, [...CALENDARS]),
-        eq(integrationConnections.status, "active"),
       ),
     );
   const out: BusyBlock[] = [];
   await Promise.all(
-    conns
-      .filter((c) => c.settings.checkConflicts !== false)
+    enabledConnections(business, conns)
+      .filter((c) => c.status === "active" && c.settings.checkConflicts !== false)
       .map(async (c) => {
         const key = `${c.id}:${from.toISOString()}:${to.toISOString()}`;
         let hit = busyCache.get(key);
@@ -93,11 +91,12 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
     booking.staffId ? db.query.staff.findFirst({ where: eq(staff.id, booking.staffId) }) : Promise.resolve(undefined),
   ]);
-  if (!business || !service || !client || !hasPro(business)) return;
-  const conns = await db
+  if (!business || !service || !client) return;
+  const accounts = await db
     .select()
     .from(integrationConnections)
-    .where(and(eq(integrationConnections.businessId, business.id), eq(integrationConnections.status, "active"), hasTeam(business) ? undefined : isNull(integrationConnections.staffId)));
+    .where(eq(integrationConnections.businessId, business.id));
+  const conns = enabledConnections(business, accounts).filter((c) => c.status === "active");
   let failed = false;
   let meetingUrl = booking.meetingUrl;
 
@@ -224,10 +223,8 @@ export async function retryIntegrationSync(now = new Date()): Promise<number> {
   const due = await db
     .select({ id: bookings.id })
     .from(bookings)
-    .innerJoin(businesses, eq(bookings.businessId, businesses.id))
     .where(
       and(
-        inArray(businesses.plan, ["starter", "business"]),
         eq(bookings.status, "confirmed"),
         isNull(bookings.integrationsSyncedAt),
         gt(bookings.endAt, now),

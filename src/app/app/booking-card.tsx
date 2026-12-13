@@ -31,7 +31,7 @@ function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }
     case "due":
       return (
         <span className="badge bg-accent/20 text-ink">
-          {formatMoney(outstanding, currency)} {!booking.packageSize && booking.amountDueMinor < item.service.priceMinor ? "deposit due" : "due"}
+          {formatMoney(outstanding, currency)} {!booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < item.service.priceMinor ? "deposit due" : "due"}
         </span>
       );
   }
@@ -234,12 +234,12 @@ export function BookingCard({
             <>
               {payLink && client.phone ? (
                 <a href={payLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
-                  <MessageCircle size={15} /> {!booking.packageSize && booking.amountDueMinor < service.priceMinor ? "Ask for deposit" : "Ask for payment"}
+                  <MessageCircle size={15} /> {!booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor ? "Ask for deposit" : "Ask for payment"}
                 </a>
               ) : null}
               <form action={recordPayment.bind(null, booking.id, "deposit")}>
                 <button className="btn-secondary btn-sm">
-                  <Banknote size={15} /> {!booking.packageSize && booking.amountDueMinor < service.priceMinor ? "Deposit received" : "Payment received"}
+                  <Banknote size={15} /> {!booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor ? "Deposit received" : "Payment received"}
                 </button>
               </form>
             </>

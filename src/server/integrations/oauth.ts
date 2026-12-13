@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { enabledConnections, hasPro } from "@/lib/access";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { integrationConnections, type IntegrationConnection } from "@/db/schema";
+import { businesses, integrationConnections, type IntegrationConnection } from "@/db/schema";
 import { randomToken } from "@/lib/password";
 import { recordEventSafe } from "../activity";
 import { clientId, clientSecret, integrationsMock, paypalApi, PROVIDERS, type OAuthProvider, type ProviderConfig } from "./providers";
@@ -134,7 +135,19 @@ export async function finishConnect(origin: string, pending: PendingConnect, cod
     lastError: null,
     updatedAt: new Date(),
   };
-  const [row] = await db
+  const row = await db.transaction(async (tx) => {
+    // An owner can finish two consent screens concurrently. Recheck under a workspace lock.
+    const [owner] = await tx.select().from(businesses).where(eq(businesses.id, pending.businessId)).for("update");
+    if (!owner) throw new IntegrationError("missing", "Workspace unavailable.");
+    if (!hasPro(owner)) {
+      const accounts = await tx.select().from(integrationConnections).where(eq(integrationConnections.businessId, owner.id));
+      const [current] = enabledConnections(owner, accounts);
+      const prior = accounts.find((c) => c.provider === p.provider && c.externalAccountId === account.id);
+      if (p.kind !== "calendar" || prior?.staffId || (current && prior?.id !== current.id)) {
+        throw new IntegrationError("calendar_limit", "Free includes one calendar.");
+      }
+    }
+    const [saved] = await tx
     .insert(integrationConnections)
     .values({ businessId: pending.businessId, provider: p.provider, externalAccountId: account.id, ...values })
     .onConflictDoUpdate({
@@ -142,6 +155,8 @@ export async function finishConnect(origin: string, pending: PendingConnect, cod
       set: values,
     })
     .returning();
+    return saved;
+  });
   await recordEventSafe({
     key: "integration.connected",
     category: "customer",

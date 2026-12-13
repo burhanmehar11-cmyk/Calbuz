@@ -23,8 +23,18 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
       <BusinessAvatar name={business.name} size={compact ? 40 : 56} />
       <div className="min-w-0">
         <p className={`${compact ? "text-base" : "text-xl"} truncate font-bold`}>{business.name}</p>
+        {business.brandHeadline && <p className="text-sm font-semibold text-brand">{business.brandHeadline}</p>}
         {!compact && business.address ? <p className="truncate text-sm text-muted">{business.address}</p> : null}
       </div>
     </div>
   );
+}
+
+export function Brand({ business, children }: { business: Business; children: React.ReactNode }) {
+  if (!business.brandColor) return children;
+  const color = business.brandColor;
+  return <div style={{
+    "--color-brand": color, "--color-brand-dark": `color-mix(in srgb, ${color} 85%, black)`,
+    "--color-on-brand": "white", "--color-tint": `color-mix(in srgb, ${color} 10%, white)`,
+  } as React.CSSProperties}>{children}</div>;
 }

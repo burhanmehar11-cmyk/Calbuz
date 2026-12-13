@@ -1,5 +1,6 @@
 "use server";
 
+import { meetHosts } from "@/server/availability";
 import { hasPro, hasTeam, canOffer, STAFF_LIMIT, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
@@ -72,14 +73,14 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
       .update(bookings)
       // A booking that asked for the full price up front is paid, not "deposit paid".
       .set({
-        paymentStatus: booking.packageSize || booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
+        paymentStatus: booking.packageSize || booking.discountedTotal || booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
         amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor),
       })
       .where(eq(bookings.id, booking.id));
   } else {
     await db
       .update(bookings)
-      .set({ paymentStatus: "paid", amountPaidMinor: booking.packageSize ? booking.amountDueMinor : Math.max(service.priceMinor, booking.amountDueMinor) })
+      .set({ paymentStatus: "paid", amountPaidMinor: booking.packageSize || booking.discountedTotal ? booking.amountDueMinor : Math.max(service.priceMinor, booking.amountDueMinor) })
       .where(eq(bookings.id, booking.id));
   }
   // Money the host received from their client: host revenue, never CalBuz revenue.
@@ -289,9 +290,25 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   const priceMinor = parseMoneyToMinor(d.price ?? "", business.currency);
   const depositMinor = parseMoneyToMinor(d.deposit ?? "", business.currency);
   if (priceMinor === null || depositMinor === null) return { error: "Please enter prices as numbers, like 25 or 1500." };
-  if (!canOffer(business, { ...d, depositMinor })) return { error: "Packages, deposits and video integrations require Pro." };
+  if (!canOffer(business, { ...d, depositMinor })) return { error: "Packages, deposits and Zoom require Pro." };
   if (d.kind === "package" && (!d.sessionsCount || priceMinor <= 0 || depositMinor !== 0)) {
     return { error: "Set the number of sessions and a total package price. Packages use a single full payment." };
+  }
+  if (d.locationKind === "google_meet") {
+    if (d.locationDetail && !/^https:\/\/meet\.google\.com\/[a-zA-Z0-9_-]+[\/?#]?\S*$/.test(d.locationDetail)) {
+      return {error:"Enter a meet.google.com link or leave location details blank for automatic Meet links."};
+    }
+    if (!d.locationDetail && !(await meetHosts(db, business)).size) {
+      return {error:"Connect Google Calendar with adding bookings enabled, or paste a Google Meet link in Location details."};
+    }
+  }
+  const recurring = fd.get("allowRecurring") === "on";
+  const couponCode = String(fd.get("couponCode") ?? "").trim().toUpperCase();
+  const couponPercent = Number(fd.get("couponPercent"));
+  if (!hasPro(business) && (recurring || couponCode)) return { error: "Weekly bookings and discount codes require Pro." };
+  if (recurring && d.kind === "package") return { error: "Packages use individual session credits." };
+  if (couponCode && (!/^[A-Z0-9_-]{3,30}$/.test(couponCode) || !Number.isInteger(couponPercent) || couponPercent < 1 || couponPercent > 99 || !priceMinor || depositMinor)) {
+    return { error: "Use a 3–30 character code, a 1–99% discount and a price without a deposit." };
   }
   const questions = parseQuestions(d.questions);
   if (typeof questions === "string") return { error: questions };
@@ -308,6 +325,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     name: d.name,
     description: d.description || null,
     kind: d.kind,
+    ...(hasPro(business) ? { allowRecurring: recurring, couponCode: couponCode || null, couponPercent: couponCode ? couponPercent : null } : {}),
     sessionsCount: d.kind === "package" ? d.sessionsCount : null,
     durationMinutes: d.durationMinutes,
     priceMinor,
@@ -606,7 +624,7 @@ export async function setStaffActive(staffId: string, active: boolean) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
     const members = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, business.id), eq(staff.active, true)));
     if (active && members.length >= STAFF_LIMIT) return;
-    await tx.update(staff).set({ active }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
+    await tx.update(staff).set({ active, ...(!active ? { portalTokenHash: null, portalRole: null } : {}) }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
   });
   refresh();
 }

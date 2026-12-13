@@ -63,13 +63,13 @@ export const guides: Guide[] = [
   {
     slug: "calendly-alternative",
     category: "Compare tools",
-    title: "A Calendly alternative for service businesses",
+    title: "A Calendly alternative with unlimited booking types on Free",
     description: "Compare CalBuz and Calendly for a solo practice with multiple appointment types, WhatsApp reminders and calendar sync. Plan a safe switch.",
     intro: "A consultant offering a discovery call, a strategy session and a client review needs three ways to book. Start your comparison by asking which of those appointments need to be live at the same time.",
     sections: [
       ["Count services before choosing a free plan",
         "Calendly’s free plan supports one active event type. That can suit a consultant who only shares a discovery call. CalBuz Free lets one person offer multiple services with different durations and questions, with unlimited bookings.",
-        "If you rely on an external calendar to prevent conflicts, include that in your comparison. Calendly includes one calendar connection on Free. CalBuz lists Google Calendar and Outlook on Pro and Team."],
+        "If you rely on an external calendar to prevent conflicts, include that in your comparison. Calendly includes one calendar connection on Free. CalBuz also includes one Google or Outlook calendar on Free."],
       ["Walk through the day after a booking",
         "CalBuz sends email reminders and prepares WhatsApp messages for you to review and send from your own account. That works well when you want to add a personal note. If you need fully automated WhatsApp delivery, the manual send step matters.",
         "For a sales team routing leads between reps, test routing and CRM requirements separately. A service menu alone won’t reproduce a sales qualification workflow."],

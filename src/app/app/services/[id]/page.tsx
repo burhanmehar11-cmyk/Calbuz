@@ -1,3 +1,4 @@
+import { displayPlan } from "@/lib/access";
 import { hasTeam, canOffer } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -17,7 +18,7 @@ async function EditService({ params }: { params: PageProps<"/app/services/[id]">
   const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency, id), hasTeam(business) ? activeStaff(business.id) : []]);
   if (!initial) notFound();
   if (!canOffer(business, { ...initial, depositMinor: initial.deposit ? 1 : 0 })) return <PlanLock feature={initial.name} />;
-  return <ServiceForm plan={business.plan} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />;
+  return <ServiceForm plan={displayPlan(business)} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />;
 }
 
 export default function EditServicePage(props: PageProps<"/app/services/[id]">) {

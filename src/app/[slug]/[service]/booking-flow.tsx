@@ -4,12 +4,13 @@ import { useActionState, useCallback, useEffect, useMemo, useState } from "react
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Globe, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
+import { weeklyStarts } from "@/lib/booking-options";
 import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, dateKeyParts, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
-import { bookSlot } from "./actions";
+import { checkCoupon, bookSlot } from "./actions";
 
 export interface FlowService {
   slug: string;
@@ -27,6 +28,9 @@ interface Props {
   /** Set when booking through a single-use link. */
   linkToken: string | null;
   packageToken?: string;
+  recurring: boolean;
+  discount: boolean;
+  reminder: boolean;
   timezone: string;
   zones: string[];
   currency: string;
@@ -71,6 +75,10 @@ export function BookingFlow(props: Props) {
   );
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
   const [step, setStep] = useState<"time" | "details">("time");
+  const [coupon, setCoupon] = useState("");
+  const [quote, setQuote] = useState<{code:string; price:number|null}>();
+  const [visits, setVisits] = useState(1);
+  const discount = coupon && quote?.code === coupon ? quote.price : undefined;
   const [state, action] = useActionState(bookSlot, undefined);
 
   useEffect(() => {
@@ -131,6 +139,7 @@ export function BookingFlow(props: Props) {
 
   if (step === "details" && selectedStart) {
     const start = new Date(selectedStart);
+    const dates = weeklyStarts(start, visits, businessTz);
     return (
       <div>
         <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
@@ -205,15 +214,38 @@ export function BookingFlow(props: Props) {
             <textarea className="field min-h-20" id="notes" name="notes" maxLength={500} />
           </div>
 
+          {props.reminder && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderConsent" className="size-5 accent-brand" /> Send a WhatsApp reminder for each visit. Reply STOP to opt out.</label>}
+          {props.recurring && <label className="label">Repeat weekly
+            <select className="field" name="count" value={visits} onChange={(e) => setVisits(Number(e.target.value))}>
+              {[1,2,3,4].map((n) => <option key={n} value={n}>{n === 1 ? "Just this visit" : `${n} visits · weekly`}</option>)}
+            </select>
+            {visits > 1 && <span className="hint">Same time each week in {businessTz}. Each visit is billed separately. All dates must be available.</span>}
+          </label>}
+          {visits > 1 && (dates ? (
+            <ol className="rounded-xl bg-tint p-3 text-sm" aria-label="Your visit dates">
+              {dates.map(date => (
+                <li key={date.toISOString()}>{formatDateKey(dateKeyInZone(date, viewTz))} · {time(date.toISOString())} {zoneLabel(date, viewTz)}</li>
+              ))}
+            </ol>
+          ) : <p role="alert" className="text-alert">The clock changes during this series. Choose another time or fewer visits.</p>)}
+          {props.discount && <div>
+            <label className="label" htmlFor="coupon">Discount code</label>
+            <div className="flex gap-2">
+              <input className="field" id="coupon" name="coupon" maxLength={30} value={coupon} onChange={(e) => setCoupon(e.target.value.trim())} />
+              <button type="button" className="btn-secondary" disabled={!coupon} onClick={async () => setQuote({code: coupon, price: await checkCoupon(businessSlug,service.slug,linkToken,coupon)})}>Apply</button>
+            </div>
+            {discount === null && <p role="alert" className="text-alert">Invalid discount code</p>}
+            {discount && <p role="status" className="text-success">Discount applied</p>}
+          </div>}
           {service.priceMinor > 0 ? (
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
               <div className="flex justify-between">
-                <span>{service.kind === "package" ? "Package total" : "Price"}</span>
-                <span className="font-semibold">{formatMoney(service.priceMinor, currency)}</span>
+                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : "Price"}</span>
+                <span className="font-semibold">{formatMoney((discount ?? service.priceMinor) * visits, currency)}</span>
               </div>
               {dueNow > 0 ? (
                 <p className="mt-2 text-sm text-muted">
-                  A {formatMoney(dueNow, currency)} deposit holds your booking. Payment details are on the next page.
+                  A {formatMoney(dueNow, currency)} deposit is due {visits > 1 ? "for each visit" : "for this booking"}. Payment details are on the next page.
                 </p>
               ) : props.allowPayAtVisit ? (
                 <p className="mt-2 text-sm text-muted">Pay at your visit.</p>
@@ -221,9 +253,9 @@ export function BookingFlow(props: Props) {
             </div>
           ) : null}
 
-          <SubmitButton pendingText="Booking…">
+          {dates && <SubmitButton pendingText="Booking…">
             {service.requiresApproval ? "Request booking" : "Confirm booking"}
-          </SubmitButton>
+          </SubmitButton>}
           {service.requiresApproval ? (
             <p className="text-center text-sm text-muted">The business confirms each request and lets you know.</p>
           ) : null}

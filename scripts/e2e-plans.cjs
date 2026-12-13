@@ -54,7 +54,7 @@ async function run() {
     await owner.locator("#name").fill("Invalid free service");
     await owner.locator('input[name=kind]').evaluate((input) => { input.value = "package"; });
     await button(owner, "Add service").click();
-    await visible(owner, /Packages, deposits and video integrations require Pro/);
+    await visible(owner, /Packages, deposits and Zoom require Pro/);
     console.log("Free locks, sharing, old iframe and forged submission passed");
     await change("starter");
     await owner.goto(base + "/app/settings/share");

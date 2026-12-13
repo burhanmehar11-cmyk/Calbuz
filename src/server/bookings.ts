@@ -1,7 +1,7 @@
 import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
 import "server-only";
 import { recordEventSafe } from "./activity";
-import { and, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { DbLike, Tx } from "@/db/create";
 import {
@@ -13,6 +13,8 @@ import {
   type Business,
   type Service,
 } from "@/db/schema";
+import { randomUUID } from "node:crypto";
+import { discountedPrice, rotateAfter, weeklyStarts } from "@/lib/booking-options";
 import { pickResourceForSlot } from "@/lib/availability";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
@@ -57,6 +59,12 @@ export interface NewBookingClient {
   phone?: string | null;
   /** lower-cased, if given */
   email?: string | null;
+}
+
+function fixedMeet(service: Service) {
+  return service.locationKind === "google_meet" && service.locationDetail?.startsWith("https://meet.google.com/")
+    ? { meetingUrl: service.locationDetail, meetingProvider: "google_meet" }
+    : {};
 }
 
 /** How much the client owes and in what state, before any payment. */
@@ -145,10 +153,22 @@ export async function createOnlineBooking(args: {
   /** Books through a single-use link; it is spent with this booking. */
   singleUseLinkId?: string | null;
   packageToken?: string;
+  count: number;
+  coupon?: string;
+  reminderConsent: boolean;
   /** Clinic queue: the patient ticked "send me WhatsApp updates". */
   whatsappOptIn?: boolean;
-}): Promise<Booking> {
+}): Promise<Booking[]> {
   const { business, service } = args;
+  if (!Number.isInteger(args.count) || args.count < 1 || args.count > 4 ||
+      (args.count > 1 && (!hasPro(business) || !service.allowRecurring || args.packageToken || args.singleUseLinkId || service.kind === "package"))) {
+    throw new BookingError("invalid", "Weekly appointments are unavailable for this link.");
+  }
+  const total = args.coupon && hasPro(business) && !args.packageToken ? discountedPrice(service, args.coupon) : null;
+  if (args.coupon && total === null) throw new BookingError("invalid", "That discount code is unavailable.");
+  const starts = weeklyStarts(new Date(args.startIso), args.count, business.timezone);
+  if (!starts) throw new BookingError("invalid", "The clock changes at this time. Please choose another time.");
+  const seriesId = starts.length > 1 ? randomUUID() : null;
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
     // Recount under the same lock as slot selection, even if two different times were requested.
@@ -170,54 +190,69 @@ export async function createOnlineBooking(args: {
       if (!link) throw new BookingError("invalid", "This link has already been used.");
     }
     const now = new Date();
-    const start = new Date(args.startIso);
-    const input = await loadAvailabilityInput(
-      tx,
-      business,
-      service,
-      dateKeyInZone(start, business.timezone),
-      1,
-      now,
-    );
-    const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);
-    if (!pick.ok) throw new BookingError("slot_taken", "Someone just took that time. Please choose another.");
-
     const clientId = root?.clientId ?? (await upsertClient(tx, business.id, args.client)).id;
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        businessId: business.id,
-        serviceId: service.id,
-        staffId: pick.resourceId,
-        clientId,
-        packageRootId: root?.id,
-        packageSize: !root && service.kind === "package" ? service.sessionsCount : null,
-        code: await nextCode(tx, business.id),
-        manageToken: randomToken(),
-        startAt: start,
-        endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
-        status: service.requiresApproval ? "pending_approval" : "confirmed",
-        source: "online",
-        answers: args.answers ?? null,
-        inviteeTimezone: args.inviteeTimezone ?? null,
-        whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
-        ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(service, business)),
-      })
-      .returning();
+    const visits: Booking[] = [];
+    for (const start of starts) {
+      const input = await loadAvailabilityInput(
+        tx,
+        business,
+        service,
+        dateKeyInZone(start, business.timezone),
+        1,
+        now,
+      );
+      const rotation = business.roundRobin && !args.staffId && input.resources.length > 1;
+      if (rotation) {
+        const last = await tx.query.bookings.findFirst({
+          where: and(eq(bookings.businessId, business.id), eq(bookings.serviceId, service.id), eq(bookings.source, "online")),
+          orderBy: desc(bookings.code), columns: { staffId: true },
+        });
+        input.resources = rotateAfter(input.resources, last?.staffId ?? null);
+      }
+      const pick = pickResourceForSlot(input, start.toISOString(), args.staffId ?? null, rotation);
+      if (!pick.ok) throw new BookingError("slot_taken", seriesId ? `The visit on ${dateKeyInZone(start, business.timezone)} is unavailable. No visits were booked.` : "Someone just took that time. Please choose another.");
+
+      const [booking] = await tx
+        .insert(bookings)
+        .values({
+          businessId: business.id,
+          serviceId: service.id,
+          ...fixedMeet(service),
+          staffId: pick.resourceId,
+          clientId, seriesId, discountedTotal: total,
+          reminderConsent: args.reminderConsent && !!args.client.phone && business.automaticReminders,
+          packageRootId: root?.id,
+          packageSize: !root && service.kind === "package" ? service.sessionsCount : null,
+          code: await nextCode(tx, business.id),
+          manageToken: randomToken(),
+          startAt: start,
+          endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
+          status: service.requiresApproval ? "pending_approval" : "confirmed",
+          source: "online",
+          answers: args.answers ?? null,
+          inviteeTimezone: args.inviteeTimezone ?? null,
+          whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
+          ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total ? { ...service, priceMinor: total } : service, business)),
+        })
+        .returning();
+      visits.push(await issueTicket(tx, booking, business, service));
+    }
     if (args.singleUseLinkId) {
       await tx
         .update(singleUseLinks)
-        .set({ usedAt: new Date(), bookingId: booking.id })
+        .set({ usedAt: new Date(), bookingId: visits[0].id })
         .where(eq(singleUseLinks.id, args.singleUseLinkId));
     }
-    return issueTicket(tx, booking, business, service);
+    return visits;
   });
-  await recordBookingEvent(created, "booking.created", { type: "client", id: created.clientId }, {
-    service_kind: service.kind,
-    one_time_link: !!args.singleUseLinkId,
-    needs_approval: service.requiresApproval,
-  });
-  if (created.queueTicket) await recordQueueEvent(created, "queue.ticket_issued", null, { ticket: created.queueTicket, source: "online" });
+  for (const visit of created) {
+    await recordBookingEvent(visit, "booking.created", { type: "client", id: visit.clientId }, {
+      service_kind: service.kind,
+      one_time_link: !!args.singleUseLinkId,
+      needs_approval: service.requiresApproval,
+    });
+    if (visit.queueTicket) await recordQueueEvent(visit, "queue.ticket_issued", null, { ticket: visit.queueTicket, source: "online" });
+  }
   return created;
 }
 
@@ -290,6 +325,7 @@ export async function createFrontDeskBooking(args: {
         businessId: business.id,
         serviceId: service.id,
         staffId: free,
+        ...fixedMeet(service),
         packageSize: service.kind === "package" ? service.sessionsCount : null,
         clientId: client.id,
         code: await nextCode(tx, business.id),

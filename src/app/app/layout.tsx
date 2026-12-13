@@ -1,4 +1,4 @@
-import { hasPro, hasTeam } from "@/lib/access";
+import { hasPro, hasTeam, onTrial } from "@/lib/access";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ExternalLink, Sparkles } from "lucide-react";
@@ -39,7 +39,7 @@ async function OwnerCreateMenu() {
 
 async function PlanCard() {
   const { business } = await requireBusiness();
-  const plan = PLAN_NAME[business.plan];
+  const plan = onTrial(business) ? "Pro trial" : PLAN_NAME[business.plan];
   return (
     <div className="rounded-[14px] border border-line bg-gradient-to-br from-tint to-surface p-3.5">
       <p className="text-xs font-semibold text-muted">
