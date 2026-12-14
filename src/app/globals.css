@@ -217,3 +217,27 @@ body {
     transform: none;
   }
 }
+
+/* Both names occupy the same grid cell so the headline never shifts. */
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-logos {
+    display: inline-grid;
+    overflow: hidden;
+    height: 1.7em;
+  }
+  .assistant-logos > span {
+    grid-area: 1 / 1;
+    height: 1.7em;
+    animation: assistant-slide 6s ease-in-out infinite;
+  }
+  .assistant-logos > span + span { animation-delay: -3s; }
+  .ai-booking:is(:hover, :focus-visible) .assistant-logos > span { animation-play-state: paused; }
+}
+@keyframes assistant-slide {
+  0%, 42% { transform: translateY(0); }
+  50% { transform: translateY(-105%); opacity: 1; }
+  51%, 91% { transform: translateY(-105%); opacity: 0; }
+  92% { transform: translateY(105%); opacity: 0; }
+  93% { opacity: 1; }
+  100% { transform: translateY(0); }
+}

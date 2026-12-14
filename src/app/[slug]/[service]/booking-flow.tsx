@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Globe, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
@@ -42,6 +43,8 @@ interface Props {
   service: FlowService;
   staff: { id: string; name: string }[];
   initialDays: PublicDay[];
+  initialStart?: string;
+  startsLater?: boolean;
 }
 
 const PAGE_DAYS = 14;
@@ -73,8 +76,8 @@ export function BookingFlow(props: Props) {
   const [selectedDate, setSelectedDate] = useState<string | null>(
     () => props.initialDays.find((d) => d.slots.length > 0)?.date ?? null,
   );
-  const [selectedStart, setSelectedStart] = useState<string | null>(null);
-  const [step, setStep] = useState<"time" | "details">("time");
+  const [selectedStart, setSelectedStart] = useState<string | null>(props.initialStart ?? null);
+  const [step, setStep] = useState<"time" | "details">(props.initialStart ? "details" : "time");
   const [coupon, setCoupon] = useState("");
   const [quote, setQuote] = useState<{code:string; price:number|null}>();
   const [visits, setVisits] = useState(1);
@@ -291,6 +294,11 @@ export function BookingFlow(props: Props) {
       ) : null}
 
       <h2 className="mb-3 text-2xl font-bold tracking-[-0.03em]">Pick a time.</h2>
+      {props.startsLater && (
+        <Link href={`/${businessSlug}/${service.slug}`} className="btn-ghost btn-sm -ml-3 mb-2">
+          <ArrowLeft size={16} /> See dates from today
+        </Link>
+      )}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="listbox" aria-label="Dates">
         {shownDays.map((d) => {
           const parts = dateKeyParts(d.date);

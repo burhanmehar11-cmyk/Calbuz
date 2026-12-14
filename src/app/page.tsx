@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Avatar, AvatarStack, type FaceName } from "@/components/landing/avatar";
+import { AiBooking } from "@/components/landing/ai-booking";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { Lifecycle } from "@/components/landing/lifecycle";
 import { Pricing } from "@/components/landing/pricing";
@@ -190,7 +191,7 @@ const FOOTER = [
     l: [
       ["Sign up free", "/signup"],
       ["Log in", "/login"],
-      ["Example booking page", "/glow-salon"],
+      ["Connect an AI assistant", "/help/mcp"],
       ["FAQ", "#faq"],
       ["Support", "/support"],
       ["Zoom guide", "/integrations/zoom"],
@@ -233,20 +234,14 @@ export default function Home() {
           <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_85%_10%,rgb(10_100_245/0.10),transparent_70%),radial-gradient(40%_40%_at_5%_90%,rgb(255_176_32/0.10),transparent_70%)]" />
           <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-20">
             <div>
-              <p className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink shadow-sm">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-                  <span className="relative inline-flex size-2 rounded-full bg-success" />
-                </span>
-                Free for one person, forever
-              </p>
+              <AiBooking />
               <h1 className="mt-6 animate-fade-up text-[44px] font-bold leading-[1.02] tracking-[-0.035em] text-ink [animation-delay:80ms] sm:text-[60px] lg:text-[68px]">
                 Unlimited appointment scheduling.
                 <br />
                 <span className="text-brand">Free forever.</span>
               </h1>
               <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-muted [animation-delay:160ms] sm:text-xl">
-                Take bookings, sync one calendar and follow up on WhatsApp. Built for freelancers, coaches, salons and clinics. Add deposits and session packages with Pro.
+                Take unlimited solo bookings, sync one calendar and follow up on WhatsApp. Built for freelancers, coaches, salons and clinics. Add deposits and session packages with Pro.
               </p>
               <div className="mt-8 flex animate-fade-up flex-col gap-3 [animation-delay:240ms] sm:flex-row">
                 <Link
@@ -261,7 +256,7 @@ export default function Home() {
               </div>
               <p className="mt-3 text-sm text-muted">
                 No card required. After the trial, you return to Free unless you subscribe.{" "}
-                <Link href="/glow-salon" className="font-semibold text-brand hover:underline">See a live booking page →</Link>
+                <Link href="#how" className="font-semibold text-brand hover:underline">See how booking works →</Link>
               </p>
               <div className="mt-8 flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:320ms]">
                 <AvatarStack names={["aisha", "james", "sophie", "nadia", "claire"]} size={40} />
@@ -669,7 +664,7 @@ export default function Home() {
                 Create your free page <ArrowRight size={18} />
               </Link>
               <Link
-                href="/glow-salon"
+                href="#how"
                 className="btn h-13 border border-white/40 px-8 text-[17px] text-white hover:bg-white/10"
               >
                 See an example

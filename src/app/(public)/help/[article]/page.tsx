@@ -1,3 +1,4 @@
+import { McpAddress } from "@/components/mcp-address";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -55,6 +56,7 @@ export default async function ArticlePage({ params }: PageProps<"/help/[article]
             {guide.sections.map(([heading, ...paragraphs], i) => (
               <section key={heading} id={`step-${i + 1}`} className="scroll-mt-24">
                 <h2 className="text-2xl font-bold tracking-tight">{heading}</h2>
+                {slug === "mcp" && i === 0 && <div className="mt-4"><McpAddress /></div>}
                 {paragraphs.map((p) => <p key={p} className="mt-4">{p}</p>)}
                 {i === 0 && (
                   <aside className="mt-7 rounded-2xl bg-tint p-6">

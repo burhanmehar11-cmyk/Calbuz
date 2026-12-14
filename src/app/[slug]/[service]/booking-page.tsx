@@ -9,22 +9,33 @@ import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { allTimeZones } from "@/lib/countries";
 import { formatMoney } from "@/lib/money";
 import { examplePhone } from "@/lib/phone";
-import { dateKeyInZone } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "@/server/availability";
 import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target, packageToken }: { target: BookingTarget; packageToken?: string }) {
+export async function BookingPage({ target, packageToken, requestedStart }: {
+  target: BookingTarget;
+  packageToken?: string;
+  requestedStart?: string;
+}) {
   const { business, service, link } = target;
   await io();
   const now = new Date();
+  // A shared time is a suggestion. Only preselect an exact, still-open UTC slot.
+  const today = dateKeyInZone(now, business.timezone);
+  const requested = requestedStart && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(requestedStart)
+    ? new Date(requestedStart) : null;
+  const date = requested && requested > now ? dateKeyInZone(requested, business.timezone) : today;
+  const first = date <= addDaysToKey(today, business.bookingWindowDays) ? date : today;
   const [people, input] = await Promise.all([
     staffForService(db, business, service.id),
-    loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now),
+    loadAvailabilityInput(db, business, service, first, 14, now),
   ]);
   const initialDays = toPublicDays(computeAvailability(input));
 
+  const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart));
   return (
     <Brand business={business}>
       <div className="mb-5 flex items-center justify-between gap-3">
@@ -54,7 +65,13 @@ export async function BookingPage({ target, packageToken }: { target: BookingTar
       )}
       {service.description && !packageToken ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
       <div className="mt-6">
+        {requested && !selected && (
+          <p role="status" className="mb-4 rounded-xl bg-tint p-3 text-sm">That time is no longer available. Please choose another opening.</p>
+        )}
         <BookingFlow
+          key={selected ? requestedStart : first}
+          startsLater={first > today}
+          initialStart={selected ? requestedStart : undefined}
           packageToken={packageToken}
           recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}
           discount={hasPro(business) && !!service.couponCode && !packageToken}

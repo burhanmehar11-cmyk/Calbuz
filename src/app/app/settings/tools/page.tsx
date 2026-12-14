@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { McpAddress } from "@/components/mcp-address";
 import { Suspense } from "react";
 import { hasPro } from "@/lib/access";
 import { requireBusiness } from "@/server/auth";
@@ -6,11 +8,23 @@ import { senderStatus } from "@/server/whatsapp";
 import { ToolForm } from "./form";
 import { COLORS } from "./colors";
 
+function McpSetup() {
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="font-bold">Connect ChatGPT or Claude</h2>
+      <p className="text-sm text-muted">Add the CalBuz MCP server to find available times and prepare booking links. Clients confirm on CalBuz.</p>
+      <McpAddress />
+      <Link href="/help/mcp" className="inline-block text-sm font-bold text-brand hover:underline">View setup instructions →</Link>
+    </section>
+  );
+}
+
 async function Tools() {
   const { business: b } = await requireBusiness();
   if (!hasPro(b))
     return (
       <div className="space-y-3">
+        <McpSetup />
         <PlanLock feature="Branding, custom domain and developer tools" />
         {b.apiKeyHash && <ToolForm tool="remove-key" label="Revoke API key" />}
         {b.webhookUrl && <ToolForm tool="remove-hook" label="Remove webhook" />}
@@ -97,12 +111,14 @@ async function Tools() {
           </label>
         </ToolForm>
       </section>
+      <McpSetup />
       <section className="card space-y-3 p-5">
         <h2>Bookings API</h2>
         <p>
           Read up to 100 appointments per request at <code>GET /api/v1/bookings</code>. Send your key as a Bearer token.
           Pass the next cursor as <code>?after=</code> for the next page. Keys are shown once.
         </p>
+        <p>To read your schedule through MCP, use the same key in a trusted client’s secure Bearer token setting. Keep keys out of chat. Revoking a key disconnects both integrations.</p>
         <ToolForm
           tool="key"
           label={b.apiKeyHash ? "Replace existing API key" : "Generate API key"}

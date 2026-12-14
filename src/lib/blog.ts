@@ -31,6 +31,58 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "appointment-scheduling-chatgpt-claude",
+    title: "How to find appointment times with ChatGPT or Claude",
+    description: "Use the CalBuz MCP server to check a real schedule, compare slots across time zones and send a booking link with the time already selected.",
+    category: "scheduling",
+    topics: ["integrations", "small-business"],
+    date: "2026-12-14",
+    lead: "“Can we do Thursday after school?” A parent in London sends this to a tutor in Dubai. The tutor has a 20-minute introduction and a 50-minute lesson on the same booking page. A gap that works for one might be too short for the other. Here’s how to ask an assistant for times the parent can actually book.",
+    sections: [
+      {
+        heading: "Connect your public booking page",
+        paragraphs: [
+          "Add https://www.calbuz.com/api/mcp as a remote MCP server in a compatible version of ChatGPT or Claude. Choose no authentication for public availability. You’ll find a copy button and instructions for both apps in the CalBuz MCP setup guide below.",
+          "MCP stands for Model Context Protocol. It gives the assistant a way to ask CalBuz for live data. Give it the same public page you would share with a new client. You can keep the parent’s name, phone number and private messages out of the conversation.",
+        ],
+        sample: "Use CalBuz to list the services at [paste your public booking URL]. Which one is the full 50-minute lesson, and how much does it cost?",
+      },
+      {
+        heading: "Ask for two times in the client’s time zone",
+        paragraphs: [
+          "Specify the date, the city and when the lesson must finish. A 5.30 pm start doesn’t work if the parent needs to leave at 6 pm. CalBuz checks the service duration, buffers, booking rules and connected calendar availability. The assistant can then filter the openings to fit the family’s evening.",
+          "For a London family, the difference from Dubai changes with daylight saving time. Ask for both local times and the date in each city. For late appointments, the tutor’s calendar may already be on the next day.",
+        ],
+        sample: "Find two openings for the 50-minute lesson next Thursday between 4 pm and 6 pm London time. The lesson must finish by 6. Show both London and Dubai times.",
+      },
+      {
+        heading: "Turn the chosen time into a booking link",
+        paragraphs: [
+          "Once the parent picks an option, ask for a link to that specific slot. CalBuz checks it again and opens the booking form with the time selected. The parent can change the time, answer intake questions and review any deposit before submitting.",
+          "The link itself doesn’t reserve the appointment. If another family takes the slot first, CalBuz shows the remaining options. For a service that requires approval, wait for the tutor’s confirmation before treating the lesson as booked.",
+        ],
+        sample: "Recheck the earlier slot and prepare a CalBuz booking link. Write a one-sentence message with the weekday and London time, asking the parent to confirm through the link.",
+      },
+      {
+        heading: "What can the assistant see?",
+        paragraphs: [
+          "Anyone with the public booking address can check open times. A tutor who wants to review tomorrow’s appointments can also connect a Pro or Team Bookings API key in a trusted client that supports secure Bearer authentication. Keep that key out of chat.",
+        ],
+        table: {
+          columns: ["Task", "Where it happens"],
+          rows: [
+            ["Find services and open times", "Public CalBuz MCP tools"],
+            ["Prepare a link for a chosen time", "Public CalBuz MCP tools"],
+            ["Read booking codes, times and status", "A workspace connection with a valid API key"],
+            ["Confirm a booking or make a payment", "The client’s CalBuz booking page"],
+            ["Approve or cancel an appointment", "The signed-in CalBuz dashboard"],
+          ],
+        },
+      },
+    ],
+    links: [["CalBuz MCP setup guide", "/help/mcp"], ["Connect a calendar", "/help/calendar-sync"], ["See CalBuz plans", "/pricing"]],
+  },
+  {
     slug: "calendly-vs-calbuz",
     title: "Calendly vs. CalBuz: Which scheduling app fits your business?",
     description: "Compare free plans, calendar sync, payments and team pricing for a solo consultant, a sales team and a busy studio.",

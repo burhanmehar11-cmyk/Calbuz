@@ -1,3 +1,4 @@
+import { AiBooking } from "@/components/landing/ai-booking";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/landing/json-ld";
@@ -91,6 +92,7 @@ export default async function BlogPage({ params }: PageProps<"/blog/[slug]">) {
           <div className="min-w-0 space-y-10 text-lg leading-relaxed">
             <Cover post={post} preload />
             <p>{post.lead}</p>
+            {post.slug === "appointment-scheduling-chatgpt-claude" && <AiBooking />}
             {post.sections.map(({ heading, paragraphs, table, sample }, i) => (
               <section key={heading} id={`part-${i + 1}`} className="scroll-mt-40 space-y-5">
                 <h2 className="text-3xl font-bold tracking-tight">{heading}</h2>
