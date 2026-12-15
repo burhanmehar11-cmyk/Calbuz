@@ -143,6 +143,7 @@ const mailTo = (to, subject) => {
   await c.getByTestId("policy").locator("summary").click();
   check(/refunded/.test(await c.getByTestId("policy").innerText()), "booking page shows the policy");
   await c.screenshot({ path: `${SHOTS}/02-manage.png`, fullPage: true });
+  await sql`insert into booking_email_sends (booking_id, kind) select id, 'reminder:1440' from bookings where manage_token = ${a.manage}`;
   await c.getByTestId("reschedule").click();
   await c.waitForURL("**/reschedule");
   check(/now /.test(await c.getByTestId("current-time").innerText()), "reschedule page says the current time");
@@ -163,6 +164,8 @@ const mailTo = (to, subject) => {
   });
   check(!!movedRow && movedRow.start_at.getTime() !== a.start.getTime() && movedRow.previous_start_at?.getTime() === a.start.getTime(), "booking has its new time and remembers the old one");
   check(movedRow?.reschedule_reason === "Work meeting moved" && movedRow?.status === "confirmed", "reason stored, still confirmed");
+  const sends = await sql`select kind from booking_email_sends where booking_id = ${movedRow.id}`;
+  check(sends.length === 0, "reminders sent for the old time are cleared, so the new time gets its own");
   await c.screenshot({ path: `${SHOTS}/05-moved.png`, fullPage: true });
   if (SERVER_LOG) {
     const toClient = await until(() => mailTo(A_MAIL, "Rescheduled: Session"));

@@ -16,6 +16,9 @@ import {
 import { requireBusiness } from "@/server/auth";
 import { agendaBetween, dayBounds } from "@/server/owner";
 import { markClientConfirmed } from "../actions";
+import { hasPro } from "@/lib/access";
+import { formatLead } from "@/lib/email-reminders";
+import { EmailRemindersForm } from "./email-reminders-form";
 
 export const metadata: Metadata = { title: "Reminders" };
 
@@ -36,6 +39,15 @@ async function Reminders({
     (i) => i.booking.status === "confirmed",
   );
   const opened = items.filter((i) => i.booking.reminderOpenedAt).length;
+  const reminderTimes = (hasPro(business) ? business.emailReminders : business.emailReminders.slice(0, 1)).map(
+    (r) => `${formatLead(r.minutesBefore)} before`,
+  );
+  const emailSummary = [
+    reminderTimes.length ? `Email reminders ${reminderTimes.join(" and ")}` : "Email reminders off",
+    hasPro(business) && business.followUpEmail ? `follow-up ${formatLead(business.followUpEmail.minutesAfter)} after` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <>
@@ -63,6 +75,19 @@ async function Reminders({
           </span>
         }
       />
+
+      <details className="card group mb-5 p-4" data-testid="email-settings">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+          <span>
+            <span className="block font-bold">Automatic emails</span>
+            <span className="text-sm text-muted">{emailSummary}</span>
+          </span>
+          <span className="text-sm font-semibold text-brand group-open:hidden">Edit</span>
+        </summary>
+        <div className="mt-4">
+          <EmailRemindersForm reminders={business.emailReminders} followUp={business.followUpEmail} pro={hasPro(business)} />
+        </div>
+      </details>
 
       {items.length === 0 ? (
         <p className="card p-6 text-center text-muted">

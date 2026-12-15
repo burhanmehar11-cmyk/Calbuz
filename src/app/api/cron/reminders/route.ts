@@ -1,6 +1,7 @@
 import { purgeSignIns } from "@/server/admin/networks";
 import { sendDueReminders } from "@/server/email";
 import { retryIntegrationSync } from "@/server/integrations/sync";
+import { testClock } from "@/server/test-clock";
 
 /**
  * Run every 10–15 minutes from any scheduler (Vercel Cron, GitHub Actions, crontab):
@@ -13,7 +14,8 @@ export async function GET(request: Request) {
   }
   // Calendar events and meeting links first, so retried confirmations carry the link.
   await purgeSignIns().catch(() => console.error("Sign-in history cleanup failed"));
-  const synced = await retryIntegrationSync();
-  const result = await sendDueReminders();
+  const now = testClock(request) ?? new Date();
+  const synced = await retryIntegrationSync(now);
+  const result = await sendDueReminders(now);
   return Response.json({ ...result, integrationsRetried: synced }, { headers: { "Cache-Control": "no-store" } });
 }

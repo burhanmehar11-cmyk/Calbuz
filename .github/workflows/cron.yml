@@ -1,0 +1,30 @@
+# Runs CalBuz's scheduled jobs often enough for short reminders (Vercel Hobby cron is daily).
+# Needs repository secrets CALBUZ_URL (e.g. https://calbuz.vercel.app) and CRON_SECRET (same as on Vercel).
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Email reminders, follow-ups and calendar retries
+        env:
+          URL: ${{ secrets.CALBUZ_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then echo "CALBUZ_URL or CRON_SECRET not set; skipping."; exit 0; fi
+          curl -fsS --max-time 120 -H "Authorization: Bearer $SECRET" "$URL/api/cron/reminders"
+      - name: WhatsApp messages
+        env:
+          URL: ${{ secrets.CALBUZ_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then exit 0; fi
+          curl -fsS --max-time 120 -H "Authorization: Bearer $SECRET" "$URL/api/cron/messages"

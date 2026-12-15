@@ -6,6 +6,7 @@ import { and, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { DbLike, Tx } from "@/db/create";
 import {
+  bookingEmailSends,
   bookings,
   clients,
   services,
@@ -476,6 +477,8 @@ export async function rescheduleByClient(
       })
       .where(eq(bookings.id, booking.id))
       .returning();
+    // Reminders were for the old time.
+    await tx.delete(bookingEmailSends).where(eq(bookingEmailSends.bookingId, booking.id));
     return { ok: true, booking: row };
   });
   if (result.ok) {

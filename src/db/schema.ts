@@ -1,3 +1,4 @@
+import type { EmailReminder, FollowUpEmail } from "@/lib/email-reminders";
 import {
   boolean,
   customType,
@@ -212,6 +213,10 @@ export const businesses = pgTable("businesses", {
   policyText: text("policy_text"),
   /** Pro: Google Analytics / Google Ads tag (G-… or AW-…) on the public booking pages. */
   gaMeasurementId: text("ga_measurement_id"),
+  /** Email reminders before each booking (see src/lib/email-reminders.ts). Custom text and more than one need Pro. */
+  emailReminders: jsonb("email_reminders").$type<EmailReminder[]>().notNull().default([{ minutesBefore: 1440 }]),
+  /** Pro: a thank-you email after the visit; null = off. */
+  followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -727,6 +732,19 @@ export interface IntegrationSettings {
   /** Calendars: confirmed bookings are added as events (default on). */
   addEvents?: boolean;
 }
+
+/** Automatic emails already sent (or skipped) for a booking: "reminder:<minutes>" or "follow_up". */
+export const bookingEmailSends = pgTable(
+  "booking_email_sends",
+  {
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId, t.kind] })],
+);
 
 /** A calendar event made for a booking, so a cancellation can remove it. */
 export const bookingCalendarEvents = pgTable(

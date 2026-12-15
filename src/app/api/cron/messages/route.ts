@@ -1,4 +1,5 @@
 import { runMessageScheduler } from "@/server/message-jobs";
+import { testClock } from "@/server/test-clock";
 
 /**
  * WhatsApp queue messages: ticket, turn alert and follow-up. Call every minute
@@ -16,12 +17,4 @@ export async function GET(request: Request) {
   const now = testClock(request) ?? new Date();
   const result = await runMessageScheduler(now);
   return Response.json({ ...result, now: now.toISOString() }, { headers: { "Cache-Control": "no-store" } });
-}
-
-function testClock(request: Request): Date | null {
-  if (process.env.CALBUZ_TEST_CLOCK !== "1" || process.env.VERCEL_ENV === "production") return null;
-  const raw = new URL(request.url).searchParams.get("now");
-  if (!raw) return null;
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? null : d;
 }

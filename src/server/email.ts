@@ -1,10 +1,22 @@
 import { hasPro } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
 import "server-only";
-import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/db";
-import { bookings, clients, users } from "@/db/schema";
+import { bookingEmailSends, bookings, businesses, clients, users } from "@/db/schema";
+import {
+  DEFAULT_REMINDERS,
+  dueReminder,
+  FOLLOW_UP_CHOICES,
+  FOLLOW_UP_KEY,
+  followUpDue,
+  REMINDER_CHOICES,
+  reminderKey,
+  renderEmail,
+  type EmailReminder,
+  type EmailVars,
+} from "@/lib/email-reminders";
 import { buildIcs } from "@/lib/ics";
 import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { formatMoney } from "@/lib/money";
@@ -75,11 +87,12 @@ export function bookingIcs(data: BookingWithRelations): string {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** A plain, readable email: heading, a few rows, one button. */
-function layout(heading: string, rows: [string, string][], button: { label: string; url: string }, footer: string) {
+function layout(heading: string, rows: [string, string][], button: { label: string; url: string }, footer: string, intro?: string | null) {
   const html = `<!doctype html><html><body style="margin:0;background:#F6F7FC;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#0E0F17">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" style="max-width:520px;background:#fff;border:1px solid #DCDDE9;border-radius:24px" cellpadding="0" cellspacing="0">
 <tr><td style="padding:24px 24px 8px"><h1 style="margin:0;font-size:20px">${esc(heading)}</h1></td></tr>
+${intro ? `<tr><td style="padding:8px 24px;font-size:15px;line-height:1.5;white-space:pre-line">${esc(intro)}</td></tr>` : ""}
 <tr><td style="padding:8px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14px;width:35%;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-size:15px;font-weight:bold">${esc(v)}</td></tr>`).join("")}
 </table></td></tr>
@@ -87,7 +100,7 @@ ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14p
 </table>
 <p style="color:#56596D;font-size:12px;margin:16px 0 0">${esc(footer)}</p>
 </td></tr></table></body></html>`;
-  const text = `${heading}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${button.label}: ${button.url}\n\n${footer}`;
+  const text = `${heading}\n\n${intro ? `${intro}\n\n` : ""}${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${button.label}: ${button.url}\n\n${footer}`;
   return { html, text };
 }
 
@@ -344,59 +357,164 @@ function formatDateKeyIn(instant: Date, tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 }
 
-/** Email reminders for confirmed bookings starting within the next 24 hours. */
-export async function sendDueReminders(now = new Date()): Promise<{ reminders: number; confirmations: number }> {
-  const soon = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+function emailVars(data: BookingWithRelations, tz: string): EmailVars {
+  return {
+    name: data.client.name,
+    service: data.service.name,
+    business: data.business.name,
+    date: formatDate(data.booking.startAt, tz),
+    time: formatTime(data.booking.startAt, tz),
+    staff: data.staff?.name ?? data.business.name,
+    link: manageUrl(data.booking),
+  };
+}
+
+/** Marks automatic emails as done; returns false if another run got there first. */
+async function claimSend(bookingId: string, kinds: string[]): Promise<boolean> {
+  if (!kinds.length) return true;
+  const rows = await db
+    .insert(bookingEmailSends)
+    .values(kinds.map((kind) => ({ bookingId, kind })))
+    .onConflictDoNothing()
+    .returning({ kind: bookingEmailSends.kind });
+  return rows.length === kinds.length;
+}
+
+/** The reminders a business gets: all of them with their wording on Pro, the first with CalBuz's wording on Free. */
+function activeReminders(business: BookingWithRelations["business"]): EmailReminder[] {
+  const list = business.emailReminders ?? DEFAULT_REMINDERS;
+  if (hasPro(business)) return list;
+  return list.slice(0, 1).map((r) => ({ minutesBefore: r.minutesBefore }));
+}
+
+/** Email reminders before confirmed bookings, at the times each business chose. */
+async function sendReminderEmails(now: Date): Promise<number> {
+  const horizon = new Date(now.getTime() + Math.max(...REMINDER_CHOICES) * 60_000);
   const due = await db
     .select({ id: bookings.id })
     .from(bookings)
     .innerJoin(clients, eq(clients.id, bookings.clientId))
+    .innerJoin(businesses, eq(businesses.id, bookings.businessId))
     .where(
       and(
         eq(bookings.status, "confirmed"),
-        isNull(bookings.reminderEmailAt),
         isNotNull(clients.email),
         gt(bookings.startAt, now),
-        lte(bookings.startAt, soon),
-        // Booked less than an hour before? The confirmation is reminder enough.
+        lte(bookings.startAt, horizon),
         lt(bookings.createdAt, new Date(now.getTime() - 60 * 60 * 1000)),
+        sql`exists (
+          select 1 from jsonb_array_elements(${businesses.emailReminders}) r
+          where ${bookings.startAt} - make_interval(mins => (r->>'minutesBefore')::int) <= ${now.toISOString()}::timestamptz
+            and not exists (
+              select 1 from ${bookingEmailSends} s
+              where s.booking_id = ${bookings.id} and s.kind = 'reminder:' || (r->>'minutesBefore')
+            )
+        )`,
       ),
     )
     .limit(200);
 
-  let reminders = 0;
+  let sent = 0;
   for (const { id } of due) {
-    const claimed = await db
-      .update(bookings)
-      .set({ reminderEmailAt: new Date() })
-      .where(and(eq(bookings.id, id), isNull(bookings.reminderEmailAt)))
-      .returning({ id: bookings.id });
-    if (claimed.length === 0) continue;
     const data = await getBookingById(id);
     if (!data?.client.email) continue;
+    const done = new Set(
+      (await db.select({ kind: bookingEmailSends.kind }).from(bookingEmailSends).where(eq(bookingEmailSends.bookingId, id))).map((r) => r.kind),
+    );
+    const active = activeReminders(data.business);
+    const { send, skip } = dueReminder(active, data.booking, done, now);
+    // Reminders that are due but won't go out (skipped, or beyond the plan) are marked done so they're never sent late.
+    const stored = data.business.emailReminders ?? DEFAULT_REMINDERS;
+    const passed = stored.filter(
+      (r) => !active.some((a) => a.minutesBefore === r.minutesBefore) && data.booking.startAt.getTime() - r.minutesBefore * 60_000 <= now.getTime(),
+    );
+    const skipKeys = [...skip, ...passed].map((r) => reminderKey(r.minutesBefore)).filter((k) => !done.has(k));
+    if (skipKeys.length) await claimSend(id, skipKeys);
+    if (!send || !(await claimSend(id, [reminderKey(send.minutesBefore)]))) continue;
+
     const tz = data.booking.inviteeTimezone ?? data.business.timezone;
+    const vars = emailVars(data, tz);
     const { html, text } = layout(
       `Reminder: ${data.service.name} with ${data.business.name}`,
       whenRows(data, tz, await payWay(data)),
       { label: "View, change or cancel", url: manageUrl(data.booking) },
       "Can't make it? Please cancel or change your time so someone else can book it.",
+      send.message ? renderEmail(send.message, vars) : null,
     );
     try {
       await sendMail({
         to: data.client.email,
-        subject: `Reminder: ${data.service.name}, ${formatDate(data.booking.startAt, tz)} ${formatTime(data.booking.startAt, tz)}`,
+        subject: send.subject
+          ? renderEmail(send.subject, vars)
+          : `Reminder: ${data.service.name}, ${formatDate(data.booking.startAt, tz)} ${formatTime(data.booking.startAt, tz)}`,
         html,
         text,
       });
-      reminders++;
-      await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
+      sent++;
+      await db.update(bookings).set({ reminderEmailAt: new Date() }).where(eq(bookings.id, id));
+      await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName(), minutesBefore: send.minutesBefore });
     } catch (err) {
-      await db.update(bookings).set({ reminderEmailAt: null }).where(eq(bookings.id, id));
+      await db.delete(bookingEmailSends).where(and(eq(bookingEmailSends.bookingId, id), eq(bookingEmailSends.kind, reminderKey(send.minutesBefore))));
       console.error("[email] reminder failed", id, err);
       await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() }, "failed", "send_failed");
     }
   }
+  return sent;
+}
 
+/** Pro: a thank-you email after the visit, with a link to book again. No-shows don't get one. */
+async function sendFollowUpEmails(now: Date): Promise<number> {
+  const due = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .innerJoin(clients, eq(clients.id, bookings.clientId))
+    .innerJoin(businesses, eq(businesses.id, bookings.businessId))
+    .where(
+      and(
+        eq(bookings.status, "confirmed"),
+        ne(bookings.attendance, "no_show"),
+        isNotNull(clients.email),
+        isNotNull(businesses.followUpEmail),
+        lte(bookings.endAt, now),
+        gt(bookings.endAt, new Date(now.getTime() - (Math.max(...FOLLOW_UP_CHOICES) + 3 * 1440) * 60_000)),
+        sql`${bookings.endAt} + make_interval(mins => (${businesses.followUpEmail}->>'minutesAfter')::int) <= ${now.toISOString()}::timestamptz`,
+        sql`not exists (select 1 from ${bookingEmailSends} s where s.booking_id = ${bookings.id} and s.kind = ${FOLLOW_UP_KEY})`,
+      ),
+    )
+    .limit(200);
+  let sent = 0;
+  for (const { id } of due) {
+    const data = await getBookingById(id);
+    if (!data?.client.email || !(await claimSend(id, [FOLLOW_UP_KEY]))) continue;
+    const f = data.business.followUpEmail;
+    // Off Pro, or the visit is too long ago: marked done without sending.
+    if (!f || !hasPro(data.business) || !followUpDue(f, data.booking.endAt, now)) continue;
+    const tz = data.booking.inviteeTimezone ?? data.business.timezone;
+    const vars = emailVars(data, tz);
+    const message = renderEmail(f.message || "Thanks for visiting [business], [name]. We hope to see you again soon.", vars);
+    const { html, text } = layout(
+      `Thank you from ${data.business.name}`,
+      [["Your visit", `${data.service.name}, ${formatDate(data.booking.startAt, tz)}`]],
+      { label: "Book again", url: appUrl(`/${data.business.slug}`) },
+      `You booked ${data.business.name} on CalBuz.`,
+      message,
+    );
+    try {
+      await sendMail({ to: data.client.email, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });
+      sent++;
+      await recordBookingEvent(data.booking, "messaging.follow_up_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
+    } catch (err) {
+      await db.delete(bookingEmailSends).where(and(eq(bookingEmailSends.bookingId, id), eq(bookingEmailSends.kind, FOLLOW_UP_KEY)));
+      console.error("[email] follow-up failed", id, err);
+    }
+  }
+  return sent;
+}
+
+/** Automatic emails: reminders before bookings, follow-ups after, and confirmations that didn't go out. */
+export async function sendDueReminders(now = new Date()): Promise<{ reminders: number; followUps: number; confirmations: number }> {
+  const reminders = await sendReminderEmails(now);
+  const followUps = await sendFollowUpEmails(now);
   // Retry confirmations that didn't go out (best-effort sends can be cut short).
   const unsent = await db
     .select({ id: bookings.id })
@@ -424,7 +542,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
     actor: { type: "worker", id: "reminders" },
     channel: "job",
     result: "ok",
-    metadata: { reminders, confirmations, due: due.length, retried: unsent.length, transport: mailTransportName() },
+    metadata: { reminders, followUps, confirmations, retried: unsent.length, transport: mailTransportName() },
   });
-  return { reminders, confirmations };
+  return { reminders, followUps, confirmations };
 }

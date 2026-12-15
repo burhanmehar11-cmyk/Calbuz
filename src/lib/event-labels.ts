@@ -24,6 +24,7 @@ const LABELS: Record<string, string> = {
   "payment_method.added": "Host added a way to get paid",
   "messaging.confirmation_email": "Confirmation email",
   "messaging.reminder_email": "Reminder email",
+  "messaging.follow_up_email": "Follow-up email",
   "job.reminders.run": "Reminder job ran",
   "job.messages.run": "WhatsApp scheduler ran",
   "integration.connected": "Integration connected",
