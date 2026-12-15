@@ -37,9 +37,11 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "CalBuz", statusBarStyle: "default" },
   // Google Search Console ownership check (needed for Google's OAuth app verification).
-  ...(process.env.GOOGLE_SITE_VERIFICATION?.trim()
-    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } }
-    : {}),
+  // Search Console (Google) and Bing Webmaster Tools ownership checks.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION?.trim() ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } : {}),
+    ...(process.env.BING_SITE_VERIFICATION?.trim() ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION.trim() } } : {}),
+  },
 };
 
 export const viewport: Viewport = {

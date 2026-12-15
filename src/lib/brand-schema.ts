@@ -1,0 +1,64 @@
+import { PLANS } from "./plans";
+import { siteUrl } from "./seo";
+
+/**
+ * Who CalBuz is, for search engines (schema.org). This is what lets Google show
+ * "CalBuz" as the site name and connect the brand to its logo and profiles.
+ * BRAND_SAME_AS: comma-separated links to CalBuz's official profiles
+ * (LinkedIn, X, Facebook, Instagram, YouTube, Product Hunt…).
+ */
+export function brandGraph() {
+  const sameAs = (process.env.BRAND_SAME_AS ?? "").split(",").map((s) => s.trim()).filter((s) => /^https:\/\//.test(s));
+  const org = siteUrl("/#organization");
+  return [
+    {
+      "@type": "Organization",
+      "@id": org,
+      name: "CalBuz",
+      alternateName: ["Calbuz", "Cal Buz"],
+      url: siteUrl("/"),
+      logo: { "@type": "ImageObject", url: siteUrl("/brand/app-icon-512.png"), width: 512, height: 512 },
+      description: "CalBuz is free online appointment scheduling software for salons, clinics, coaches, fitness studios and tutors worldwide.",
+      ...(sameAs.length ? { sameAs } : {}),
+    },
+    {
+      "@type": "WebSite",
+      "@id": siteUrl("/#website"),
+      name: "CalBuz",
+      alternateName: ["Calbuz", "CalBuz booking"],
+      url: siteUrl("/"),
+      inLanguage: "en",
+      publisher: { "@id": org },
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": siteUrl("/#software"),
+      name: "CalBuz",
+      url: siteUrl("/"),
+      applicationCategory: "BusinessApplication",
+      applicationSubCategory: "Appointment scheduling software",
+      operatingSystem: "Web",
+      description: "Online booking pages with WhatsApp and email reminders, calendar sync, routing forms, deposits, packages, staff scheduling and a clinic queue.",
+      publisher: { "@id": org },
+      offers: PLANS.map((p) => ({
+        "@type": "Offer",
+        name: `CalBuz ${p.name}`,
+        price: String(p.monthly),
+        priceCurrency: "USD",
+        url: siteUrl("/pricing"),
+        ...(p.monthly ? { priceSpecification: { "@type": "UnitPriceSpecification", price: String(p.monthly), priceCurrency: "USD", unitCode: "MON" } } : {}),
+      })),
+      featureList: [
+        "Unlimited bookings on the free plan",
+        "WhatsApp and email appointment reminders",
+        "Google Calendar and Outlook sync",
+        "Google Meet, Microsoft Teams and Zoom links",
+        "Routing forms",
+        "Booking page templates",
+        "Deposits and session packages",
+        "Staff scheduling and round robin",
+        "Clinic queue with WhatsApp turn alerts",
+      ],
+    },
+  ];
+}

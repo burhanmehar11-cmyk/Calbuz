@@ -40,7 +40,8 @@ import { RotatingWords } from "@/components/landing/rotating-words";
 import { SiteNav } from "@/components/landing/site-nav";
 import { TimezoneDemo } from "@/components/landing/timezone-demo";
 import { JsonLd } from "@/components/landing/json-ld";
-import { pageMetadata, siteUrl } from "@/lib/seo";
+import { brandGraph } from "@/lib/brand-schema";
+import { pageMetadata } from "@/lib/seo";
 import { features } from "@/lib/features";
 import { Contact, LayoutTemplate, Mail, MessagesSquare, Route, Target } from "lucide-react";
 
@@ -56,8 +57,8 @@ const NEW_ICONS: Record<string, typeof Globe> = {
 
 export const metadata = pageMetadata(
   "/",
-  "CalBuz | Free Online Appointment Scheduling Software",
-  "Create a free booking page for your business. Let clients book appointments in their time zone, get email reminders and pay deposits on eligible plans.",
+  "CalBuz | Free Online Appointment Booking & Scheduling Software",
+  "CalBuz is free appointment booking software for salons, clinics, coaches and tutors. Get a booking page, WhatsApp and email reminders, calendar sync and deposits.",
 );
 
 const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
@@ -191,7 +192,8 @@ const FOOTER = [
     h: "Product",
     l: [
       ["How CalBuz works", "/help/how-calbuz-works"],
-      ["Features", "#features"],
+      ["Features", "/features"],
+      ["WhatsApp reminders", "/features/whatsapp-reminders"],
       ["Time zones", "#timezones"],
       ["Pricing", "/pricing"],
       ["Scheduling guides", "/help"],
@@ -201,10 +203,12 @@ const FOOTER = [
   {
     h: "Who it's for",
     l: [
-      ["Salons and spas", "/help/salon-booking-system"],
-      ["Clinics and therapy", "#who"],
-      ["Tutors", "/help/online-tutoring-schedule"],
-      ["Coaches", "#who"],
+      ["Salons and spas", "/solutions/salons-and-spas"],
+      ["Clinics and therapy", "/solutions/clinics"],
+      ["Coaches and consultants", "/solutions/coaches-and-consultants"],
+      ["Fitness studios", "/solutions/fitness-studios"],
+      ["Tutors", "/solutions/tutors"],
+      ["Calendly alternative", "/help/calendly-alternative"],
     ],
   },
   {
@@ -225,12 +229,10 @@ export default function Home() {
     <div className="theme-light min-h-screen overflow-x-clip bg-white">
       <JsonLd data={{
         "@graph": [
-          { "@type": "WebSite", name: "CalBuz", url: siteUrl("/") },
-          { "@type": "Organization", name: "CalBuz", url: siteUrl("/"), logo: siteUrl("/icon.svg") },
+          ...brandGraph(),
           {
-            "@type": "WebApplication", name: "CalBuz", url: siteUrl("/"),
-            applicationCategory: "BusinessApplication", operatingSystem: "Web",
-            offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: siteUrl("/pricing") },
+            "@type": "FAQPage",
+            mainEntity: FAQS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
           },
         ],
       }} />

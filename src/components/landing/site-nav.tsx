@@ -24,7 +24,7 @@ const MENUS = [
     label: "Product",
     items: [
       { icon: CalendarClock, title: "Scheduling", body: "Booking pages, hours, buffers, time zones", href: "/help/how-calbuz-works" },
-      { icon: BellRing, title: "Reminders", body: "Email and WhatsApp, before every visit", href: "/help/appointment-reminder-messages" },
+      { icon: BellRing, title: "Reminders", body: "Email and WhatsApp, before every visit", href: "/features/whatsapp-reminders" },
       { icon: Wallet, title: "Payments", body: "Deposits and pay at visit, any currency", href: "/#features" },
       { icon: Store, title: "Front desk", body: "Walk-ins, check-in and no-shows", href: "/#features" },
       { icon: Code2, title: "Website embed", body: "Booking on your own site", href: "/help/appointment-scheduling-website" },
@@ -33,11 +33,11 @@ const MENUS = [
   {
     label: "Solutions",
     items: [
-      { icon: Scissors, title: "Salons and spas", body: "Staff, services and deposits", href: "/help/salon-booking-system" },
-      { icon: HeartPulse, title: "Clinics and therapy", body: "Intake questions and reminders", href: "/#who" },
-      { icon: GraduationCap, title: "Tutors and teachers", body: "Classes and students abroad", href: "/help/online-tutoring-schedule" },
-      { icon: Briefcase, title: "Coaches and consultants", body: "Paid calls and one-time links", href: "/#who" },
-      { icon: Dumbbell, title: "Fitness studios", body: "Group sessions with seats", href: "/#who" },
+      { icon: Scissors, title: "Salons and spas", body: "Staff, services and deposits", href: "/solutions/salons-and-spas" },
+      { icon: HeartPulse, title: "Clinics and therapy", body: "Intake questions and reminders", href: "/solutions/clinics" },
+      { icon: GraduationCap, title: "Tutors and teachers", body: "Classes and students abroad", href: "/solutions/tutors" },
+      { icon: Briefcase, title: "Coaches and consultants", body: "Paid calls and one-time links", href: "/solutions/coaches-and-consultants" },
+      { icon: Dumbbell, title: "Fitness studios", body: "Group sessions with seats", href: "/solutions/fitness-studios" },
     ],
   },
 ] as const;

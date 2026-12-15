@@ -79,7 +79,7 @@ export async function proxy(request: NextRequest) {
     canonical.search = request.nextUrl.search;
     return NextResponse.redirect(canonical, 303);
   }
-  if (/^\/(?:login|signup|pricing|features|blog|help|integrations|support|about|terms|privacy|refunds)?(?:\/.*)?$/.test(path)
+  if (/^\/(?:login|signup|pricing|features|solutions|blog|help|integrations|support|about|terms|privacy|refunds)?(?:\/.*)?$/.test(path)
     && request.method === "GET" && !request.cookies.has(COOKIE)
     && !request.headers.has("next-router-prefetch") && !request.headers.has("rsc")
     && request.headers.get("sec-fetch-dest") !== "iframe") {
@@ -125,7 +125,7 @@ export const config = {
         { type: "host", value: "(localhost|127\\.0\\.0\\.1|calbuz\\.com|www\\.calbuz\\.com|.*\\.vercel\\.app)" },
       ],
     },
-    "/login", "/signup", "/pricing", "/features/:path*", "/blog/:path*", "/help/:path*", "/integrations/:path*", "/support", "/about", "/terms", "/privacy", "/refunds",
+    "/login", "/signup", "/pricing", "/features/:path*", "/solutions/:path*", "/blog/:path*", "/help/:path*", "/integrations/:path*", "/support", "/about", "/terms", "/privacy", "/refunds",
     "/app/:path*",
     "/onboarding/:path*",
     "/admin/:path*",
