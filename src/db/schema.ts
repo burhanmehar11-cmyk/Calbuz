@@ -9,6 +9,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  serial,
   smallint,
   text,
   timestamp,
@@ -105,6 +106,9 @@ export const users = pgTable("users", {
   /** Google's stable account id ("sub"), set on first Google sign-in. */
   googleId: text("google_id").unique(),
   signupSource: text("signup_source"),
+  /** Set when the dashboard tour was finished or skipped; null shows it once. */
+  tourDoneAt: timestamp("tour_done_at", { withTimezone: true }),
+  welcomeEmailAt: timestamp("welcome_email_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -950,3 +954,63 @@ export const paddleEvents = pgTable("paddle_events", {
   businessId: uuid("business_id").references(() => businesses.id, { onDelete: "set null" }),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** The owner's in-app notifications (the bell): things clients did, and support replies. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    href: text("href"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("notifications_business_idx").on(t.businessId, t.createdAt)],
+);
+
+export const supportStatusEnum = pgEnum("support_status", ["open", "answered", "closed"]);
+
+/** A help request from a CalBuz account to the CalBuz team. */
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Short public number, e.g. #1042. */
+    number: serial("number").notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    businessId: uuid("business_id").references(() => businesses.id, { onDelete: "set null" }),
+    subject: text("subject").notNull(),
+    category: text("category").notNull().default("question"),
+    status: supportStatusEnum("status").notNull().default("open"),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("support_tickets_user_idx").on(t.userId, t.lastMessageAt), index("support_tickets_status_idx").on(t.status, t.lastMessageAt)],
+);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    /** "user" (the customer) or "staff" (CalBuz team). */
+    author: text("author").notNull(),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.createdAt)],
+);
+
+export type Notification = typeof notifications.$inferSelect;
+export type SupportTicket = typeof supportTickets.$inferSelect;
+export type SupportMessage = typeof supportMessages.$inferSelect;

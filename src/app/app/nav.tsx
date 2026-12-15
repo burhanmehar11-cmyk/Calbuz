@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Clock,
   Home,
+  LifeBuoy,
   Link2,
   LockKeyhole,
   MoreHorizontal,
@@ -58,6 +59,8 @@ export const NAV: { group?: string; items: Item[] }[] = [
   },
 ];
 
+export const HELP_ITEM: Item = { href: "/app/support", label: "Help & support", icon: LifeBuoy };
+
 export const SETTINGS_ITEM: Item = {
   href: "/app/settings",
   label: "Settings",
@@ -97,11 +100,22 @@ export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true 
 }
 
 export function SettingsLink() {
-  return <SideLink item={SETTINGS_ITEM} active={isActive(SETTINGS_ITEM, usePathname())} />;
+  const pathname = usePathname();
+  return (
+    <div className="space-y-0.5">
+      <SideLink item={HELP_ITEM} active={isActive(HELP_ITEM, pathname)} />
+      <SideLink item={SETTINGS_ITEM} active={isActive(SETTINGS_ITEM, pathname)} />
+    </div>
+  );
 }
 
 export function SettingsLinkView() {
-  return <SideLink item={SETTINGS_ITEM} active={false} />;
+  return (
+    <div className="space-y-0.5">
+      <SideLink item={HELP_ITEM} active={false} />
+      <SideLink item={SETTINGS_ITEM} active={false} />
+    </div>
+  );
 }
 
 function SideLink({ item, active, locked }: { item: Item; active: boolean; locked?: boolean }) {
@@ -109,6 +123,7 @@ function SideLink({ item, active, locked }: { item: Item; active: boolean; locke
   return (
     <Link
       href={item.href}
+      data-tour={`nav:${item.href}`}
       aria-current={active ? "page" : undefined}
       className={`group relative flex items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-semibold transition-colors ${
         active ? "bg-tint text-brand" : "text-ink/85 hover:bg-canvas hover:text-ink"
@@ -132,7 +147,7 @@ export function MobileBar({ clinicQueue = false, pro = true }: { clinicQueue?: b
 
 export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }: { pathname?: string; clinicQueue?: boolean; pro?: boolean }) {
   const [more, setMore] = useState(false);
-  const all = [...NAV.flatMap((s) => s.items), SETTINGS_ITEM].filter((item) => visible(item, clinicQueue));
+  const all = [...NAV.flatMap((s) => s.items), HELP_ITEM, SETTINGS_ITEM].filter((item) => visible(item, clinicQueue));
   const bar = BAR.map((h) => all.find((i) => i.href === h)!);
   const rest = all.filter((i) => !BAR.includes(i.href));
   const moreActive = rest.some((i) => isActive(i, pathname));

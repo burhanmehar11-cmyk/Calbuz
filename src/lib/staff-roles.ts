@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   "health.view",
   "billing.view",
   "notes.write",
+  "support.reply", // read and answer customers' support requests
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -34,6 +35,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
     "activity.view",
     "health.view",
     "notes.write",
+    "support.reply",
   ]),
   support: new Set([
     "overview.view",
@@ -43,6 +45,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<Permission>> = {
     "bookings.diagnose",
     "activity.view",
     "notes.write",
+    "support.reply",
   ]),
   finance: new Set(["overview.view", "customers.view", "billing.view", "activity.view"]),
   // Aggregates only: no customer or booking records.

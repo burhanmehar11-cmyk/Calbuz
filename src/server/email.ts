@@ -41,6 +41,8 @@ function getTransport(): Transporter | null {
 
 interface Mail {
   to: string;
+  /** Defaults to MAIL_FROM (booking emails); CalBuz's own messages pass helloFrom(). */
+  from?: string;
   subject: string;
   text: string;
   html: string;
@@ -49,7 +51,7 @@ interface Mail {
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
-  const from = process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
+  const from = mail.from ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
   const t = getTransport();
   if (!t) {
     console.info(`[email] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);

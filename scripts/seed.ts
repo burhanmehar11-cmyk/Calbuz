@@ -33,7 +33,7 @@ async function main() {
 
   const [owner] = await db
     .insert(users)
-    .values({ email: "demo@calbuz.com", name: "Sana Malik", passwordHash: await hashPassword("calbuz123") })
+    .values({ email: "demo@calbuz.com", name: "Sana Malik", passwordHash: await hashPassword("calbuz123"), tourDoneAt: new Date(), welcomeEmailAt: new Date() })
     .returning();
 
   const [biz] = await db

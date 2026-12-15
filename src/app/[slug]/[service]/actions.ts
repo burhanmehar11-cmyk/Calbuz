@@ -9,6 +9,7 @@ import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { BookingError, createOnlineBooking } from "@/server/bookings";
 import { afterBookingSaved } from "@/server/booking-hooks";
+import { notifyBooking } from "@/server/notifications";
 import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { resolveBookingTarget } from "@/server/public";
 
@@ -82,6 +83,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     token = visits[0].manageToken;
     // Sent after the response; the reminders job retries any that don't go out.
     after(async () => {
+      await notifyBooking(visits[0].id, visits[0].status === "pending_approval" ? "requested" : "booked");
       for (const booking of visits) {
         await afterBookingSaved(booking.id);
         if (booking.queueTicket && booking.whatsappOptIn) {

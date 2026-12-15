@@ -6,6 +6,7 @@ import { businesses, pollOptions, pollVotes, polls, services, type Business } fr
 import { effectiveBusiness } from "@/lib/access";
 import { randomToken } from "@/lib/password";
 import { afterBookingSaved } from "./booking-hooks";
+import { notify } from "./notifications";
 import { BookingError, bookPollTime, recordBookingEvent } from "./bookings";
 
 export const MAX_POLL_OPTIONS = 12;
@@ -86,6 +87,13 @@ export async function castVote(token: string, v: { name: string; email: string; 
     .insert(pollVotes)
     .values({ pollId: data.poll.id, name: v.name, email: v.email, answers })
     .onConflictDoUpdate({ target: [pollVotes.pollId, pollVotes.email], set: { name: v.name, answers, updatedAt: new Date() } });
+  await notify({
+    businessId: data.poll.businessId,
+    kind: "poll.vote",
+    title: `${v.name} voted on your poll`,
+    body: data.poll.title,
+    href: `/app/polls/${data.poll.id}`,
+  });
   return data;
 }
 

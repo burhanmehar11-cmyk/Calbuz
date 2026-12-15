@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { sendWelcomeEmail } from "@/server/platform-email";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -50,6 +52,7 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
     result: "ok",
     metadata: { method: "password" },
   });
+  after(() => sendWelcomeEmail(user.id));
   if (fd.get("next") === TRIAL_NEXT) redirect(await beginTrial(user.id, sessionId));
   redirect("/onboarding");
 }

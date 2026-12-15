@@ -8,6 +8,7 @@ import { afterLineChange, setPatientWhatsapp } from "@/server/message-jobs";
 import { afterBookingRescheduled, afterClientCancelled } from "@/server/booking-hooks";
 import { sendPaymentClaimEmail } from "@/server/email";
 import { submitClaim } from "@/server/payments/manual";
+import { notifyBooking } from "@/server/notifications";
 
 export async function cancelBooking(token: string, reason?: string): Promise<{ error?: string }> {
   const result = await cancelByClient(token, typeof reason === "string" ? reason : null);
@@ -15,6 +16,7 @@ export async function cancelBooking(token: string, reason?: string): Promise<{ e
   const row = result.booking;
   if (row.queueDate) after(() => afterLineChange(row));
   after(() => afterClientCancelled(row.id));
+  after(() => notifyBooking(row.id, "cancelled"));
   refresh();
   return {};
 }
@@ -34,6 +36,7 @@ export async function rescheduleBooking(_: RescheduleState, fd: FormData): Promi
   if (!result.ok) return { error: result.error, slotTaken: result.slotTaken };
   const id = result.booking.id;
   after(() => afterBookingRescheduled(id));
+  after(() => notifyBooking(id, "rescheduled"));
   redirect(`/b/${token}?moved=1`);
 }
 
@@ -53,6 +56,7 @@ export async function claimPayment(token: string, fd: FormData): Promise<{ error
   });
   if ("error" in result) return { error: result.error };
   after(() => sendPaymentClaimEmail(result.claimId));
+  after(() => notifyBooking(result.booking.id, "paid"));
   refresh();
   return {};
 }

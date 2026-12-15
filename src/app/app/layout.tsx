@@ -8,19 +8,29 @@ import { appUrl } from "@/server/messages";
 import { PLAN_NAME } from "@/server/billing/paddle";
 import { MobileBar, MobileBarView, SettingsLink, SettingsLinkView, SidebarNav, SidebarNavView } from "./nav";
 import { AccountMenu, CreateMenu } from "./shell-menus";
+import { HelpMenu, NotificationBell, ThemeToggle } from "./top-bar";
+import { DashboardTour } from "./tour";
+import { listNotifications, unreadCount } from "@/server/notifications";
 
 async function TopBarRight({ compact = false }: { compact?: boolean }) {
   const { user, business } = await requireBusiness();
   const path = `/${business.slug}`;
+  const [items, unread] = await Promise.all([listNotifications(business.id), unreadCount(business.id)]);
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1 sm:gap-2">
       {compact ? (
         <CreateMenu compact team={hasTeam(business)} />
       ) : (
-        <Link href={path} target="_blank" className="btn-secondary btn-sm hidden lg:inline-flex">
+        <Link href={path} target="_blank" data-tour="booking-page" className="btn-secondary btn-sm mr-2 hidden lg:inline-flex">
           <ExternalLink size={15} /> View booking page
         </Link>
       )}
+      {compact ? null : <ThemeToggle />}
+      <HelpMenu />
+      <NotificationBell
+        unread={unread}
+        items={items.map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, href: n.href, at: n.createdAt.toISOString(), unread: !n.readAt }))}
+      />
       <AccountMenu
         userName={user.name}
         userEmail={user.email}
@@ -31,6 +41,11 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
       />
     </div>
   );
+}
+
+async function Tour() {
+  const { user } = await requireBusiness();
+  return user.tourDoneAt ? null : <DashboardTour name={user.name.split(/\s+/)[0] ?? ""} />;
 }
 
 async function OwnerCreateMenu() {
@@ -79,7 +94,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
         <Link href="/app" className="mb-5 px-2">
           <Logo />
         </Link>
-        <div className="mb-5">
+        <div className="mb-5" data-tour="create">
           <Suspense fallback={<div className="h-11" />}><OwnerCreateMenu /></Suspense>
         </div>
         <div className="-mx-4 flex-1 overflow-y-auto px-4">
@@ -119,6 +134,9 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
         </main>
       </div>
 
+      <Suspense fallback={null}>
+        <Tour />
+      </Suspense>
       <Suspense fallback={<MobileBarView />}>
         <OwnerMobileBar />
       </Suspense>
