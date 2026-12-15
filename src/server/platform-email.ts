@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { recordEventSafe } from "./activity";
 import { sendMail } from "./email";
 import { appUrl } from "./messages";
+import { emailShell, type ShellInput } from "@/lib/email-shell";
 
 /**
  * CalBuz's own emails to account holders (welcome, support), sent from the
@@ -17,21 +18,15 @@ export const helloFrom = () => process.env.HELLO_FROM?.trim() || "CalBuz <hello@
 export const helloAddress = () => helloFrom().match(/<([^>]+)>/)?.[1] ?? helloFrom();
 export const supportInbox = () => process.env.SUPPORT_INBOX?.trim() || helloAddress();
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-/** A plain letter: heading, paragraphs (or "• " bullet lines), one button. */
-export function letter(heading: string, paragraphs: string[], button: { label: string; url: string }, footer: string) {
-  const html = `<!doctype html><html><body style="margin:0;background:#F6F7FC;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#0E0F17">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" style="max-width:520px;background:#fff;border:1px solid #DCDDE9;border-radius:24px" cellpadding="0" cellspacing="0">
-<tr><td style="padding:28px 24px 4px"><p style="margin:0 0 14px;font-weight:bold;color:#3B35E1;font-size:15px">CalBuz</p><h1 style="margin:0;font-size:22px">${esc(heading)}</h1></td></tr>
-${paragraphs.map((p) => `<tr><td style="padding:8px 24px;font-size:15px;line-height:1.55;white-space:pre-line">${esc(p)}</td></tr>`).join("")}
-<tr><td style="padding:16px 24px 28px"><a href="${esc(button.url)}" style="display:inline-block;background:#3B35E1;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:12px">${esc(button.label)}</a></td></tr>
-</table>
-<p style="color:#56596D;font-size:12px;margin:16px 0 0;max-width:520px">${esc(footer)}</p>
-</td></tr></table></body></html>`;
-  const text = `${heading}\n\n${paragraphs.join("\n\n")}\n\n${button.label}: ${button.url}\n\n${footer}`;
-  return { html, text };
+/** CalBuz's own letter in the shared email design: heading, paragraphs (or "• " bullet lines), one button. */
+export function letter(
+  heading: string,
+  paragraphs: string[],
+  button: { label: string; url: string },
+  footer: string,
+  badge?: ShellInput["badge"],
+) {
+  return emailShell({ origin: appUrl(), preheader: paragraphs[0]?.slice(0, 140), badge, heading, paragraphs, button, footer });
 }
 
 /** Once per account, right after sign-up. Never blocks sign-up. */
@@ -48,12 +43,13 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
     const { html, text } = letter(
       `Welcome to CalBuz, ${first}!`,
       [
-        "Thanks for joining. CalBuz gives you a booking page clients can use any time, so you spend less time on messages and more on your work.",
-        "Three steps to your first booking:\n• Set your working hours\n• Add a service with its price and length\n• Share your booking link on WhatsApp, Instagram or your website",
-        "There's a short tour waiting in your dashboard. If you get stuck, reply to this email or open Help & support in CalBuz. A real person reads every message.",
+        "Thanks for joining. Your booking page takes appointments day and night, sends the reminders for you, and keeps your calendar in one place, so you spend less time on messages and more on your work.",
+        "Three steps to your first booking:\n• Set your working hours and days off\n• Add a service with its price and length\n• Share your booking link on WhatsApp, Instagram or your website",
+        "A one-minute tour is waiting in your dashboard. Stuck on anything? Just reply to this email or open Help & support. A real person reads every message.",
       ],
       { label: "Open your dashboard", url: appUrl("/app") },
       "You're getting this because you created a CalBuz account.",
+      { label: "Welcome aboard", tone: "info" },
     );
     try {
       await sendMail({ from: helloFrom(), replyTo: helloAddress(), to: user.email, subject: "Welcome to CalBuz", html, text });

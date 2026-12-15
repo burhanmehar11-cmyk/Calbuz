@@ -19,6 +19,7 @@ import {
   type EmailVars,
 } from "@/lib/email-reminders";
 import { buildIcs } from "@/lib/ics";
+import { emailShell, type ShellInput } from "@/lib/email-shell";
 import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime } from "@/lib/time";
@@ -87,24 +88,29 @@ export function bookingIcs(data: BookingWithRelations): string {
   });
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+type LayoutOptions = { badge?: ShellInput["badge"]; business?: Pick<BookingWithRelations["business"], "name" | "logoId"> | null };
 
-/** A plain, readable email: heading, a few rows, one button. */
-function layout(heading: string, rows: [string, string][], button: { label: string; url: string }, footer: string, intro?: string | null) {
-  const html = `<!doctype html><html><body style="margin:0;background:#F6F7FC;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#0E0F17">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" style="max-width:520px;background:#fff;border:1px solid #DCDDE9;border-radius:24px" cellpadding="0" cellspacing="0">
-<tr><td style="padding:24px 24px 8px"><h1 style="margin:0;font-size:20px">${esc(heading)}</h1></td></tr>
-${intro ? `<tr><td style="padding:8px 24px;font-size:15px;line-height:1.5;white-space:pre-line">${esc(intro)}</td></tr>` : ""}
-<tr><td style="padding:8px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14px;width:35%;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-size:15px;font-weight:bold">${esc(v)}</td></tr>`).join("")}
-</table></td></tr>
-<tr><td style="padding:16px 24px 24px"><a href="${esc(button.url)}" style="display:inline-block;background:#3B35E1;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:12px">${esc(button.label)}</a></td></tr>
-</table>
-<p style="color:#56596D;font-size:12px;margin:16px 0 0">${esc(footer)}</p>
-</td></tr></table></body></html>`;
-  const text = `${heading}\n\n${intro ? `${intro}\n\n` : ""}${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${button.label}: ${button.url}\n\n${footer}`;
-  return { html, text };
+/** One email in the CalBuz design: heading, a few rows, one button. */
+function layout(
+  heading: string,
+  rows: [string, string][],
+  button: { label: string; url: string },
+  footer: string,
+  intro?: string | null,
+  opts: LayoutOptions = {},
+) {
+  return emailShell({
+    origin: appUrl(),
+    preheader: rows.find(([k]) => k === "When")?.[1] ?? undefined,
+    badge: opts.badge,
+    business: opts.business ? { name: opts.business.name, logoUrl: opts.business.logoId ? appUrl(`/api/logos/${opts.business.logoId}`) : null } : null,
+    heading,
+    paragraphs: intro ? [intro] : [],
+    rows,
+    button,
+    note: footer,
+    footer: opts.business ? `Sent for ${opts.business.name} by CalBuz, the online booking page.` : "Sent by CalBuz to the owner of this booking page.",
+  });
 }
 
 /** The business's policy in a sentence or two, for client emails; null when there's nothing to say. */
@@ -136,6 +142,8 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
         rows,
         { label: "Open in CalBuz", url: appUrl(`/app/bookings`) },
         booking.amountPaidMinor > 0 ? "They had paid: refund them under your own policy if it applies." : "The time is open again for others to book.",
+        null,
+        { badge: { label: "Cancelled", tone: "bad" } }
       );
       await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `Cancelled: ${service.name}, ${formatDate(booking.startAt, ownerTz)} ${formatTime(booking.startAt, ownerTz)}`, html, text });
     }
@@ -147,6 +155,8 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
         rows,
         { label: "Book another time", url: appUrl(`/${business.slug}`) },
         business.policyText?.trim() || "Thanks for letting us know.",
+        null,
+        { badge: { label: "Cancelled", tone: "bad" }, business }
       );
       await sendMail({ to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
     }
@@ -268,6 +278,11 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         ]
           .filter(Boolean)
           .join(" "),
+        null,
+        {
+          badge: moved ? { label: "Booking moved", tone: "info" } : pending ? { label: "Waiting for confirmation", tone: "warn" } : { label: "Booking confirmed", tone: "good" },
+          business,
+        },
       );
       await sendMail({
         to: client.email!,
@@ -306,6 +321,8 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         rows,
         { label: pending ? "Approve or decline" : "Open in CalBuz", url: appUrl(`/app?date=${formatDateKeyIn(booking.startAt, tz)}`) },
         moved ? "Clients can change their time within your policy (Settings → Cancellations and changes)." : "You get this email for each online booking.",
+        null,
+        { badge: moved ? { label: "Rescheduled", tone: "info" } : pending ? { label: "Needs your approval", tone: "warn" } : { label: "New booking", tone: "good" } }
       );
       const tag = moved ? "Rescheduled" : pending ? "Request" : "Booked";
       await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `${tag}: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`, html, text });
@@ -343,6 +360,8 @@ export async function sendPaymentClaimEmail(claimId: string): Promise<void> {
     rows,
     { label: "Check and confirm", url: appUrl("/app/bookings?view=payments") },
     "Check that the money is in your account before you confirm. CalBuz doesn't see or hold the payment.",
+    null,
+    { badge: { label: "Payment to check", tone: "warn" } }
   );
   try {
     await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `Payment to check: ${client.name}, ${amount}`, html, text });
@@ -443,6 +462,7 @@ async function sendReminderEmails(now: Date): Promise<number> {
       { label: "View, change or cancel", url: manageUrl(data.booking) },
       "Can't make it? Please cancel or change your time so someone else can book it.",
       send.message ? renderEmail(send.message, vars) : null,
+      { badge: { label: "Reminder", tone: "info" }, business: data.business }
     );
     try {
       await sendMail({
@@ -501,6 +521,7 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
       { label: "Book again", url: appUrl(`/${data.business.slug}`) },
       `You booked ${data.business.name} on CalBuz.`,
       message,
+      { badge: { label: "Thank you", tone: "info" }, business: data.business }
     );
     try {
       await sendMail({ to: data.client.email, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });

@@ -51,6 +51,7 @@ async function announceToTeam(ticket: SupportTicket, user: { name: string; email
       [`${categoryLabel(ticket.category)} · ${user.email}`, body],
       { label: "Answer in the admin console", url: appUrl(`/admin/support/${ticket.id}`) },
       "Reply in the admin console so the answer is saved with the request.",
+      isNew ? { label: "New support request", tone: "warn" } : { label: "Customer replied", tone: "warn" },
     ),
     user.email,
   );
@@ -93,6 +94,7 @@ export async function createTicket(
       ],
       { label: "View your request", url: appUrl(`/app/support/${ticket.id}`) },
       "You can add more details from the link above at any time.",
+      { label: `Request #${ticket.number} received`, tone: "good" },
     ),
     helloAddress(),
   );
@@ -161,6 +163,7 @@ export async function replyAsStaff(staffUserId: string, id: string, bodyRaw: str
       [body],
       { label: "Reply in CalBuz", url },
       `About your request #${data.ticket.number}. Replying in CalBuz keeps the whole conversation in one place.`,
+      { label: close ? "Request solved" : "New reply", tone: close ? "good" : "info" },
     ),
     helloAddress(),
   );
