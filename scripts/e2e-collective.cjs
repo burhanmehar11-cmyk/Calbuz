@@ -75,7 +75,7 @@ async function until(fn, timeout = 15000, every = 300) {
   /* ---------- Owner makes the panel collective, with Ana and Ben ---------- */
   await o.goto(`${BASE}/app/services/${panel.id}`);
   const pick = async (names) => {
-    for (const n of ["Ana", "Ben", "Cy"]) await o.locator(`input[name=staffIds][value="${people[n].id}"]`).setChecked(names.includes(n), { force: true });
+    for (const n of ["Ana", "Ben", "Cy"]) await o.locator(`input[name=staffIds][value="${people[n].id}"]`).evaluate((el, on) => (el.checked = on), names.includes(n));
     await o.getByRole("checkbox", { name: /Everyone selected hosts together/ }).check();
     await o.getByRole("button", { name: "Save changes" }).click();
   };
