@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { PLANS } from "@/lib/plans";
-import { choosePlan } from "./actions";
+import { choosePlan, openBillingPortal } from "./actions";
 
 type Plan = "pro" | "team";
 type Interval = "month" | "year";
@@ -97,6 +97,8 @@ export function PlanPicker({
 }) {
   const [interval, setCycle] = useState<Interval>(currentInterval ?? suggestedInterval ?? "month");
   const [error, setError] = useState<string | null>(null);
+  /** The saved card was declined: a Paddle transaction to replace it (null: the billing portal). */
+  const [fixCard, setFixCard] = useState<{ txn: string | null } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [, start] = useTransition();
 
@@ -117,11 +119,15 @@ export function PlanPicker({
     }
     if (live && !window.confirm(`Switch to ${name} (${interval === "year" ? "yearly" : "monthly"})? The difference is charged or credited now.`)) return;
     setError(null);
+    setFixCard(null);
     setBusy(plan);
     start(async () => {
       try {
         const r = await choosePlan(plan, interval);
-        if ("error" in r) setError("detail" in r && r.detail ? `${r.error} (Admin: ${r.detail})` : r.error);
+        if ("declined" in r) {
+          setError(r.error);
+          setFixCard({ txn: r.updateTransactionId });
+        } else if ("error" in r) setError("detail" in r && r.detail ? `${r.error} (Admin: ${r.detail})` : r.error);
         else if ("transactionId" in r) {
           if (paddle.mock) {
             // An API route, not a page: a full navigation.
@@ -146,6 +152,24 @@ export function PlanPicker({
         setBusy(null);
       }
     });
+  }
+
+  async function updateCard() {
+    if (!fixCard?.txn) return;
+    try {
+      const P = await loadPaddle(paddle.token, paddle.sandbox);
+      P.Checkout.open({
+        transactionId: fixCard.txn,
+        settings: {
+          displayMode: "overlay",
+          successUrl: `${window.location.origin}/app/settings/billing?card=updated`,
+          allowLogout: false,
+          theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+        },
+      });
+    } catch {
+      setError("Paddle couldn’t open. Check your connection and try again.");
+    }
   }
 
   return (
@@ -174,6 +198,19 @@ export function PlanPicker({
         <p role="alert" className="mt-4 text-center text-sm text-alert">
           {error}
         </p>
+      ) : null}
+      {fixCard ? (
+        <div className="mt-3 flex justify-center" data-testid="card-declined">
+          {fixCard.txn ? (
+            <button type="button" className="btn-primary btn-sm" onClick={updateCard}>
+              Update payment method
+            </button>
+          ) : (
+            <form action={openBillingPortal}>
+              <button className="btn-primary btn-sm">Update payment method</button>
+            </form>
+          )}
+        </div>
       ) : null}
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {(["pro", "team"] as const).map((plan) => {

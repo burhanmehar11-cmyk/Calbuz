@@ -302,6 +302,8 @@ export async function changeSubscription(subscriptionId: string, priceId: string
   if (billingMock()) {
     const sub = mockSubscriptions().get(subscriptionId);
     if (!sub) throw new PaddleError("Unknown mock subscription", 404);
+    // Tests: a declined saved card, as Paddle answers it.
+    if (process.env.BILLING_MOCK_DECLINE === "1") throw new PaddleError("Payment declined.", 400, "subscription_payment_declined");
     sub.priceId = priceId;
     return mockSubscriptionData(subscriptionId, sub, "active", false);
   }
@@ -309,6 +311,19 @@ export async function changeSubscription(subscriptionId: string, priceId: string
     items: [{ price_id: priceId, quantity: 1 }],
     proration_billing_mode: "prorated_immediately",
   });
+}
+
+/** Payment failures Paddle reports when a plan change can't be charged to the saved payment method. */
+export const DECLINE_CODES = new Set(["subscription_payment_declined", "subscription_update_when_past_due", "transaction_payment_method_change_failed"]);
+
+/**
+ * A Paddle transaction that, opened in Paddle.js, lets the customer replace the
+ * subscription's payment method. Null in mock mode (the portal stands in).
+ */
+export async function paymentMethodUpdate(subscriptionId: string): Promise<string | null> {
+  if (billingMock()) return null;
+  const t = await api<{ id: string }>("GET", `/subscriptions/${encodeURIComponent(subscriptionId)}/update-payment-method-transaction`);
+  return t.id;
 }
 
 export async function getSubscription(subscriptionId: string): Promise<PaddleSubscription> {

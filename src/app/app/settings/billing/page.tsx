@@ -69,6 +69,11 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
             : `Thank you! You’re on ${PLAN_NAME[business.plan]}.`}
         </p>
       ) : null}
+      {sp.card === "updated" ? (
+        <p role="status" className="rounded-[12px] border border-success/40 bg-success/10 p-3 text-sm font-semibold" data-testid="card-updated">
+          Your payment method is updated. You can switch plan now.
+        </p>
+      ) : null}
       {sp.portal === "failed" ? (
         <p role="alert" className="rounded-[12px] border border-alert/40 bg-alert/5 p-3 text-sm">
           The billing portal couldn’t open. Please try again, or use the link in your Paddle receipt email.

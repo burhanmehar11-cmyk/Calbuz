@@ -8,9 +8,11 @@ import {
   changeSubscription,
   createCheckout,
   customerSubscriptions,
+  DECLINE_CODES,
   describePriceProblem,
   ensureCustomer,
   PaddleError,
+  paymentMethodUpdate,
   planOfPrice,
   planPrices,
   PLAN_COLUMN,
@@ -136,7 +138,12 @@ export async function handlePaddleEvent(event: PaddleEvent): Promise<void> {
 }
 
 /** detail: what went wrong with Paddle, shown only to CalBuz's own admins. */
-export type CheckoutResult = { transactionId: string } | { changed: true } | { error: string; detail?: string | null };
+export type CheckoutResult =
+  | { transactionId: string }
+  | { changed: true }
+  | { error: string; detail?: string | null }
+  /** The saved card was declined: nothing changed. updateTransactionId opens Paddle's card form (null: use the portal). */
+  | { declined: true; error: string; updateTransactionId: string | null };
 
 /**
  * Starts buying a plan. A business with a live subscription moves to the new
@@ -155,9 +162,25 @@ export async function startPlanCheckout(business: Business, user: User, plan: Pa
   try {
     if (hasLiveSubscription(business)) {
       if (business.plan === PLAN_COLUMN[plan] && business.billingInterval === interval) return { error: "You’re already on this plan." };
-      const sub = await changeSubscription(business.paddleSubscriptionId!, price.priceId);
-      await applySubscription(sub, new Date());
-      return { changed: true };
+      try {
+        const sub = await changeSubscription(business.paddleSubscriptionId!, price.priceId);
+        await applySubscription(sub, new Date());
+        return { changed: true };
+      } catch (e) {
+        if (!(e instanceof PaddleError) || !DECLINE_CODES.has(e.code ?? "")) throw e;
+        console.warn("[billing] plan change declined", e.code);
+        let updateTransactionId: string | null = null;
+        try {
+          updateTransactionId = await paymentMethodUpdate(business.paddleSubscriptionId!);
+        } catch (u) {
+          console.error("[billing] payment method update unavailable", u instanceof PaddleError ? `${u.status} ${u.code}` : u);
+        }
+        return {
+          declined: true,
+          error: "Your card on file was declined, so your plan wasn’t changed and nothing was charged. Update your payment method, then switch again.",
+          updateTransactionId,
+        };
+      }
     }
     let customerId = business.paddleCustomerId;
     if (!customerId) {

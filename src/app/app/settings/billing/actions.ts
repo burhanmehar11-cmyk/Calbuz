@@ -18,6 +18,7 @@ export async function choosePlan(plan: string, interval: string): Promise<Checko
   if (!parsed.success) return { error: "Choose a plan." };
   const result = await startPlanCheckout(business, user, parsed.data.plan, parsed.data.interval);
   if ("changed" in result) refresh();
+  if ("declined" in result) return result;
   if ("error" in result) {
     // Paddle's own words help CalBuz's admins fix the setup; owners get the plain message.
     return adminEmails().has(user.email.toLowerCase()) && result.detail ? result : { error: result.error };
