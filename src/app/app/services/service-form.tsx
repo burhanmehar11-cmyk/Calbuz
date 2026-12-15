@@ -290,7 +290,7 @@ export function ServiceForm({
                 <input type="checkbox" name="redirectWithDetails" defaultChecked={initial.redirectWithDetails} className="mt-1 size-5 accent-brand" />
                 <span className="text-sm">
                   <span className="block font-semibold">Add booking details to the link</span>
-                  <span className="text-muted">booking_code, start, end, service, status, name and email, for your own tracking.</span>
+                  <span className="text-muted">Booking code, times, service, status and the client’s contact details, for your own tracking.</span>
                 </span>
               </label>
             ) : null}
