@@ -108,7 +108,7 @@ async function googleContext(browser, email) {
   const visitorCtx = await browser.newContext({ timezoneId: "Europe/London" });
   const v = await visitorCtx.newPage();
   await v.goto(`${BASE}/${slug}/consultation`);
-  const slot = v.locator("button", { hasText: /^\d{2}:\d{2}/ }).first();
+  const slot = v.locator("button", { hasText: /^\d{1,2}:\d{2}/ }).first();
   await slot.waitFor();
   await slot.click();
   await v.getByRole("button", { name: "Continue" }).click();
@@ -148,6 +148,14 @@ async function googleContext(browser, email) {
   const a = await admin.newPage();
   a.on("pageerror", (e) => errors.push("admin pageerror: " + e.message));
   await a.goto(BASE + "/admin/support");
+  const waitingCount = async () => Number((await sql`select count(*)::int n from support_tickets where status = 'open'`)[0].n);
+  const before = await waitingCount();
+  const badge = a.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: /^Support/ });
+  check(await seen(badge.getByLabel(`${before} waiting`)), `red count on Support shows ${before} waiting`);
+  check(
+    (await badge.locator("span.bg-alert").evaluate((el) => getComputedStyle(el).backgroundColor)) !== "rgba(0, 0, 0, 0)",
+    "count is on a red badge",
+  );
   const row = a.getByRole("link", { name: /Saturday times missing/ });
   check(await seen(row), "admin sees the request under Needs reply");
   await a.screenshot({ path: SHOTS + "/05-admin-list.png", fullPage: true });
@@ -157,6 +165,11 @@ async function googleContext(browser, email) {
   await a.getByLabel(/^Reply to Nadia Owner/).fill("Saturday is closed in your hours. Open it under Availability.");
   await a.getByRole("button", { name: "Send reply" }).click();
   check(await seen(a.getByText("Reply sent. The customer was emailed.")), "admin reply sent");
+  const after = before - 1;
+  check(
+    after ? await seen(badge.getByLabel(`${after} waiting`)) : !(await seen(badge.locator("span.bg-alert"), 1500)),
+    "count drops after the reply",
+  );
   check(await logged(new RegExp(`to=${email.replace(/[.+]/g, "\\$&")} subject="Re: #\\d+ Saturday times missing"`)), "customer emailed the reply");
   await a.screenshot({ path: SHOTS + "/06-admin-ticket.png", fullPage: true });
 

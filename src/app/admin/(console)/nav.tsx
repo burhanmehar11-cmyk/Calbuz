@@ -22,6 +22,8 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string;
+  /** Red count beside the label (e.g. support requests waiting for a reply). */
+  badge?: number;
 }
 export interface NavGroup {
   label: string;
@@ -66,6 +68,14 @@ export function AdminNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigat
                   >
                     <Icon size={18} aria-hidden />
                     {item.label}
+                    {item.badge ? (
+                      <span
+                        className="ml-auto inline-flex min-w-[22px] items-center justify-center rounded-full bg-alert px-1.5 text-[12px] font-bold leading-[22px] text-white"
+                        aria-label={`${item.badge} waiting`}
+                      >
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );
@@ -81,7 +91,10 @@ export function AdminNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigat
 export function MobileNav({ groups }: { groups: NavGroup[] }) {
   return (
     <details className="group lg:hidden">
-      <summary className="btn-secondary btn-sm cursor-pointer list-none">Menu</summary>
+      <summary className="btn-secondary btn-sm cursor-pointer list-none">
+        Menu
+        {groups.some((g) => g.items.some((i) => i.badge)) ? <span className="size-2 rounded-full bg-alert" aria-label="Something is waiting" /> : null}
+      </summary>
       <div className="absolute inset-x-0 top-full z-40 max-h-[75vh] overflow-y-auto border-b border-line bg-surface p-4 shadow-lg">
         <AdminNav groups={groups} />
       </div>

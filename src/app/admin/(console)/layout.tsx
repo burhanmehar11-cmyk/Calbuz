@@ -4,11 +4,13 @@ import Link from "next/link";
 import { LogOut, Search } from "lucide-react";
 import { logout } from "@/app/(auth)/actions";
 import { Logo } from "@/components/logo";
+import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { initials } from "@/lib/initials";
 import { ROLE_LABELS, roleCan, type Permission } from "@/lib/staff-roles";
 import { currentEnvironment } from "@/server/activity";
 import { requireStaff } from "@/server/staff";
+import { openTicketCount } from "@/server/support";
 import { AdminNav, MobileNav, type NavGroup } from "./nav";
 import { adminSearch } from "./search-action";
 
@@ -49,11 +51,12 @@ const NAV: { label: string; items: { href: string; label: string; icon: string; 
 
 async function navFor(): Promise<{ groups: NavGroup[]; name: string; role: string }> {
   const ctx = await requireStaff("overview.view", "admin.layout");
+  const waiting = roleCan(ctx.staff.role, "support.reply") ? await openTicketCount() : 0;
   const groups = NAV.map((g) => ({
     label: g.label,
     items: g.items
       .filter((i) => roleCan(ctx.staff.role, i.permission))
-      .map(({ href, label, icon }) => ({ href, label, icon })),
+      .map(({ href, label, icon }) => ({ href, label, icon, badge: href === "/admin/support" ? waiting : undefined })),
   })).filter((g) => g.items.length > 0);
   return { groups, name: ctx.user.name, role: ROLE_LABELS[ctx.staff.role] };
 }
@@ -62,6 +65,7 @@ async function Sidebar() {
   const { groups, name, role } = await navFor();
   return (
     <>
+      <RefreshOnFocus />
       <div className="-mx-4 flex-1 overflow-y-auto px-4">
         <AdminNav groups={groups} />
       </div>
