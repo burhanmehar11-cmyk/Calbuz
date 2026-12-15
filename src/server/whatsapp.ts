@@ -114,9 +114,15 @@ export async function sendTemplate(msg: TemplateMessage, own?: Sender | null): P
   } catch {
     return { ok: false, retryable: true, code: "network" };
   }
-  const json = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { code?: number } } | null;
+  const json = (await res.json().catch(() => null)) as {
+    messages?: { id: string }[];
+    error?: { code?: number; error_subcode?: number; message?: string; error_data?: { details?: string } };
+  } | null;
   if (res.ok && json?.messages?.[0]?.id) return { ok: true, provider: own ? "own" : "cloud", id: json.messages[0].id };
-  const code = json?.error?.code ? `wa_${json.error.code}` : `http_${res.status}`;
+  const err = json?.error;
+  const code = err?.code ? `wa_${err.code}${err.error_subcode ? `_${err.error_subcode}` : ""}` : `http_${res.status}`;
+  // Meta's own explanation, for the server log. It names the template or ids, never the recipient.
+  console.warn(`[whatsapp] ${templateName(msg.kind)} rejected: ${code} ${err?.message ?? ""} ${err?.error_data?.details ?? ""}`.trim());
   // Rate limits and server errors are worth retrying; template or number problems are not.
   const retryable = res.status === 429 || res.status >= 500 || json?.error?.code === 130429 || json?.error?.code === 131016;
   return { ok: false, retryable, code };
