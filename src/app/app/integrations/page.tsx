@@ -2,7 +2,7 @@ import { enabledConnections, hasPro, hasTeam, upgradeUrl } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Calendar, Code2, CreditCard, HandCoins, Mail, Trash2, Video, Wallet, type LucideIcon } from "lucide-react";
+import { Calendar, Code2, Contact, CreditCard, HandCoins, Mail, MailPlus, MessagesSquare, Trash2, Video, Wallet, type LucideIcon } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { requireBusiness } from "@/server/auth";
@@ -21,6 +21,7 @@ import { disconnect, removePaymentMethod } from "./actions";
 import { AddPaymentMethod } from "./payment-methods";
 import { signupSetup } from "@/server/whatsapp-connect";
 import { WhatsAppConnect } from "./whatsapp-connect";
+import { KeyedAppForm } from "./keyed-app-form";
 import { refreshWhatsApp } from "./actions";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -39,6 +40,8 @@ type App = {
   stripe?: boolean;
   /** The business's own number, connected with Meta's Embedded Signup. */
   whatsappOwn?: boolean;
+  /** Connected by pasting a webhook URL or API key. */
+  keyed?: "team_chat" | "hubspot" | "mailchimp";
   /** Why it can't be used, shown under the description. */
   note?: string;
 };
@@ -66,7 +69,11 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
     if (mine.length) return "on";
     return missingSetup(PROVIDERS[p]).length ? "unavailable" : "setup";
   };
-  const names: Record<string, string> = { stripe: "Stripe", whatsapp: "WhatsApp Business" };
+  const names: Record<string, string> = { stripe: "Stripe", whatsapp: "WhatsApp Business", team_chat: "Team chat", hubspot: "HubSpot", mailchimp: "Mailchimp" };
+  const keyedStatus = (p: "team_chat" | "hubspot" | "mailchimp"): App["status"] => {
+    const c = conns.find((x) => x.provider === p);
+    return c ? (c.lastError ? "broken" : "on") : "setup";
+  };
   for (const p of Object.values(PROVIDERS)) names[p.slug] = p.name;
   const flashSlug = [sp.connected, sp.provider, sp.pending].find((v): v is string => typeof v === "string" && v in names);
   const flashProvider = flashSlug ? { name: names[flashSlug] } : undefined;
@@ -119,6 +126,40 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           status: emailOn ? "on" : "setup",
           href: "/app/settings/messages",
           action: hasPro(business) ? "Messages" : "Custom messages · Pro",
+        },
+      ],
+    },
+    {
+      title: "Team chat",
+      apps: [
+        {
+          name: "Slack, Teams or Google Chat",
+          body: "Post a message to a channel for every new, moved or cancelled booking, with a link to it in CalBuz.",
+          icon: MessagesSquare,
+          tint: "bg-[#f4ede8] text-[#4a154b]",
+          status: keyedStatus("team_chat"),
+          keyed: "team_chat",
+        },
+      ],
+    },
+    {
+      title: "CRM and email marketing",
+      apps: [
+        {
+          name: "HubSpot",
+          body: "Each client with an email becomes a HubSpot contact, and each visit a meeting on their record, updated when it moves or is cancelled.",
+          icon: Contact,
+          tint: "bg-[#fff1ec] text-[#ff7a59]",
+          status: keyedStatus("hubspot"),
+          keyed: "hubspot",
+        },
+        {
+          name: "Mailchimp",
+          body: "Clients with an email join your Mailchimp audience, tagged CalBuz and with the service they booked. They're added as clients, not as marketing subscribers.",
+          icon: MailPlus,
+          tint: "bg-[#fff8db] text-[#241c15]",
+          status: keyedStatus("mailchimp"),
+          keyed: "mailchimp",
         },
       ],
     },
@@ -266,6 +307,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                 {a.provider ? <ProviderControls limited={limited} provider={a.provider} conns={conns} team={team} /> : null}
                 {a.stripe ? <StripeControls conn={stripeConn} /> : null}
                 {a.whatsappOwn ? <WhatsAppControls conn={waConn} setup={waSetup} /> : null}
+                {a.keyed ? <KeyedControls app={a.keyed} conn={conns.find((c) => c.provider === a.keyed)} /> : null}
               </li>
             ))}
           </ul>
@@ -386,6 +428,50 @@ function ProviderControls({
         </a>
       ) : null}
     </div>
+  );
+}
+
+const KEYED_FORMS = {
+  team_chat: {
+    label: "Connect channel",
+    fields: [{ name: "url", label: "Incoming webhook URL", placeholder: "https://hooks.slack.com/services/…", secret: true }],
+    help: "Slack: create an Incoming Webhook for the channel. Teams: add the workflow “Post to a channel when a webhook request is received”. Google Chat: Apps & integrations → Webhooks.",
+  },
+  hubspot: {
+    label: "Connect HubSpot",
+    fields: [{ name: "token", label: "HubSpot private app token", placeholder: "pat-…", secret: true }],
+    help: "In HubSpot: Settings → Integrations → Private apps → Create, with the contacts read and write scopes. Free HubSpot works.",
+  },
+  mailchimp: {
+    label: "Connect Mailchimp",
+    fields: [
+      { name: "token", label: "Mailchimp API key", placeholder: "…-us21", secret: true },
+      { name: "listId", label: "Mailchimp audience ID", placeholder: "a1b2c3d4e5" },
+    ],
+    help: "In Mailchimp: Profile → Extras → API keys, and Audience → Settings for the audience ID. Free Mailchimp works.",
+  },
+} as const;
+
+function KeyedControls({ app, conn }: { app: "team_chat" | "hubspot" | "mailchimp"; conn: Awaited<ReturnType<typeof connectionsFor>>[number] | undefined }) {
+  const form = KEYED_FORMS[app];
+  if (conn) {
+    return (
+      <div className="mt-4 space-y-2 text-sm" data-testid={`app-${app}`}>
+        <p className="font-semibold text-ink">{conn.accountLabel}</p>
+        {conn.lastError ? <p className="text-alert">The last update didn&apos;t go through ({conn.lastError}). Check the key or URL and connect again.</p> : null}
+        <form action={disconnect.bind(null, conn.id)}>
+          <ConfirmButton message={`Disconnect ${conn.accountLabel}?`} className="btn-ghost btn-sm text-muted hover:text-alert">
+            Disconnect
+          </ConfirmButton>
+        </form>
+      </div>
+    );
+  }
+  return (
+    <>
+      <KeyedAppForm app={app} fields={[...form.fields]} label={form.label} />
+      <p className="mt-2 text-xs text-muted">{form.help}</p>
+    </>
   );
 }
 

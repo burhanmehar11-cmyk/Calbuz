@@ -11,6 +11,7 @@ import { requireBusiness } from "@/server/auth";
 import { revoke } from "@/server/integrations/oauth";
 import { addMethod, removeMethod } from "@/server/payments/manual";
 import { completeSignup, refreshTemplateStatus, unsubscribeWhatsApp } from "@/server/whatsapp-connect";
+import { connectKeyedApp, type KeyedApp } from "@/server/integrations/apps";
 
 const settingsSchema = z.object({
   id: z.uuid(),
@@ -114,4 +115,27 @@ export async function refreshWhatsApp(): Promise<void> {
   const { business } = await requireBusiness();
   await refreshTemplateStatus(business.id);
   refresh();
+}
+
+/* ---------- Apps connected with a pasted URL or key ---------- */
+
+export async function connectApp(app: KeyedApp, _: unknown, fd: FormData): Promise<{ error?: string; ok?: string }> {
+  const { business } = await requireBusiness();
+  if (!hasPro(business)) return { error: "This integration needs Pro or Team." };
+  if (app !== "team_chat" && app !== "hubspot" && app !== "mailchimp") return { error: "Unknown app." };
+  const str = (k: string) => (typeof fd.get(k) === "string" ? String(fd.get(k)).slice(0, 2000) : "");
+  const result = await connectKeyedApp(business.id, app, { url: str("url"), token: str("token"), listId: str("listId") });
+  if (result.ok) {
+    await recordEventSafe({
+      key: "integration.connected",
+      category: "customer",
+      businessId: business.id,
+      actor: { type: "user", id: business.ownerId },
+      channel: "web",
+      result: "ok",
+      metadata: { provider: app },
+    });
+    refresh();
+  }
+  return result;
 }

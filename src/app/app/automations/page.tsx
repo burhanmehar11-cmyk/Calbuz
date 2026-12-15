@@ -107,9 +107,9 @@ async function Automations() {
             />
           </section>
           <section className="card space-y-3 p-5" data-testid="webhooks">
-            <Heading icon={Webhook} title="Zapier and Make">
-              Send each new, moved or cancelled booking to a Zapier Catch Hook or Make webhook, then update a sheet, a CRM or
-              your team chat. Appointment IDs, times and status are sent; client contact details are not.
+            <Heading icon={Webhook} title="Zapier, Make, n8n and Pipedream">
+              Send each new, moved or cancelled booking to a Zapier Catch Hook, Make, n8n Cloud or Pipedream webhook, then
+              update a sheet, a CRM or your team chat. Appointment IDs, times and status are sent; client contact details are not.
             </Heading>
             <p className="text-sm text-muted">
               {b.webhookUrl ? "A webhook is connected. " : ""}Each save replaces your signing secret.

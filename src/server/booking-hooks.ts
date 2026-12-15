@@ -6,13 +6,14 @@ import { notifyBooking } from "./automation";
 import { sendBookingEmails, sendClientCancelledEmails } from "./email";
 import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
+import { syncKeyedApps, type BookingChange } from "./integrations/apps";
 
 /**
  * After a booking is saved or confirmed (online, desk, approval): calendar
  * events and the Zoom/Meet link first, so the confirmation email carries the
  * link, then the emails. Each part retries from the reminders job.
  */
-export async function afterBookingSaved(bookingId: string) {
+export async function afterBookingSaved(bookingId: string, change?: BookingChange) {
   try {
     await scheduleAppointmentReminder(bookingId);
   } catch (err) {
@@ -29,6 +30,16 @@ export async function afterBookingSaved(bookingId: string) {
     console.error("[email] confirmation failed", bookingId, err);
   }
   await notifyBooking(bookingId);
+  await appsSafe(bookingId, change);
+}
+
+/** Slack/Teams/Google Chat, HubSpot and Mailchimp: never let them hold up the rest. */
+async function appsSafe(bookingId: string, change?: BookingChange) {
+  try {
+    await syncKeyedApps(bookingId, change);
+  } catch (err) {
+    console.error("[apps] sync failed", bookingId, err);
+  }
 }
 
 /** After a cancellation: take it out of connected calendars and delete its Zoom meeting. */
@@ -39,6 +50,7 @@ export async function afterBookingCancelled(bookingId: string) {
     console.error("[integrations] cancel sync failed", bookingId, err);
   }
   await notifyBooking(bookingId);
+  await appsSafe(bookingId, "cancelled");
 }
 
 /** A client cancelled: as above, plus the emails to the owner and the client. */
@@ -79,5 +91,5 @@ export async function afterBookingRescheduled(bookingId: string) {
   } catch (err) {
     console.error("[reminders] reschedule reset failed", bookingId, err);
   }
-  await afterBookingSaved(bookingId);
+  await afterBookingSaved(bookingId, "rescheduled");
 }

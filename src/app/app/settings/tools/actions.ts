@@ -89,7 +89,7 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
       break;
     case "hook": {
       const url = webhookTarget(String(fd.get("url")));
-      if (!url) return { error: "Use a Zapier Catch Hook or Make EU/US webhook URL." };
+      if (!url) return { error: "Use a Zapier Catch Hook, Make, n8n Cloud or Pipedream webhook URL." };
       if (!sealingConfigured()) return { error: "Webhook encryption needs to be configured first." };
       const secret = randomToken(32);
       await save({ webhookUrl: seal(url.href), webhookSecret: seal(secret) });

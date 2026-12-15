@@ -698,6 +698,9 @@ export const integrationProviderEnum = pgEnum("integration_provider", [
   "stripe",
   "paypal",
   "whatsapp",
+  "team_chat",
+  "hubspot",
+  "mailchimp",
 ]);
 
 /**
@@ -749,6 +752,10 @@ export interface IntegrationSettings {
   onBizApp?: boolean;
   /** WhatsApp: CalBuz template name → review status on the business's account. */
   templates?: Record<string, string>;
+  /** Team chat: which app the incoming webhook belongs to. */
+  chat?: "slack" | "teams" | "google_chat";
+  /** Mailchimp: the audience (list) new clients are added to. */
+  listId?: string;
 }
 
 export const pollStatusEnum = pgEnum("poll_status", ["open", "booked", "closed"]);
@@ -832,6 +839,22 @@ export const bookingEmailSends = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.bookingId, t.kind] })],
+);
+
+/** A record a CRM made for a booking (a HubSpot meeting), so later changes update it. */
+export const bookingCrmRecords = pgTable(
+  "booking_crm_records",
+  {
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => integrationConnections.id, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId, t.connectionId] })],
 );
 
 /** A calendar event made for a booking, so a cancellation can remove it. */

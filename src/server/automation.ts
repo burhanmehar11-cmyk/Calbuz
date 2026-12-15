@@ -13,6 +13,8 @@ export function webhookTarget(raw: string) {
     if (u.protocol !== "https:" || u.port || u.username || u.password || u.hash || u.search) return null;
     if (u.hostname === "hooks.zapier.com" && /^\/hooks\/catch\/\d+\/[a-z0-9_-]+\/?$/i.test(u.pathname)) return u;
     if (/^hook\.(eu|us)\d+\.make\.com$/.test(u.hostname) && /^\/[a-z0-9_-]+$/i.test(u.pathname)) return u;
+    if (/^[a-z0-9]+\.m\.pipedream\.net$/.test(u.hostname) && (u.pathname === "/" || u.pathname === "")) return u;
+    if (/^[a-z0-9-]+\.app\.n8n\.cloud$/.test(u.hostname) && /^\/webhook(-test)?\/[a-z0-9-]+$/i.test(u.pathname)) return u;
   } catch {}
   return null;
 }
