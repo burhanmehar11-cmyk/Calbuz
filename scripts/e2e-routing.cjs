@@ -33,9 +33,9 @@ const seen = (loc, timeout = 8000) => loc.first().waitFor({ timeout }).then(() =
     insert into businesses (plan, owner_id, slug, name, timezone, country, currency, contact_mode, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days)
     values ('business', ${user.id}, ${slug}, 'Rae Consulting', 'UTC', 'GB', 'GBP', 'email', 0, 30, false, 30) returning id`;
   for (let d = 0; d < 7; d++) await sql`insert into weekly_hours (business_id, weekday, start_minute, end_minute) values (${biz.id}, ${d}, 0, 1440)`;
-  const [intro] = await sql`insert into services (business_id, slug, name, kind, duration_minutes, sort_order) values (${biz.id}, 'intro', 'Intro call', 'one_on_one', 15, 0) returning id`;
-  const [deep] = await sql`insert into services (business_id, slug, name, kind, duration_minutes, sort_order) values (${biz.id}, 'deep', 'Deep dive', 'one_on_one', 60, 1) returning id`;
-  const [ana] = await sql`insert into staff (business_id, name, sort_order) values (${biz.id}, 'Ana Ruiz', 0) returning id`;
+  await sql`insert into services (business_id, slug, name, kind, duration_minutes, sort_order) values (${biz.id}, 'intro', 'Intro call', 'one_on_one', 15, 0) returning id`;
+  await sql`insert into services (business_id, slug, name, kind, duration_minutes, sort_order) values (${biz.id}, 'deep', 'Deep dive', 'one_on_one', 60, 1) returning id`;
+  await sql`insert into staff (business_id, name, sort_order) values (${biz.id}, 'Ana Ruiz', 0) returning id`;
   const [tom] = await sql`insert into staff (business_id, name, sort_order) values (${biz.id}, 'Tom Reyes', 1) returning id`;
     const token = crypto.randomBytes(32).toString("base64url");
   await sql`insert into sessions (id, user_id, expires_at, auth_method)
