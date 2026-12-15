@@ -1,0 +1,1 @@
+ALTER TABLE "businesses" ADD COLUMN "meta_pixel_id" text;

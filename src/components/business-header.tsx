@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { Business } from "@/db/schema";
 import { hasPro } from "@/lib/access";
 import { GoogleTag, type Conversion } from "./google-tag";
+import { MetaPixel } from "./meta-pixel";
 
 export function BusinessAvatar({ name, logoId, size = 56 }: { name: string; logoId?: string | null; size?: number }) {
   if (logoId) return (
@@ -38,9 +39,15 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
   );
 }
 
-/** A public booking page: the business's colour, and its Google tag (Pro). */
+/** A public booking page: the business's colour, and its Google tag and Meta Pixel (Pro). */
 export function Brand({ business, children, conversion }: { business: Business; children: React.ReactNode; conversion?: Conversion | null }) {
-  const tag = hasPro(business) && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} conversion={conversion} /> : null;
+  const pro = hasPro(business);
+  const tag = (
+    <>
+      {pro && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} conversion={conversion} /> : null}
+      {pro && business.metaPixelId ? <MetaPixel id={business.metaPixelId} conversion={conversion} /> : null}
+    </>
+  );
   if (!business.brandColor) return <>{tag}{children}</>;
   const color = business.brandColor;
   return <div style={{

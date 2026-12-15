@@ -63,3 +63,10 @@ export function redirectTarget(base: string, withDetails: boolean, d: RedirectDe
   }
   return url.toString();
 }
+
+/** A Meta Pixel ID: 10 to 20 digits. Empty turns it off. */
+export function normalizePixelId(raw: string): string | null | "invalid" {
+  const value = raw.replace(/\s/g, "");
+  if (!value) return null;
+  return /^\d{10,20}$/.test(value) ? value : "invalid";
+}

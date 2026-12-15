@@ -218,6 +218,8 @@ export const businesses = pgTable("businesses", {
   policyText: text("policy_text"),
   /** Pro: Google Analytics / Google Ads tag (G-… or AW-…) on the public booking pages. */
   gaMeasurementId: text("ga_measurement_id"),
+  /** The business's Meta (Facebook) Pixel on its booking pages (Pro): digits only. */
+  metaPixelId: text("meta_pixel_id"),
   /** Email reminders before each booking (see src/lib/email-reminders.ts). Custom text and more than one need Pro. */
   emailReminders: jsonb("email_reminders").$type<EmailReminder[]>().notNull().default([{ minutesBefore: 1440 }]),
   /** Pro: a thank-you email after the visit; null = off. */

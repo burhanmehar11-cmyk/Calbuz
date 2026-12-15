@@ -176,6 +176,13 @@
       "when": 1797336558636,
       "tag": "0024_whatsapp_connect",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797346417184,
+      "tag": "0025_meta_pixel",
+      "breakpoints": true
     }
   ]
 }

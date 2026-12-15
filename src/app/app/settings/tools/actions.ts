@@ -13,7 +13,7 @@ import { senderStatus } from "@/server/whatsapp";
 import { businessSender } from "@/server/whatsapp-connect";
 import { webhookTarget } from "@/server/automation";
 import { COLORS } from "./colors";
-import { normalizeGaId } from "@/lib/after-booking";
+import { normalizeGaId, normalizePixelId } from "@/lib/after-booking";
 
 export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: string; ok?: string; secret?: string }> {
   const { business } = await requireBusiness();
@@ -69,6 +69,12 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
       if (id === "invalid") return { error: "Enter a Google tag ID that starts with G- or AW-." };
       await save({ gaMeasurementId: id });
       return { ok: id ? "Google Analytics is on for your booking pages." : "Google Analytics is off." };
+    }
+    case "pixel": {
+      const id = normalizePixelId(String(fd.get("pixelId") ?? ""));
+      if (id === "invalid") return { error: "Enter your Meta Pixel ID: the 15 or 16 digit number from Events Manager." };
+      await save({ metaPixelId: id });
+      return { ok: id ? "Meta Pixel is on for your booking pages." : "Meta Pixel is off." };
     }
     case "remove-domain":
       await save({ customDomain: null });

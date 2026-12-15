@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleTag, normalizeGaId, normalizeRedirectUrl, redirectTarget } from "./after-booking";
+import { googleTag, normalizeGaId, normalizePixelId, normalizeRedirectUrl, redirectTarget } from "./after-booking";
 
 describe("normalizeGaId", () => {
   it("accepts GA4 and Ads tags", () => {
@@ -48,5 +48,14 @@ describe("redirectTarget", () => {
     expect(url.searchParams.get("start")).toBe("2026-12-20T10:00:00.000Z");
     expect(url.searchParams.get("name")).toBe("Sara");
     expect(url.searchParams.has("email")).toBe(false);
+  });
+});
+
+describe("normalizePixelId", () => {
+  it("accepts a pixel ID with spaces", () => expect(normalizePixelId(" 1234 5678 9012 345 ")).toBe("123456789012345"));
+  it("turns it off when empty", () => expect(normalizePixelId("  ")).toBeNull());
+  it("refuses anything else", () => {
+    expect(normalizePixelId("fbq('init')")).toBe("invalid");
+    expect(normalizePixelId("12345")).toBe("invalid");
   });
 });

@@ -89,6 +89,25 @@ async function Tools() {
           />
         </ToolForm>
       </section>
+      <section className="card space-y-3 p-5" data-testid="pixel-settings">
+        <h2>Meta Pixel (Facebook and Instagram ads)</h2>
+        <p>
+          Add your Meta Pixel to your booking pages. CalBuz sends a <code>PageView</code> for each page and{" "}
+          <code>Schedule</code> and <code>Lead</code> events when someone books, with the price but never the client&apos;s
+          details. Mention Meta in your own privacy notice.
+        </p>
+        <ToolForm tool="pixel" label="Save pixel">
+          <input
+            className="field"
+            name="pixelId"
+            aria-label="Meta Pixel ID"
+            inputMode="numeric"
+            maxLength={24}
+            defaultValue={b.metaPixelId ?? ""}
+            placeholder="123456789012345"
+          />
+        </ToolForm>
+      </section>
       <section className="card space-y-3 p-5">
         <h2>Booking domain</h2>
         <p>For book.example.com add a DNS TXT record at _calbuz.book.example.com with this value.</p>

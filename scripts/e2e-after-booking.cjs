@@ -131,6 +131,16 @@ async function until(fn, timeout = 15000, every = 300) {
   await ga.getByRole("button", { name: "Save tag" }).click();
   const tagged = await until(async () => (await sql`select ga_measurement_id from businesses where id = ${biz.id}`)[0].ga_measurement_id === "G-TEST12345");
   check(tagged, "Google tag saved in upper case");
+  const px = o.getByTestId("pixel-settings");
+  await px.getByLabel("Meta Pixel ID").fill("fbq('init')");
+  await px.getByRole("button", { name: "Save pixel" }).click();
+  check(await seen(px.getByText(/Enter your Meta Pixel ID/)), "a pasted snippet instead of a pixel ID is refused");
+  await px.getByLabel("Meta Pixel ID").fill(" 1234 5678 9012 345 ");
+  await px.getByRole("button", { name: "Save pixel" }).click();
+  check(
+    await until(async () => (await sql`select meta_pixel_id from businesses where id = ${biz.id}`)[0].meta_pixel_id === "123456789012345"),
+    "Meta Pixel ID saved without spaces",
+  );
   await o.screenshot({ path: `${SHOTS}/01-tools.png`, fullPage: true });
 
   /* ---------- A client books: tag, conversion, then the thank-you page ---------- */
@@ -140,6 +150,10 @@ async function until(fn, timeout = 15000, every = 300) {
     await cctx.route("https://www.googletagmanager.com/**", (r) => {
       tags.push(r.request().url());
       return r.fulfill({ contentType: "text/javascript", body: "/* gtag stub */" });
+    });
+    await cctx.route("https://connect.facebook.net/**", (r) => {
+      tags.push(r.request().url());
+      return r.fulfill({ contentType: "text/javascript", body: "/* fbevents stub */" });
     });
     await cctx.route("https://thanks.example.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>Thanks!</h1>" }));
     const c = await cctx.newPage();
@@ -169,6 +183,11 @@ async function until(fn, timeout = 15000, every = 300) {
   check(events.some((e) => e[0] === "config" && e[1] === "G-TEST12345"), "the page configures the business's tag");
   check(!!lead && lead[2].value === 25 && lead[2].currency === "GBP", "a generate_lead conversion with the price is sent");
   check(one.tags.some((u) => u.includes("id=G-TEST12345")), "gtag.js loads with the business's ID");
+  const fb = await one.c.evaluate(() => (window.fbq?.queue || []).map((a) => JSON.parse(JSON.stringify(Array.from(a)))));
+  check(fb.some((e) => e[0] === "init" && e[1] === "123456789012345") && fb.some((e) => e[0] === "track" && e[1] === "PageView"), "the Meta Pixel starts with the business's ID");
+  const sched = fb.find((e) => e[0] === "track" && e[1] === "Schedule");
+  check(!!sched && sched[2].value === 25 && sched[2].currency === "GBP" && fb.some((e) => e[1] === "Lead"), "Schedule and Lead events with the price are sent");
+  check(!JSON.stringify(fb).includes(MAIL) && !JSON.stringify(fb).includes("Ada"), "no client details go to Meta");
   await one.c.screenshot({ path: `${SHOTS}/02-confirmation.png` });
   await one.c.waitForURL("https://thanks.example.com/**", { timeout: 10000 }).catch(() => {});
   const landed = new URL(one.c.url());
