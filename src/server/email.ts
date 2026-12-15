@@ -49,6 +49,8 @@ interface Mail {
   html: string;
   replyTo?: string;
   ics?: { filename: string; content: string; method?: "PUBLISH" | "CANCEL" };
+  /** One-click unsubscribe (RFC 8058) for product announcements. */
+  unsubscribe?: { url: string; post: string };
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
@@ -65,6 +67,9 @@ export async function sendMail(mail: Mail): Promise<void> {
     subject: mail.subject,
     text: mail.text,
     html: mail.html,
+    headers: mail.unsubscribe
+      ? { "List-Unsubscribe": `<${mail.unsubscribe.post}>, <${mail.unsubscribe.url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+      : undefined,
     attachments: mail.ics
       ? [{ filename: mail.ics.filename, content: mail.ics.content, contentType: "text/calendar; charset=utf-8" }]
       : undefined,

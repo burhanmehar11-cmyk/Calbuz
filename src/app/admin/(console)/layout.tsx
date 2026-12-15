@@ -43,6 +43,7 @@ const NAV: { label: string; items: { href: string; label: string; icon: string; 
       { href: "/admin/activity", label: "Activity", icon: "activity", permission: "activity.view" },
       { href: "/admin/networks", label: "Shared IPs", icon: "networks", permission: "networks.view" },
       { href: "/admin/health", label: "System health", icon: "health", permission: "health.view" },
+      { href: "/admin/announcements", label: "Announcements", icon: "announcements", permission: "settings.manage" },
       { href: "/admin/reports", label: "Reports", icon: "reports", permission: "overview.view" },
       { href: "/admin/settings", label: "Settings", icon: "settings", permission: "settings.manage" },
     ],

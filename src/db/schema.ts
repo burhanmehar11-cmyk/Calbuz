@@ -111,8 +111,28 @@ export const users = pgTable("users", {
   /** Set when the dashboard tour was finished or skipped; null shows it once. */
   tourDoneAt: timestamp("tour_done_at", { withTimezone: true }),
   welcomeEmailAt: timestamp("welcome_email_at", { withTimezone: true }),
+  /** CalBuz product news by email (new features). Account and booking emails don't depend on it. */
+  productEmails: boolean("product_emails").notNull().default(true),
+  /** Unguessable id for the unsubscribe link in product emails. */
+  emailToken: uuid("email_token").notNull().defaultRandom().unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** One row per account per announcement, so sending again never repeats anyone. */
+export const announcementDeliveries = pgTable(
+  "announcement_deliveries",
+  {
+    announcementKey: text("announcement_key").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    /** Why no email went: "opted_out", or the send error. */
+    skipped: text("skipped"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementKey, t.userId] })],
+);
 
 // Successful account sign-ins only. Kept separately from the append-only activity log for expiry.
 export const signInIps = pgTable("sign_in_ips", {

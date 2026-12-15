@@ -24,6 +24,8 @@ export interface ShellInput {
   note?: string | null;
   /** Under the card. */
   footer: string;
+  /** Product announcements: a link to stop them. */
+  unsubscribeUrl?: string | null;
 }
 
 const C = {
@@ -120,7 +122,7 @@ ${note}
 <tr><td align="center" style="padding:26px 24px 0">
 <a href="${esc(i.origin)}" style="text-decoration:none"><img src="${mark}" width="84" alt="CalBuz" style="display:block;border:0;width:84px;height:auto;opacity:0.85;color:${C.brand};font-size:15px;font-weight:bold"></a>
 <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:${C.muted}">${esc(i.footer)}</p>
-<p style="margin:6px 0 0;font-size:12px;color:${C.muted}"><a href="${esc(i.origin)}/help" style="color:${C.muted};text-decoration:underline">Help centre</a> &nbsp;·&nbsp; <a href="${esc(i.origin)}/privacy" style="color:${C.muted};text-decoration:underline">Privacy</a></p>
+<p style="margin:6px 0 0;font-size:12px;color:${C.muted}"><a href="${esc(i.origin)}/help" style="color:${C.muted};text-decoration:underline">Help centre</a> &nbsp;·&nbsp; <a href="${esc(i.origin)}/privacy" style="color:${C.muted};text-decoration:underline">Privacy</a>${i.unsubscribeUrl ? ` &nbsp;·&nbsp; <a href="${esc(i.unsubscribeUrl)}" style="color:${C.muted};text-decoration:underline">Unsubscribe</a>` : ""}</p>
 </td></tr>
 </table>
 </td></tr></table>
@@ -139,6 +141,7 @@ ${note}
     "",
     "—",
     i.footer,
+    i.unsubscribeUrl ? `Unsubscribe: ${i.unsubscribeUrl}` : null,
     "CalBuz · " + i.origin,
   ]
     .filter((l) => l !== null)

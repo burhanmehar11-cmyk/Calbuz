@@ -18,6 +18,7 @@ import {
   Sun,
   Vote,
   type LucideIcon,
+  Sparkles,
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/menu";
 import { applyTheme } from "@/lib/theme";
@@ -41,6 +42,7 @@ const ICON: Record<string, LucideIcon> = {
   "booking.paid": CreditCard,
   "poll.vote": Vote,
   "support.reply": MessageSquareReply,
+  announcement: Sparkles,
 };
 
 function ago(iso: string, now: number) {

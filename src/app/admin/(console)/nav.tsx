@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  Megaphone,
   BarChart3,
   CalendarDays,
   CreditCard,
@@ -43,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
   health: MonitorCheck,
   reports: BarChart3,
   settings: Settings,
+  announcements: Megaphone,
 };
 
 export function AdminNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
