@@ -19,6 +19,7 @@ import {
   Ticket,
   Users,
   UsersRound,
+  Vote,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
       { href: "/app", label: "Today", icon: Home, match: (p) => p === "/app" },
       { href: "/app/services", label: "Scheduling", icon: Link2 },
       { href: "/app/bookings", label: "Bookings", icon: CalendarCheck },
+      { href: "/app/polls", label: "Meeting polls", icon: Vote },
       { href: "/app/queue", label: "Clinic queue", icon: Ticket },
       { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/app/settings/hours", label: "Availability", icon: Clock },

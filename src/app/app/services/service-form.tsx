@@ -17,6 +17,7 @@ export interface ServiceFormValues {
   kind: "one_on_one" | "group" | "package";
   sessionsCount: number;
   allowRecurring: boolean;
+  collective: boolean;
   couponCode: string;
   couponPercent: string;
   durationMinutes: number;
@@ -349,6 +350,17 @@ export function ServiceForm({
                   </label>
                 ))}
               </div>
+              {kind === "one_on_one" && staff.length > 1 ? (
+                <label className="mt-3 flex items-start gap-3">
+                  <input type="checkbox" name="collective" defaultChecked={initial.collective} className="mt-1 size-5 accent-brand" />
+                  <span>
+                    <span className="block font-semibold">Everyone selected hosts together</span>
+                    <span className="text-sm text-muted">
+                      A collective meeting: clients see only times when all of them are free, and each booking goes on everyone’s schedule and calendar.
+                    </span>
+                  </span>
+                </label>
+              ) : null}
             </fieldset>
           ) : !hasTeam({ plan }) ? (
             <Link className="block text-sm font-semibold text-brand" href={upgradeUrl("team")}>Assign staff with Team →</Link>

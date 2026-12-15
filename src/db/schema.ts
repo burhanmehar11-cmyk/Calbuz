@@ -59,6 +59,7 @@ export const bookingSourceEnum = pgEnum("booking_source", [
   "walk_in",
   "phone",
   "imported",
+  "poll",
 ]);
 
 export const paymentStatusEnum = pgEnum("payment_status", [
@@ -318,6 +319,8 @@ export const services = pgTable(
     /** Package: number of sessions included. */
     sessionsCount: integer("sessions_count"),
     allowRecurring: boolean("allow_recurring").notNull().default(false),
+    /** Team, 1:1 only: every assigned staff member hosts each booking together, so all must be free. */
+    collective: boolean("collective").notNull().default(false),
     couponCode: text("coupon_code"),
     couponPercent: integer("coupon_percent"),
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
@@ -732,6 +735,76 @@ export interface IntegrationSettings {
   /** Calendars: confirmed bookings are added as events (default on). */
   addEvents?: boolean;
 }
+
+export const pollStatusEnum = pgEnum("poll_status", ["open", "booked", "closed"]);
+
+/** Meeting poll: the owner proposes times for a service, people vote, the owner books the winner. */
+export const polls = pgTable(
+  "polls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    note: text("note"),
+    /** The public link: /p/<token>. */
+    token: text("token").notNull().unique(),
+    status: pollStatusEnum("status").notNull().default("open"),
+    chosenStart: timestamp("chosen_start", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("polls_business_idx").on(t.businessId, t.createdAt)],
+);
+
+export const pollOptions = pgTable(
+  "poll_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pollId: uuid("poll_id")
+      .notNull()
+      .references(() => polls.id, { onDelete: "cascade" }),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex("poll_options_time_idx").on(t.pollId, t.startAt)],
+);
+
+/** One person's answers; voting again with the same email replaces them. */
+export const pollVotes = pgTable(
+  "poll_votes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pollId: uuid("poll_id")
+      .notNull()
+      .references(() => polls.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** lower-cased */
+    email: text("email").notNull(),
+    /** option id → "yes" | "maybe"; options left out are a no. */
+    answers: jsonb("answers").$type<Record<string, "yes" | "maybe">>().notNull().default({}),
+    /** The booking made for this person when the poll was booked. */
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("poll_votes_email_idx").on(t.pollId, t.email)],
+);
+
+/** Collective bookings: the hosts besides bookings.staffId (the lead host). */
+export const bookingHosts = pgTable(
+  "booking_hosts",
+  {
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId, t.staffId] }), index("booking_hosts_staff_idx").on(t.staffId)],
+);
 
 /** Automatic emails already sent (or skipped) for a booking: "reminder:<minutes>" or "follow_up". */
 export const bookingEmailSends = pgTable(

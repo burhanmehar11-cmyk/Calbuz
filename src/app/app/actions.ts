@@ -366,6 +366,13 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     ? await db.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, business.id), eq(staff.active, true)))
     : [];
   const validStaff = [...new Set(staffIds)].filter((id) => ownStaff.some((s) => s.id === id));
+  const collective = fd.get("collective") === "on";
+  if (collective) {
+    if (!hasTeam(business)) return { error: "Collective bookings require Team." };
+    if (d.kind !== "one_on_one") return { error: "Collective bookings are for 1:1 services." };
+    if (validStaff.length < 2) return { error: "Choose at least two people to host together." };
+  }
+  if (hasTeam(business)) Object.assign(values, { collective });
 
   let serviceId: string;
   if (d.id) {

@@ -1,9 +1,10 @@
 import { enabledConnections } from "@/lib/access";
 import "server-only";
-import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
 import {
   bookingCalendarEvents,
+  bookingHosts,
   bookings,
   businesses,
   clients,
@@ -92,6 +93,23 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
     booking.staffId ? db.query.staff.findFirst({ where: eq(staff.id, booking.staffId) }) : Promise.resolve(undefined),
   ]);
   if (!business || !service || !client) return;
+  // Meeting poll: everyone booked at the chosen time shares one video meeting.
+  if (booking.source === "poll" && !booking.meetingProvider) {
+    const sibling = await pollSibling(booking);
+    if (sibling) {
+      await db
+        .update(bookings)
+        .set({ meetingProvider: sibling.meetingProvider, meetingUrl: sibling.meetingUrl, meetingExternalId: null })
+        .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)));
+      booking.meetingProvider = sibling.meetingProvider;
+      booking.meetingUrl = sibling.meetingUrl;
+    }
+  }
+  // A collective booking goes on every host's calendar.
+  const hostIds = new Set<string | null>([
+    booking.staffId,
+    ...(await db.select({ id: bookingHosts.staffId }).from(bookingHosts).where(eq(bookingHosts.bookingId, booking.id))).map((h) => h.id),
+  ]);
   const accounts = await db
     .select()
     .from(integrationConnections)
@@ -136,7 +154,7 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
     (c) =>
       (CALENDARS as readonly string[]).includes(c.provider) &&
       c.settings.addEvents !== false &&
-      (c.staffId === null || c.staffId === booking.staffId),
+      (c.staffId === null || hostIds.has(c.staffId)),
   );
   let meetAsked = false;
   for (const c of calendars) {
@@ -188,6 +206,23 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
   }
 }
 
+/** Another live booking from the same meeting poll that already has the video link. */
+async function pollSibling(booking: typeof bookings.$inferSelect) {
+  return db.query.bookings.findFirst({
+    where: and(
+      eq(bookings.businessId, booking.businessId),
+      eq(bookings.serviceId, booking.serviceId),
+      eq(bookings.startAt, booking.startAt),
+      eq(bookings.source, "poll"),
+      ne(bookings.id, booking.id),
+      ne(bookings.status, "cancelled"),
+      isNotNull(bookings.meetingUrl),
+      isNotNull(bookings.meetingProvider),
+    ),
+    columns: { meetingProvider: true, meetingUrl: true },
+  });
+}
+
 /** After a cancellation: remove its calendar events and Zoom meeting. */
 export async function unsyncBooking(bookingId: string): Promise<void> {
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
@@ -206,7 +241,9 @@ export async function unsyncBooking(bookingId: string): Promise<void> {
       await noteError(conn, err);
     }
   }
-  if (booking.meetingProvider === "zoom" && booking.meetingExternalId && booking.meetingExternalId !== "pending") {
+  // A poll meeting others still use stays.
+  const shared = booking.source === "poll" && (await pollSibling(booking));
+  if (!shared && booking.meetingProvider === "zoom" && booking.meetingExternalId && booking.meetingExternalId !== "pending") {
     const zoom = await db.query.integrationConnections.findFirst({
       where: and(eq(integrationConnections.businessId, booking.businessId), eq(integrationConnections.provider, "zoom")),
     });

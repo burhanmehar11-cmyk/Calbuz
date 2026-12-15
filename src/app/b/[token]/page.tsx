@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { meetingLabel } from "@/lib/meetings";
+import { hostLabel } from "@/lib/hosts";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -201,7 +202,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           {staff ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">With</dt>
-              <dd className="text-right font-semibold">{staff.name}</dd>
+              <dd className="text-right font-semibold">{hostLabel(data.hosts.map((h) => h.name))}</dd>
             </div>
           ) : null}
           <div className="flex justify-between gap-4">

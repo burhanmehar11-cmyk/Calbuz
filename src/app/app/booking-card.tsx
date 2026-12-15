@@ -114,6 +114,7 @@ export function BookingCard({
               </a>
             ) : null}
             {booking.source === "walk_in" ? <span className="badge bg-tint text-brand">Walk-in</span> : null}
+            {booking.source === "poll" ? <span className="badge bg-tint text-brand">Meeting poll</span> : null}
             {booking.source === "phone" ? (
               <span className="badge bg-tint text-brand">
                 <Phone size={11} /> Phone

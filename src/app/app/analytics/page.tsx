@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Analytics" };
 
 const RANGES = [7, 30, 90] as const;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const SOURCE_LABEL = { online: "Booking page", walk_in: "Walk-in", phone: "Phone", imported: "Imported" } as const;
+const SOURCE_LABEL = { online: "Booking page", walk_in: "Walk-in", phone: "Phone", imported: "Imported", poll: "Meeting poll" } as const;
 
 function Delta({ now, before, goodWhenUp = true }: { now: number; before: number; goodWhenUp?: boolean }) {
   if (before === 0 && now === 0) return <span className="text-xs text-muted">No change</span>;

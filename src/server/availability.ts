@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
 import type { DbLike as Db } from "@/db/create";
 import {
+  bookingHosts,
   bookings,
   integrationConnections,
   dateOverrides,
@@ -22,6 +23,10 @@ import { externalBusy } from "./integrations/sync";
  * Hosts who can create automatic meeting links: an active, writable Google Calendar
  * for Meet, or Outlook calendar for Microsoft Teams.
  */
+/** A collective service in effect: Team plan, 1:1. */
+export const isCollective = (business: Business, service: Pick<Service, "collective" | "kind">) =>
+  hasTeam(business) && service.collective && service.kind === "one_on_one";
+
 export async function meetHosts(db: Db, business: Business, kind: "google_meet" | "teams" = "google_meet") {
   const provider = kind === "teams" ? "outlook_calendar" : "google_calendar";
   const connections = await db.query.integrationConnections.findMany({
@@ -74,9 +79,11 @@ export async function loadAvailabilityInput(
   const rangeEnd = zonedToUtc(addDaysToKey(toDate, 1), 0, tz);
 
   const allPeople = await staffForService(db, business, service.id);
-  const people = onlyStaffId ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
+  // A collective booking is with everyone, so a chosen person doesn't narrow it.
+  const collective = isCollective(business, service) && allPeople.length > 1;
+  const people = onlyStaffId && !collective ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
 
-  const [hours, overrides, closed, existing, busy] = await Promise.all([
+  const [hours, overrides, closed, existing, busy, coHosted] = await Promise.all([
     db.select().from(weeklyHours).where(eq(weeklyHours.businessId, business.id)),
     db
       .select()
@@ -120,6 +127,29 @@ export async function loadAvailabilityInput(
         ),
       ),
     opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business, rangeStart, rangeEnd),
+    // Co-hosts of collective bookings are busy too. Counted apart from the service's own bookings.
+    hasTeam(business)
+      ? db
+          .select({
+            staffId: bookingHosts.staffId,
+            start: bookings.startAt,
+            end: bookings.endAt,
+            bufferBeforeMinutes: services.bufferBeforeMinutes,
+            bufferAfterMinutes: services.bufferAfterMinutes,
+          })
+          .from(bookingHosts)
+          .innerJoin(bookings, eq(bookings.id, bookingHosts.bookingId))
+          .innerJoin(services, eq(services.id, bookings.serviceId))
+          .where(
+            and(
+              eq(bookings.businessId, business.id),
+              ne(bookings.status, "cancelled"),
+              opts.exclude ? ne(bookings.id, opts.exclude.id) : undefined,
+              lt(bookings.startAt, rangeEnd),
+              gte(bookings.endAt, rangeStart),
+            ),
+          )
+      : Promise.resolve([]),
   ]);
   const ex = opts.exclude;
   // The moved booking's own calendar event shows as busy at exactly its time.
@@ -167,7 +197,10 @@ export async function loadAvailabilityInput(
     businessOverrides: overrides.filter((o) => o.staffId === null),
     closedDates: closed.map((c) => c.date),
     resources,
-    bookings: hasTeam(business) ? existing : existing.map((b) => ({ ...b, staffId: null })),
+    bookings: hasTeam(business)
+      ? [...existing, ...coHosted.map((b) => ({ ...b, serviceId: "__co_host__" }))]
+      : existing.map((b) => ({ ...b, staffId: null })),
+    collective,
     busy: hasTeam(business) ? busyBlocks : busyBlocks.filter((b) => !b.staffId),
     now,
     fromDate,

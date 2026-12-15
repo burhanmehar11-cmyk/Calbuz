@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { and, asc, eq, gt, lt, ne, sql, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, lt, ne, or, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, businesses, clients, staff, services } from "@/db/schema";
 import { getCurrentUser, requireUser } from "@/server/auth";
@@ -60,7 +60,12 @@ async function Agenda({ searchParams }: PageProps<"/m/staff">) {
     .where(
       and(
         eq(bookings.businessId, person.businessId),
-        person.portalRole === "desk" ? undefined : eq(bookings.staffId, person.id),
+        person.portalRole === "desk"
+          ? undefined
+          : or(
+              eq(bookings.staffId, person.id),
+              sql`exists (select 1 from booking_hosts h where h.booking_id = ${bookings.id} and h.staff_id = ${person.id})`,
+            ),
         ne(bookings.status, "cancelled"),
         gt(bookings.endAt, new Date()),
         lt(bookings.startAt, sql`now() + interval '7 days'`),

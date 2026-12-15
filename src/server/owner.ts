@@ -36,7 +36,12 @@ const agendaColumns = {
   booking: bookings,
   client: clients,
   service: services,
-  staffName: staff.name,
+  /** The host, and co-hosts of a collective booking. */
+  staffName: sql<string | null>`nullif(concat_ws(', ', ${staff.name}, (
+    select string_agg(s2.name, ', ' order by s2.sort_order, s2.name)
+    from booking_hosts h join staff s2 on s2.id = h.staff_id
+    where h.booking_id = ${bookings.id}
+  )), '')`,
   claim: pendingClaim,
 };
 

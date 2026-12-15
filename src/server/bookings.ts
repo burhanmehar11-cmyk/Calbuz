@@ -2,14 +2,16 @@ import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
 import { fixedMeeting } from "@/lib/meetings";
 import "server-only";
 import { recordEventSafe } from "./activity";
-import { and, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { DbLike, Tx } from "@/db/create";
 import {
   bookingEmailSends,
+  bookingHosts,
   bookings,
   clients,
   services,
+  staff,
   singleUseLinks,
   type Booking,
   type Business,
@@ -78,6 +80,13 @@ export function initialPayment(service: Service, business: Business) {
     paymentStatus: business.allowPayAtVisit ? ("pay_at_visit" as const) : ("due" as const),
     amountDueMinor: service.priceMinor,
   };
+}
+
+/** Collective bookings: everyone but the lead host (bookings.staffId) is stored as a co-host. */
+async function saveCoHosts(tx: Tx, bookingId: string, hostIds: (string | null)[], leadId: string | null) {
+  await tx.delete(bookingHosts).where(eq(bookingHosts.bookingId, bookingId));
+  const others = hostIds.filter((id): id is string => !!id && id !== leadId);
+  if (others.length) await tx.insert(bookingHosts).values(others.map((staffId) => ({ bookingId, staffId })));
 }
 
 async function lockBusiness(tx: Tx, businessId: string) {
@@ -236,6 +245,7 @@ export async function createOnlineBooking(args: {
           ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total ? { ...service, priceMinor: total } : service, business)),
         })
         .returning();
+      if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), booking.staffId);
       visits.push(await issueTicket(tx, booking, business, service));
     }
     if (args.singleUseLinkId) {
@@ -296,7 +306,7 @@ export async function createFrontDeskBooking(args: {
       { calendarBusy: false },
     );
     const capacity = service.kind === "group" ? service.capacity : 1;
-    const free = candidates.find((id) => {
+    const isFree = (id: string | null) => {
       let seats = 0;
       for (const b of sameDay.bookings) {
         if (b.staffId !== id) continue;
@@ -309,7 +319,13 @@ export async function createFrontDeskBooking(args: {
         if (start.getTime() < bEnd && bStart < end.getTime()) return false;
       }
       return seats < capacity;
-    });
+    };
+    // Collective: everyone must be free; the first person leads.
+    const free = sameDay.collective
+      ? sameDay.resources.every((r) => isFree(r.id))
+        ? (sameDay.resources[0]?.id ?? null)
+        : undefined
+      : candidates.find(isFree);
     if (free === undefined) {
       throw new BookingError(
         "slot_taken",
@@ -342,6 +358,7 @@ export async function createFrontDeskBooking(args: {
           : { paymentStatus: "pay_at_visit" as const, amountDueMinor: service.priceMinor }),
       })
       .returning();
+    if (sameDay.collective) await saveCoHosts(tx, booking.id, sameDay.resources.map((r) => r.id), booking.staffId);
     return issueTicket(tx, booking, business, service);
   });
   await recordBookingEvent(created, "booking.created", { type: "user", id: business.ownerId }, { service_kind: service.kind });
@@ -372,16 +389,24 @@ export async function getOwnedBooking(businessId: string, bookingId: string) {
 }
 
 async function withRelations(booking: Booking) {
-  const [business, service, client, staffMember] = await Promise.all([
+  const [business, service, client, staffMember, coHosts] = await Promise.all([
     db.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) }),
     db.query.services.findFirst({ where: eq(services.id, booking.serviceId) }),
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
     booking.staffId
       ? db.query.staff.findFirst({ where: (s, { eq }) => eq(s.id, booking.staffId!) })
       : Promise.resolve(null),
+    db
+      .select({ id: staff.id, name: staff.name })
+      .from(bookingHosts)
+      .innerJoin(staff, eq(staff.id, bookingHosts.staffId))
+      .where(eq(bookingHosts.bookingId, booking.id))
+      .orderBy(asc(staff.sortOrder), asc(staff.name)),
   ]);
   if (!business || !service || !client) return null;
-  return { booking, business: effectiveBusiness(business), service, client, staff: staffMember ?? null };
+  /** Everyone hosting: the lead first, then co-hosts of a collective booking. */
+  const hosts = [...(staffMember ? [{ id: staffMember.id, name: staffMember.name }] : []), ...coHosts];
+  return { booking, business: effectiveBusiness(business), service, client, staff: staffMember ?? null, hosts };
 }
 
 export type ClientChangeResult = { ok: true; booking: Booking } | { ok: false; error: string; slotTaken?: boolean };
@@ -479,6 +504,7 @@ export async function rescheduleByClient(
       .returning();
     // Reminders were for the old time.
     await tx.delete(bookingEmailSends).where(eq(bookingEmailSends.bookingId, booking.id));
+    if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), row.staffId);
     return { ok: true, booking: row };
   });
   if (result.ok) {
@@ -496,4 +522,50 @@ export async function rescheduleByClient(
 
 export function hasEnded(booking: Pick<Booking, "endAt">, now = new Date()) {
   return booking.endAt.getTime() < now.getTime();
+}
+
+/**
+ * Meeting poll: the owner picked a time. Each person who said yes or "if needed"
+ * gets their own confirmed booking at that time (emails, calendar, reminders and
+ * a manage link as usual). The owner chose the time, so it isn't rechecked.
+ */
+export async function bookPollTime(args: {
+  business: Business;
+  service: Service;
+  start: Date;
+  people: { voteId: string; name: string; email: string }[];
+}): Promise<{ voteId: string; booking: Booking }[]> {
+  const { business, service, start } = args;
+  if (!canOffer(business, service) || service.kind === "package") throw new BookingError("invalid", "This service can't be booked from a poll.");
+  return db.transaction(async (tx) => {
+    await lockBusiness(tx, business.id);
+    const input = await loadAvailabilityInput(tx, business, service, dateKeyInZone(start, business.timezone), 1, new Date(), null, { calendarBusy: false });
+    const pick = pickResourceForSlot(input, start.toISOString());
+    // One meeting, so one host for everyone: whoever is free then, else the first person.
+    const staffId = pick.ok ? pick.resourceId : (input.resources[0]?.id ?? null);
+    const out: { voteId: string; booking: Booking }[] = [];
+    for (const p of args.people) {
+      const client = await upsertClient(tx, business.id, { name: p.name, email: p.email });
+      const [booking] = await tx
+        .insert(bookings)
+        .values({
+          businessId: business.id,
+          serviceId: service.id,
+          staffId,
+          ...fixedMeet(service),
+          clientId: client.id,
+          code: await nextCode(tx, business.id),
+          manageToken: randomToken(),
+          startAt: start,
+          endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
+          status: "confirmed",
+          source: "poll",
+          ...initialPayment(service, business),
+        })
+        .returning();
+      if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), staffId);
+      out.push({ voteId: p.voteId, booking });
+    }
+    return out;
+  });
 }

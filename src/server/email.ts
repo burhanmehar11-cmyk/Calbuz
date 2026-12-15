@@ -1,5 +1,6 @@
 import { hasPro } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
+import { hostLabel } from "@/lib/hosts";
 import "server-only";
 import { and, eq, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
@@ -74,7 +75,7 @@ export function bookingIcs(data: BookingWithRelations): string {
     start: booking.startAt,
     end: booking.endAt,
     title: `${service.name}, ${business.name}`,
-    description: [staff ? `With ${staff.name}` : null, `Booking #${booking.code}`, `Change or cancel: ${manageUrl(booking)}`]
+    description: [staff ? `With ${hostLabel(data.hosts.map((h) => h.name))}` : null, `Booking #${booking.code}`, `Change or cancel: ${manageUrl(booking)}`]
       .filter(Boolean)
       .join("\n"),
     location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
@@ -170,7 +171,7 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   ];
   if (booking.packageSize) rows.push(["Package", `${booking.packageSize} sessions · one total payment`]);
   if (booking.packageRootId) rows.push(["Package", "Included in your paid package"]);
-  if (staff) rows.push(["With", staff.name]);
+  if (staff) rows.push(["With", hostLabel(data.hosts.map((h) => h.name))]);
   if (booking.meetingUrl) rows.push([`Join on ${meetingLabel(booking.meetingProvider)}`, booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
@@ -364,7 +365,7 @@ function emailVars(data: BookingWithRelations, tz: string): EmailVars {
     business: data.business.name,
     date: formatDate(data.booking.startAt, tz),
     time: formatTime(data.booking.startAt, tz),
-    staff: data.staff?.name ?? data.business.name,
+    staff: data.hosts.length ? hostLabel(data.hosts.map((h) => h.name)) : data.business.name,
     link: manageUrl(data.booking),
   };
 }

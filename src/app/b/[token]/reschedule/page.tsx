@@ -12,7 +12,8 @@ import { blockedMessage, clientChange, policyForClients, policyOf } from "@/lib/
 import { allTimeZones } from "@/lib/countries";
 import { examplePhone } from "@/lib/phone";
 import { dateKeyInZone, formatDate, formatTime } from "@/lib/time";
-import { loadAvailabilityInput, staffForService } from "@/server/availability";
+import { isCollective, loadAvailabilityInput, staffForService } from "@/server/availability";
+import { hostLabel } from "@/lib/hosts";
 import { getBookingByToken } from "@/server/bookings";
 import { BookingFlow } from "@/app/[slug]/[service]/booking-flow";
 
@@ -51,6 +52,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
   }
 
   const people = await staffForService(db, business, service.id);
+  const together = isCollective(business, service) && people.length > 1;
   // Start with the same person if they still take this service.
   const sameStaff = booking.staffId && people.some((p) => p.id === booking.staffId) ? booking.staffId : null;
   const input = await loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now, sameStaff, {
@@ -63,7 +65,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
       <h1 className="text-2xl font-bold tracking-[-0.01em]">Change your time</h1>
       <p className="mt-1 text-[15px] text-muted" data-testid="current-time">
         {service.name}
-        {staff ? ` with ${staff.name}` : ""}, now {formatDate(booking.startAt, tz)} at {formatTime(booking.startAt, tz)}
+        {staff ? ` with ${hostLabel(data.hosts.map((h) => h.name))}` : ""}, now {formatDate(booking.startAt, tz)} at {formatTime(booking.startAt, tz)}
       </p>
       <div className="mt-6">
         <BookingFlow
@@ -85,10 +87,10 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
             requiresApproval: service.requiresApproval,
             questions: [],
           }}
-          staff={people.map((p) => ({ id: p.id, name: p.name }))}
+          staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
           initialDays={toPublicDays(computeAvailability(input))}
           policy={policyForClients(business)}
-          reschedule={{ token, currentStart: booking.startAt.toISOString(), staffId: sameStaff }}
+          reschedule={{ token, currentStart: booking.startAt.toISOString(), staffId: together ? null : sameStaff }}
           recurring={false}
           discount={false}
           reminder={false}

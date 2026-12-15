@@ -1,7 +1,7 @@
 import { hasPro } from "@/lib/access";
 import Link from "next/link";
 import { io } from "next/cache";
-import { ArrowLeft, Clock, Link2 } from "lucide-react";
+import { ArrowLeft, Clock, Link2, Users } from "lucide-react";
 import { db } from "@/db";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { examplePhone } from "@/lib/phone";
 import { addDaysToKey, dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "@/server/availability";
+import { hostLabel } from "@/lib/hosts";
 import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 import { policyForClients } from "@/lib/booking-policy";
@@ -35,6 +36,8 @@ export async function BookingPage({ target, packageToken, requestedStart }: {
     loadAvailabilityInput(db, business, service, first, 14, now),
   ]);
   const initialDays = toPublicDays(computeAvailability(input));
+  // Collective: the client meets everyone, so there's no one to pick.
+  const together = !!input.collective;
 
   const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart));
   return (
@@ -61,6 +64,11 @@ export async function BookingPage({ target, packageToken, requestedStart }: {
           {packageToken ? "Included in your package" : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
         </span>
       </p>
+      {together ? (
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand" data-testid="collective-hosts">
+          <Users size={14} /> With {hostLabel(people.map((p) => p.name))}
+        </p>
+      ) : null}
       {service.kind === "package" && !packageToken && (
         <p className="mt-3 rounded-xl bg-tint p-4 text-sm">One price for {service.sessionsCount} sessions of {service.durationMinutes} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.</p>
       )}
@@ -96,7 +104,7 @@ export async function BookingPage({ target, packageToken, requestedStart }: {
             requiresApproval: service.requiresApproval,
             questions: service.questions ?? [],
           }}
-          staff={people.map((p) => ({ id: p.id, name: p.name }))}
+          staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
           initialDays={initialDays}
           policy={policyForClients(business)}
         />

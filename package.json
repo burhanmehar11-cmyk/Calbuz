@@ -26,7 +26,9 @@
     "test:e2e:billing": "node scripts/e2e-billing.cjs",
     "test:e2e:reschedule": "node scripts/e2e-reschedule.cjs",
     "test:e2e:after-booking": "node scripts/e2e-after-booking.cjs",
-    "test:e2e:email-reminders": "node scripts/e2e-email-reminders.cjs"
+    "test:e2e:email-reminders": "node scripts/e2e-email-reminders.cjs",
+    "test:e2e:collective": "node scripts/e2e-collective.cjs",
+    "test:e2e:polls": "node scripts/e2e-polls.cjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

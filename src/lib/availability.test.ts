@@ -255,3 +255,26 @@ describe("connected calendar busy times", () => {
     expect(day.slots.length).toBeGreaterThan(0);
   });
 });
+
+describe("collective services", () => {
+  const input = base({
+    collective: true,
+    resources: [{ id: "ayesha" }, { id: "bilal" }],
+    bookings: [
+      // Ayesha busy 10–11, Bilal busy 11–12 (Karachi time)
+      { staffId: "ayesha", serviceId: "other", start: new Date("2026-12-14T05:00:00Z"), end: new Date("2026-12-14T06:00:00Z") },
+      { staffId: "bilal", serviceId: "other", start: new Date("2026-12-14T06:00:00Z"), end: new Date("2026-12-14T07:00:00Z") },
+    ],
+  });
+
+  it("only offers times when everyone is free", () => {
+    const [day] = computeAvailability(input);
+    expect(times(day).slice(0, 2)).toEqual(["12:00 PM", "12:30 PM"]);
+    expect(day.slots[0].resourceIds).toEqual(["ayesha", "bilal"]);
+  });
+
+  it("books with the first host leading, ignoring a preference", () => {
+    expect(pickResourceForSlot(input, "2026-12-14T07:00:00.000Z", "bilal")).toEqual({ ok: true, resourceId: "ayesha" });
+    expect(pickResourceForSlot(input, "2026-12-14T05:30:00.000Z")).toEqual({ ok: false });
+  });
+});

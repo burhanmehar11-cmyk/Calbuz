@@ -85,6 +85,8 @@ export interface AvailabilityInput {
   bookings: ExistingBooking[];
   /** Busy times from connected calendars. */
   busy?: BusyBlock[];
+  /** Collective service: a time is open only when every resource is free, and all of them host it. */
+  collective?: boolean;
   now: Date;
   fromDate: string;
   days: number;
@@ -276,7 +278,9 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
       }
     }
 
-    result.push({ date, slots: [...byMinute.values()].sort((a, b) => a.minute - b.minute) });
+    let slots = [...byMinute.values()];
+    if (input.collective) slots = slots.filter((slot) => slot.resourceIds.length === input.resources.length);
+    result.push({ date, slots: slots.sort((a, b) => a.minute - b.minute) });
   }
   return result;
 }
@@ -299,6 +303,8 @@ export function pickResourceForSlot(
   const [day] = computeAvailability({ ...input, fromDate: date, days: 1 });
   const slot = day?.slots.find((s) => s.start === start.toISOString());
   if (!slot) return { ok: false };
+  // Everyone hosts a collective booking; the first person leads it.
+  if (input.collective) return { ok: true, resourceId: input.resources[0]?.id ?? null };
   if (preferredResourceId) {
     return slot.resourceIds.includes(preferredResourceId)
       ? { ok: true, resourceId: preferredResourceId }
