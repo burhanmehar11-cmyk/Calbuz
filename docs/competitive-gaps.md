@@ -18,6 +18,24 @@ Reviewed 13 December 2026 against public product documentation and the CalBuz re
 | 10 | Native Zapier integration | [Zapier on paid plans](https://calendly.com/pricing) | [Connect with Zapier](https://help.tidycal.com/article/739-faq) | Connect a Catch Hook or read the bookings API on Pro. There is no CalBuz app in Zapier with named triggers and actions. |
 | 11 | AI scheduling assistance | [Callie coordinates over email](https://calendly.com/pricing) | [AI booking assistant](https://tidycal.com/pricing) | Share a booking link manually. The two assistants serve different workflows, so validate customer demand before investing. |
 
+## Status on 15 December 2026
+
+Since the review above, CalBuz has shipped rows 1 to 8: client rescheduling, cancellation and change policies, meeting polls, Teams links, collective scheduling, custom email reminders, redirects after booking and Google Analytics. Row 10 is partly covered: Zapier, Make, n8n Cloud and Pipedream webhooks plus the bookings API work, but there is no native Zapier app. Row 11 is partly covered by connecting Claude or ChatGPT under Automations. Row 9, SMS, is skipped for now because it needs paid sender registration.
+
+Further work on Calendly's own feature and integration lists:
+
+| Capability | CalBuz now | Plan |
+| --- | --- | --- |
+| Meta Pixel | `Schedule` and `Lead` events on booking pages, without personal data | Pro |
+| Routing forms | Questions first, then a service, a teammate (Team), a website or a message. Responses are listed | Pro |
+| Booking page templates | Classic free; Minimal, Bold, Soft, Editorial and Midnight on Pro; Studio with a team section on Team. Colour, font, corners, layout and cover options | Pro, Team |
+| Event type in Bookings | Each booking shows its service; filter and CSV export by event type | All |
+| Slack, Microsoft Teams and Google Chat | New, moved and cancelled bookings posted to a channel by incoming webhook | Pro |
+| HubSpot | Contact upserted and a meeting created, then updated on reschedule or cancel, using a private app token | Pro |
+| Mailchimp | Clients added to an audience, tagged by service | Pro |
+
+Not built, by choice: Salesforce (paid API editions), browser extensions (store fees), Gmail workflows (paid Google verification), a mobile app, and partner-only apps such as Yelp and Podium. A meeting notetaker would need paid transcription.
+
 ## Suggested rollout
 
 1. **Free** — allow a client to change a single visit from their private link. Recheck availability when they submit, update calendar invitations, cancel stale reminders and confirm the new time to both parties. Measure completed changes and failed attempts. Add polls next, with votes in each participant’s time zone.
