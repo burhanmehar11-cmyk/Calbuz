@@ -116,6 +116,7 @@ async function googleContext(browser, email) {
   await v.getByLabel("Email").fill("tom@example.com");
   await v.getByRole("button", { name: "Confirm booking" }).click();
   await v.waitForURL("**/b/**");
+  check(await logged(/✓ Tom Client has been emailed their booking confirmation with a calendar invite at tom@example\.com\./), "owner's email says the client got their confirmation");
   await p.waitForTimeout(1500);
   await p.reload();
   const bell = p.getByRole("button", { name: /^Notifications/ });

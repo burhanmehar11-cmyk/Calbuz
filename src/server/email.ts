@@ -321,7 +321,10 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         rows,
         { label: pending ? "Approve or decline" : "Open in CalBuz", url: appUrl(`/app?date=${formatDateKeyIn(booking.startAt, tz)}`) },
         moved ? "Clients can change their time within your policy (Settings → Cancellations and changes)." : "You get this email for each online booking.",
-        null,
+        // Say whether the client has their own copy, so the owner knows if they need to send one.
+        sentToClient || (booking.confirmationEmailAt && client.email)
+          ? `✓ ${client.name} has been emailed ${moved ? "the new time" : pending ? "a note that their request is waiting for you" : "their booking confirmation"}${pending ? "" : " with a calendar invite"} at ${client.email}.`
+          : `${client.name} didn't leave an email address, so no confirmation was emailed. You can send the details on WhatsApp from the booking in CalBuz.`,
         { badge: moved ? { label: "Rescheduled", tone: "info" } : pending ? { label: "Needs your approval", tone: "warn" } : { label: "New booking", tone: "good" } }
       );
       const tag = moved ? "Rescheduled" : pending ? "Request" : "Booked";
