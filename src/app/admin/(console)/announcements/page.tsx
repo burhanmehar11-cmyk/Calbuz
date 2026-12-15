@@ -22,7 +22,7 @@ async function Announcements() {
       {items.map(({ a, stats }) => {
         const { html } = announcementEmail(a, "Alex Morgan", "00000000-0000-0000-0000-000000000000");
         return (
-          <div key={a.key} className="space-y-5" data-testid={`announcement-${a.key}`}>
+          <div key={a.key} className="mb-10 space-y-5" data-testid={`announcement-${a.key}`}>
             <div className="grid gap-4 sm:grid-cols-4">
               <Stat label="Accounts" value={stats.users} sub="Registered users" />
               <Stat label="Reached" value={stats.delivered} sub={`${stats.remaining} still to go`} />
@@ -39,6 +39,7 @@ async function Announcements() {
                   <p className="mt-1 text-sm text-muted">{a.notification.body}</p>
                 </Panel>
                 <Panel title="Send">
+                  {a.note ? <p className="mb-3 rounded-[10px] bg-accent/15 px-3 py-2 text-sm text-ink">{a.note}</p> : null}
                   <SendForm k={a.key} remaining={stats.remaining} failed={stats.failed} />
                 </Panel>
               </div>

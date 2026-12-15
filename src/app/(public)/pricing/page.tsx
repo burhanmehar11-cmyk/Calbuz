@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata(
   "/pricing", "Pricing for Free, Pro and Team",
-  "Compare CalBuz plans for online booking. Start free with unlimited bookings. Pro adds routing forms, premium booking page templates, Slack, HubSpot and Mailchimp. Team adds up to five staff.",
+  "Compare CalBuz plans for online booking. Start free with unlimited bookings and one-tap WhatsApp reminders. Pro adds automatic WhatsApp reminders, routing forms, premium booking page templates, Slack, HubSpot and Mailchimp. Team adds up to five staff.",
 );
 
 export default function PricingPage() {

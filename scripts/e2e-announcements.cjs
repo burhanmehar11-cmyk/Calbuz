@@ -72,16 +72,17 @@ const notes = (biz) => sql`select title, href from notifications where business_
   check(await seen(a.getByRole("link", { name: "Announcements" })), "Announcements is in the admin navigation");
   const card = a.getByTestId(`announcement-${KEY}`);
   check(await seen(card), "the announcement is listed");
-  const preview = a.frameLocator("iframe[title='Email preview']");
+  const preview = card.frameLocator("iframe[title='Email preview']");
   check(await seen(preview.getByText("New in CalBuz this week, Alex")), "the email preview renders with a greeting");
-  check(await seen(preview.getByText(/Routing forms \(Pro\)/)), "the preview lists each feature with its plan");
+  check(await seen(preview.getByText(/Routing forms \(Pro\)/)) && await seen(preview.getByText(/WhatsApp reminders \(all plans\)/)), "the preview lists each feature with its plan, WhatsApp reminders included");
+  check(await seen(a.getByTestId("announcement-2026-12-whatsapp-reminders").getByText(/Only for accounts that already got/)), "the WhatsApp follow-up says when to use it");
   check(await seen(preview.getByRole("link", { name: "Unsubscribe" })), "the preview has an unsubscribe link");
   const [{ n: total }] = await sql`select count(*)::int as n from users`;
-  check(await seen(a.getByRole("button", { name: `Send to ${total} accounts` })), `the button offers every account (${total})`);
+  check(await seen(card.getByRole("button", { name: `Send to ${total} accounts` })), `the button offers every account (${total})`);
   await a.screenshot({ path: `${SHOTS}/admin.png`, fullPage: true });
-  await a.getByLabel(/I checked the preview/).check();
-  await a.getByRole("button", { name: /Send to/ }).click();
-  check(await seen(a.getByText("Sending started")), "sending starts in the background");
+  await card.getByLabel(/I checked the preview/).check();
+  await card.getByRole("button", { name: /Send to/ }).click();
+  check(await seen(card.getByText("Sending started")), "sending starts in the background");
 
   const done = await until(async () => (await sql`select count(*)::int as n from announcement_deliveries where announcement_key = ${KEY}`)[0].n >= total);
   check(done, "every account is reached");
@@ -99,11 +100,11 @@ const notes = (biz) => sql`select title, href from notifications where business_
 
   /* ---------- Sending again only reaches new accounts ---------- */
   await a.reload();
-  check(await seen(a.getByText("Sent to everyone.")), "the page says everyone has it");
+  check(await seen(card.getByText("Sent to everyone.")), "the page says everyone has it");
   const late = await account("Lee Late", true);
   await a.reload();
-  await a.getByLabel(/I checked the preview/).check();
-  await a.getByRole("button", { name: "Send to 1 accounts" }).click();
+  await card.getByLabel(/I checked the preview/).check();
+  await card.getByRole("button", { name: "Send to 1 accounts" }).click();
   check(await until(async () => mailsTo(late.email).length === 1, 30000), "a new account gets it on the next send");
   await new Promise((r) => setTimeout(r, 1500));
   check(mailsTo(fan.email).length === 1 && (await notes(fan.business)).length === 1, "nobody gets it twice");
@@ -114,7 +115,7 @@ const notes = (biz) => sql`select title, href from notifications where business_
   o.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   await o.goto(BASE + "/app");
   await o.getByRole("button", { name: /Notifications, \d+ new/ }).click();
-  const item = o.getByRole("link", { name: /New: routing forms, booking page templates and more/ });
+  const item = o.getByRole("link", { name: /New: WhatsApp reminders, routing forms and more/ });
   check(await seen(item), "the announcement is in the bell");
   await o.screenshot({ path: `${SHOTS}/bell.png` });
   await item.click();

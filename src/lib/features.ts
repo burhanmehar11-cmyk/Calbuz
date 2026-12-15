@@ -1,4 +1,5 @@
 /** Public feature pages under /features, written for search: one feature per page. */
+import type { Brand } from "@/components/brand-logo";
 
 export type FeaturePlan = "Free" | "Pro" | "Team";
 
@@ -20,9 +21,41 @@ export type Feature = {
   post: string;
   /** Cover image, reused from the blog post. */
   image: string;
+  /** Logos of the services it connects to. */
+  brands?: Brand[];
 };
 
 export const features: Feature[] = [
+  {
+    slug: "whatsapp-reminders",
+    brands: ["whatsapp"],
+    name: "WhatsApp reminders",
+    title: "WhatsApp appointment reminders that cut no-shows",
+    description: "Remind clients of their appointments on WhatsApp in their own language. Send each reminder in one tap for free, or let CalBuz send them automatically the day before on Pro.",
+    plan: "Free",
+    planNote: "Automatic reminders, sent for you with reminder credits, are on Pro. Clinic queue alerts are on Team.",
+    intro: "Your clients already answer you on WhatsApp. CalBuz writes a reminder for every booking in your client’s language, ready to send in one tap from your own number, with no message fees. On Pro, reminders go out on their own the day before each visit.",
+    benefits: [
+      ["One tap, no fees", "The Reminders page lists tomorrow’s bookings with a message ready for each client. Tap Send and press send in WhatsApp."],
+      ["In your client’s language", "Ready-made messages in English, Spanish, French, Arabic, Urdu and Roman Urdu. On Pro, rewrite them in your own words."],
+      ["Automatic on Pro", "Clients opt in when they book and get a reminder the day before. Each sent reminder uses one reminder credit."],
+      ["Respects every client", "Only clients who opt in get automatic messages, and anyone can reply STOP to stop them. Email reminders cover everyone else."],
+    ],
+    steps: [
+      "Add your WhatsApp number in Settings so clients can reach you.",
+      "Open Reminders in your CalBuz dashboard to see tomorrow’s bookings.",
+      "Tap Send next to each client and press send in WhatsApp.",
+      "On Pro, turn on automatic reminders in Settings → Tracking & tools.",
+    ],
+    faq: [
+      ["Are WhatsApp reminders free?", "Yes. One-tap reminders sent from your own WhatsApp are free on every plan, with no message fees. Automatic reminders on Pro use reminder credits."],
+      ["Do I need the WhatsApp Business app?", "No. One-tap reminders open whichever WhatsApp you use on your phone or computer."],
+      ["When do automatic reminders go out?", "The day before the visit, only to clients who ticked the reminder box when they booked."],
+      ["Can clients stop the messages?", "Yes. Replying STOP stops automatic messages, and START turns them back on."],
+    ],
+    post: "whatsapp-appointment-reminders",
+    image: "/blog/whatsapp-appointment-reminders.png",
+  },
   {
     slug: "routing-forms",
     name: "Routing forms",
@@ -82,6 +115,7 @@ export const features: Feature[] = [
   },
   {
     slug: "slack-teams-google-chat",
+    brands: ["slack", "microsoft-teams", "google-chat"],
     name: "Slack, Teams and Google Chat",
     title: "Booking notifications in Slack, Microsoft Teams and Google Chat",
     description: "Post new, moved and cancelled bookings to a Slack, Microsoft Teams or Google Chat channel with an incoming webhook. Keep your whole team up to date without checking a calendar.",
@@ -106,6 +140,7 @@ export const features: Feature[] = [
   },
   {
     slug: "hubspot-integration",
+    brands: ["hubspot"],
     name: "HubSpot",
     title: "HubSpot scheduling integration: contacts and meetings from every booking",
     description: "Create or update HubSpot contacts and log meetings automatically when clients book, reschedule or cancel. Works with free HubSpot using a private app token.",
@@ -130,6 +165,7 @@ export const features: Feature[] = [
   },
   {
     slug: "mailchimp-integration",
+    brands: ["mailchimp"],
     name: "Mailchimp",
     title: "Mailchimp integration: add clients to your audience when they book",
     description: "Add every client who books to a Mailchimp audience, tagged by service, for follow-ups and seasonal offers. Works with free Mailchimp.",
@@ -154,6 +190,7 @@ export const features: Feature[] = [
   },
   {
     slug: "meta-pixel",
+    brands: ["meta"],
     name: "Meta Pixel",
     title: "Meta Pixel for booking pages: track Facebook and Instagram ad bookings",
     description: "Add your Meta Pixel to your booking page and measure Facebook and Instagram ads by real bookings with Schedule and Lead events. No client details are shared.",

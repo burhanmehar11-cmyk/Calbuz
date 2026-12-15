@@ -31,6 +31,59 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "whatsapp-appointment-reminders",
+    title: "WhatsApp appointment reminders: cut no-shows without SMS fees",
+    description: "Send appointment reminders on WhatsApp in your client’s language: one tap from your own phone for free, or automatically the day before on Pro. Templates, timing and opt-out explained.",
+    category: "client-communication",
+    topics: ["small-business", "templates"],
+    date: "2026-12-15",
+    lead: "Most clients read a WhatsApp message within minutes, while a reminder email can sit unopened until after the appointment. For salons, clinics, tutors and consultants whose clients already chat with them on WhatsApp, a short reminder there is the simplest way to cut no-shows. CalBuz prepares every reminder for you, in your client’s language, and on Pro it can send them on its own.",
+    sections: [
+      {
+        heading: "Two ways to send WhatsApp reminders in CalBuz",
+        paragraphs: [
+          "On every plan, including Free, the Reminders page lists tomorrow’s confirmed bookings with a ready-made WhatsApp message for each client. Tap Send, WhatsApp opens with the text already written, and you press send from your own number. There are no message fees, and CalBuz ticks off each reminder you open, so you can see who is still left.",
+          "On Pro, CalBuz can send reminders for you. Clients choose “Send a WhatsApp reminder for each visit” when they book, and the reminder goes out the day before the visit. Each automatic reminder uses one reminder credit. Email reminders keep going out on their own on every plan, so clients without WhatsApp are covered too.",
+        ],
+        table: { columns: ["", "Free", "Pro", "Team"], rows: [
+          ["One-tap WhatsApp reminders from your phone", "✓", "✓", "✓"],
+          ["Messages in English, Spanish, French, Arabic, Urdu or Roman Urdu", "✓", "✓", "✓"],
+          ["Edit the message templates", "—", "✓", "✓"],
+          ["Automatic reminders the day before (reminder credits)", "—", "✓", "✓"],
+          ["Clinic queue tickets and “your turn” alerts", "—", "—", "✓"],
+        ] },
+      },
+      {
+        heading: "Write a reminder clients actually act on",
+        paragraphs: [
+          "A good reminder answers three questions at a glance: what, when and what to do if plans change. Keep it to two or three short lines, put the date and time first, and include the link to reschedule or cancel so a client who can’t make it frees the slot instead of simply not turning up.",
+          "On Pro you can rewrite each template in Settings → Messages, for each language you use. Tags such as {name}, {service}, {date}, {time} and {link} are filled in for every client.",
+        ],
+        sample: "Hi {name}, a reminder of your {service} tomorrow, {date} at {time}.\nNeed to change it? Pick a new time here: {link}\nSee you soon!",
+      },
+      {
+        heading: "Send them at the right time",
+        paragraphs: [
+          "The evening before works for most appointments: close enough to remember, early enough to rearrange the morning. Automatic reminders go out the day before the visit. With one-tap reminders, open the Reminders page at the same time each day, for example at the end of your last appointment, so it becomes a two-minute habit.",
+          "For early-morning bookings or long journeys, pair the WhatsApp reminder with an email reminder. On Pro you can send email reminders at two different times, for example a day and two hours before.",
+        ],
+      },
+      {
+        heading: "Consent and opt-out",
+        paragraphs: [
+          "Automatic WhatsApp messages only go to clients who ticked the reminder box when they booked. Anyone can reply STOP to stop the messages and START to get them again, and CalBuz respects that straight away. One-tap reminders come from your own phone, so they read like a message from you, not from a system.",
+        ],
+      },
+      {
+        heading: "Clinics: queue tickets and turn alerts on Team",
+        paragraphs: [
+          "Clinics on Team can run a live queue. Each patient gets a WhatsApp message with their ticket number and a link to the live queue, and another when it’s nearly their turn, so the waiting room stays calm and nobody misses their call.",
+        ],
+      },
+    ],
+    links: [["CalBuz WhatsApp reminders", "/features/whatsapp-reminders"], ["Reduce appointment no-shows", "/blog/reduce-appointment-no-shows"], ["Compare plans", "/pricing"]],
+  },
+  {
     slug: "routing-forms-appointment-booking",
     title: "Routing forms: send every client to the right appointment",
     description: "Ask two or three questions before someone books, then send them to the right service, teammate, website or message. A step-by-step setup with examples.",
