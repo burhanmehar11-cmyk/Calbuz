@@ -1,4 +1,5 @@
 import type { BookingDesign } from "@/lib/booking-design";
+import type { RoutingDestination, RoutingQuestion, RoutingRule } from "@/lib/routing";
 import type { EmailReminder, FollowUpEmail } from "@/lib/email-reminders";
 import {
   boolean,
@@ -858,6 +859,43 @@ export const bookingCrmRecords = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.bookingId, t.connectionId] })],
+);
+
+/* ---------- Routing forms (Pro) ---------- */
+
+/** Questions first; the answers send the visitor to a service, a person, a website or a message. */
+export const routingForms = pgTable(
+  "routing_forms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    intro: text("intro"),
+    questions: jsonb("questions").$type<RoutingQuestion[]>().notNull().default([]),
+    rules: jsonb("rules").$type<RoutingRule[]>().notNull().default([]),
+    fallback: jsonb("fallback").$type<RoutingDestination>().notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("routing_forms_business_slug_idx").on(t.businessId, t.slug)],
+);
+
+export const routingSubmissions = pgTable(
+  "routing_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => routingForms.id, { onDelete: "cascade" }),
+    answers: jsonb("answers").$type<Record<string, string>>().notNull(),
+    /** Plain words for where the visitor was sent, kept even if the service is renamed later. */
+    destination: text("destination").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("routing_submissions_form_idx").on(t.formId, t.createdAt)],
 );
 
 /** A calendar event made for a booking, so a cancellation can remove it. */

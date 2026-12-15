@@ -84,6 +84,7 @@ const seen = (loc, timeout = 8000) => loc.first().waitFor({ timeout }).then(() =
   await o.screenshot({ path: SHOTS + "/01-pro-editor.png", fullPage: true });
   await o.getByRole("button", { name: "Save design" }).click();
   check(await seen(o.getByRole("status").filter({ hasText: /Saved/ })), "Pro saves the design");
+  check(await o.getByTestId("template-bold").locator("input").isChecked() && (await o.getByTestId("design-preview").locator("[data-template]").getAttribute("data-template")) === "bold", "the editor keeps its choices after saving");
   const [row] = await sql`select booking_design, brand_color, brand_headline from businesses where id = ${biz.id}`;
   check(row.booking_design.template === "bold" && row.booking_design.font === "serif" && row.brand_color === "#7A1F5C" && row.brand_headline === "Fresh cuts, calm chair", "the design is stored");
 

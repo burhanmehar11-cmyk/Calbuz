@@ -142,7 +142,8 @@ async function until(fn, timeout = 15000, every = 300) {
   /* ---------- Moving keeps both hosts ---------- */
   await c.goto(`${BASE}/b/${manage}/reschedule`);
   check(!(await c.getByText("Anyone available").count()), "no staff picker when moving either");
-  await c.locator("button:not([disabled])", { hasText: /^1[2-6]:00/ }).first().click();
+  // Any afternoon time, whether the browser shows 12- or 24-hour times.
+  await c.locator("button:not([disabled]):visible", { hasText: /^(1[2-9]|2[0-3]):\d{2}$|PM$/ }).first().click();
   await c.getByRole("button", { name: "Continue" }).click();
   await c.getByRole("button", { name: "Confirm new time" }).click();
   const moved = await until(async () => {

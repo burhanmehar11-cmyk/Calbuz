@@ -17,10 +17,14 @@ import { BookingFlow } from "./booking-flow";
 import { policyForClients } from "@/lib/booking-policy";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target, packageToken, requestedStart }: {
+export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, prefill }: {
   target: BookingTarget;
   packageToken?: string;
   requestedStart?: string;
+  /** Preselect this person (from a routing form or a shared link), if they offer the service. */
+  requestedStaff?: string;
+  /** Fill the client's name and email from the link. */
+  prefill?: { name?: string; email?: string };
 }) {
   const { business, service, link } = target;
   await io();
@@ -31,13 +35,13 @@ export async function BookingPage({ target, packageToken, requestedStart }: {
     ? new Date(requestedStart) : null;
   const date = requested && requested > now ? dateKeyInZone(requested, business.timezone) : today;
   const first = date <= addDaysToKey(today, business.bookingWindowDays) ? date : today;
-  const [people, input] = await Promise.all([
-    staffForService(db, business, service.id),
-    loadAvailabilityInput(db, business, service, first, 14, now),
-  ]);
+  const people = await staffForService(db, business, service.id);
+  const pickedStaff = requestedStaff && people.length > 1 && people.some((p) => p.id === requestedStaff) ? requestedStaff : null;
+  const input = await loadAvailabilityInput(db, business, service, first, 14, now, pickedStaff);
   const initialDays = toPublicDays(computeAvailability(input));
   // Collective: the client meets everyone, so there's no one to pick.
   const together = !!input.collective;
+  const initialStaffId = together ? null : pickedStaff;
 
   const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart));
   return (
@@ -105,6 +109,8 @@ export async function BookingPage({ target, packageToken, requestedStart }: {
             questions: service.questions ?? [],
           }}
           staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
+          initialStaffId={initialStaffId}
+          prefill={prefill}
           initialDays={initialDays}
           policy={policyForClients(business)}
         />

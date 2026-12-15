@@ -32,7 +32,8 @@
     "test:e2e:support": "node scripts/e2e-support.cjs",
     "test:e2e:whatsapp-connect": "node scripts/e2e-whatsapp-connect.cjs",
     "test:e2e:apps": "node scripts/e2e-apps.cjs",
-    "test:e2e:booking-design": "node scripts/e2e-booking-design.cjs"
+    "test:e2e:booking-design": "node scripts/e2e-booking-design.cjs",
+    "test:e2e:routing": "node scripts/e2e-routing.cjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

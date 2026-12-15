@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Check, ChevronRight, Clock, LockKeyhole } from "lucide-react";
 import { FormStatus } from "@/components/form-status";
 import { upgradeUrl } from "@/lib/access";
@@ -220,7 +220,14 @@ export function DesignEditor(props: Props) {
   const templateLocked = !tierAllows(tier, templateById(template).plan) || (locked && template !== "classic");
 
   return (
-    <form action={submit} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]" data-testid="design-editor">
+    <form
+      // Submitted by hand: React's automatic reset after a form action would put
+      // these controlled fields back to their first option on screen.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => submit(fd));
+      }} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]" data-testid="design-editor">
       <div className="space-y-6">
         <section className="card space-y-4 p-5">
           <div>

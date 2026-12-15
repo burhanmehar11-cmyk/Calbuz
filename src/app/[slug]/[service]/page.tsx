@@ -19,8 +19,16 @@ async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[serv
   const { slug, service: serviceSlug } = await params;
   const target = await resolveBookingTarget({ business: slug, service: serviceSlug });
   if (!target) notFound();
-  const { start } = await searchParams;
-  return <BookingPage target={target} requestedStart={typeof start === "string" ? start : undefined} />;
+  const { start, staff, name, email } = await searchParams;
+  const one = (v: string | string[] | undefined, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
+  return (
+    <BookingPage
+      target={target}
+      requestedStart={one(start, 40)}
+      requestedStaff={one(staff, 40)}
+      prefill={{ name: one(name, 120), email: one(email, 200) }}
+    />
+  );
 }
 
 export default function Page({ params, searchParams }: PageProps<"/[slug]/[service]">) {

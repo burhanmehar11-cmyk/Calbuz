@@ -43,6 +43,10 @@ interface Props {
   whatsappUpdates?: boolean;
   service: FlowService;
   staff: { id: string; name: string }[];
+  /** The person the initial times are for (a link chose them). */
+  initialStaffId?: string | null;
+  /** Name and email to start the form with. */
+  prefill?: { name?: string; email?: string };
   initialDays: PublicDay[];
   /** The business's cancellation and change policy, shown before confirming. */
   policy?: { lines: string[]; text: string | null } | null;
@@ -76,7 +80,7 @@ export function BookingFlow(props: Props) {
   const [viewTz, setViewTz] = useState(businessTz);
   const [hour12, setHour12] = useState(true);
   const moving = props.reschedule ?? null;
-  const [staffId, setStaffId] = useState<string>(moving?.staffId ?? "");
+  const [staffId, setStaffId] = useState<string>(moving?.staffId ?? props.initialStaffId ?? "");
   const [days, setDays] = useState<PublicDay[]>(props.initialDays);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(
@@ -247,17 +251,17 @@ export function BookingFlow(props: Props) {
           ) : <>
           <div>
             <label className="label" htmlFor="name">Your name</label>
-            <input className="field" id="name" name="name" autoComplete="name" required />
+            <input className="field" id="name" name="name" autoComplete="name" required defaultValue={props.prefill?.name} />
           </div>
           {contactMode === "email" ? (
             <>
-              <EmailField required />
+              <EmailField required defaultValue={props.prefill?.email} />
               <PhoneField placeholder={props.phonePlaceholder} required={false} />
             </>
           ) : (
             <>
               <PhoneField placeholder={props.phonePlaceholder} required />
-              <EmailField required={contactMode === "both"} />
+              <EmailField required={contactMode === "both"} defaultValue={props.prefill?.email} />
             </>
           )}
           </>}
@@ -518,14 +522,14 @@ function PhoneField({ placeholder, required }: { placeholder: string; required: 
   );
 }
 
-function EmailField({ required }: { required: boolean }) {
+function EmailField({ required, defaultValue }: { required: boolean; defaultValue?: string }) {
   return (
     <div>
       <label className="label" htmlFor="email">
         Email
         {required ? null : <span className="font-normal text-muted"> (optional)</span>}
       </label>
-      <input className="field" id="email" name="email" type="email" autoComplete="email" required={required} />
+      <input className="field" id="email" name="email" type="email" autoComplete="email" required={required} defaultValue={defaultValue} />
       <p className="hint">
         {required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
       </p>
