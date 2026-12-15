@@ -1,5 +1,5 @@
 # Runs CalBuz's scheduled jobs often enough for short reminders (Vercel Hobby cron is daily).
-# Needs repository secrets CALBUZ_URL (e.g. https://calbuz.vercel.app) and CRON_SECRET (same as on Vercel).
+# Needs repository secrets CALBUZ_URL (e.g. https://www.calbuz.com) and CRON_SECRET (same as on Vercel).
 name: Scheduled jobs
 
 on:
@@ -13,18 +13,27 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      URL: ${{ secrets.CALBUZ_URL }}
+      SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - name: Email reminders, follow-ups and calendar retries
-        env:
-          URL: ${{ secrets.CALBUZ_URL }}
-          SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$URL" ] || [ -z "$SECRET" ]; then echo "CALBUZ_URL or CRON_SECRET not set; skipping."; exit 0; fi
-          curl -fsS --max-time 120 -H "Authorization: Bearer $SECRET" "$URL/api/cron/reminders"
+          call() {
+            # Find where the address ends up (http → https, calbuz.com → www…) without sending the secret,
+            # then call that address with it.
+            target=$(curl -sSL -o /dev/null -w '%{url_effective}' --max-time 30 "${URL%/}$1")
+            if [ "$target" != "${URL%/}$1" ]; then echo "Note: CALBUZ_URL redirects to $target; set the secret to that address."; fi
+            case "$target" in https://*) ;; *) echo "Not an https address: $target"; exit 1;; esac
+            curl -fsS --max-time 120 -H "Authorization: Bearer $SECRET" "$target"
+            echo
+          }
+          call /api/cron/reminders
       - name: WhatsApp messages
-        env:
-          URL: ${{ secrets.CALBUZ_URL }}
-          SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$URL" ] || [ -z "$SECRET" ]; then exit 0; fi
-          curl -fsS --max-time 120 -H "Authorization: Bearer $SECRET" "$URL/api/cron/messages"
+          target=$(curl -sSL -o /dev/null -w '%{url_effective}' --max-time 30 "${URL%/}/api/cron/messages")
+          case "$target" in https://*) ;; *) echo "Not an https address: $target"; exit 1;; esac
+          curl -fsS --max-time 120 -H "Authorization: Bearer $SECRET" "$target"
+          echo
