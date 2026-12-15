@@ -31,6 +31,257 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "appointment-cancellation-policy",
+    title: "Appointment cancellation policy: templates for salons, clinics and coaches",
+    description: "How to write a fair appointment cancellation policy, how much notice to ask for, and copy-ready templates for salons, clinics, tutors and coaches. Plus how to enforce it online.",
+    category: "client-communication",
+    topics: ["templates", "small-business"],
+    date: "2026-12-15",
+    lead: "A cancellation policy isn’t about punishing clients. It tells them how much notice you need to offer the slot to someone else, and it saves you from deciding case by case. The best policies are short, specific and enforced by your booking system, so nobody has to have an awkward conversation.",
+    sections: [
+      {
+        heading: "What a good cancellation policy includes",
+        paragraphs: [
+          "Every policy answers four questions: how much notice a client must give to cancel or move, what happens if they cancel later than that, what happens if they don’t turn up, and how to reach you for exceptions. Leave out anything you won’t actually enforce. A rule you ignore teaches clients the policy doesn’t matter.",
+          "Match the notice to how easily you can refill the slot. A barber with a waiting list can live with two hours; a 90-minute colour or a first therapy session usually needs 24 to 48 hours.",
+        ],
+        table: { columns: ["Business", "Typical notice", "Late cancellation"], rows: [
+          ["Barber or nail bar", "2–4 hours", "Ask to rebook; repeat late cancels lose online booking"],
+          ["Hair colour, spa treatments", "24–48 hours", "Deposit kept"],
+          ["Physio, dentist, therapist", "24 hours", "Fee or deposit kept, except emergencies"],
+          ["Tutor or coach", "12–24 hours", "Session counted from the package"],
+        ] },
+      },
+      {
+        heading: "Copy-ready cancellation policy templates",
+        paragraphs: [
+          "Adapt the wording and numbers to your business, then put the same text on your booking page, in confirmations and in your reminders. Consistency is what makes a policy feel fair.",
+        ],
+        sample: "Salon: Please give us 24 hours’ notice to cancel or change your appointment, so we can offer the time to another client. Cancellations within 24 hours and missed appointments forfeit the deposit.\nClinic: If you can’t attend, please cancel at least 24 hours before your appointment. Late cancellations and missed appointments may be charged, except in emergencies.\nCoach or tutor: Sessions can be moved up to 12 hours before they start. Sessions cancelled later, or missed, count as used.",
+      },
+      {
+        heading: "Let the booking system enforce it",
+        paragraphs: [
+          "In CalBuz, open Settings → Cancellations and changes. Choose whether clients can cancel and reschedule online, how much notice each needs (from one hour up to a week), and how many times a booking can be moved. Add your policy in your own words, and it appears on the booking page and the client’s booking link. These settings are on every plan, including Free.",
+          "After the cut-off, the cancel and reschedule buttons close and the client is asked to contact you instead. That turns a late cancellation into a conversation you control, rather than an empty chair you discover at 9 am.",
+        ],
+      },
+      {
+        heading: "Pair the policy with reminders and deposits",
+        paragraphs: [
+          "Most late cancellations are forgetfulness, not bad faith. A reminder the day before, with the link to move the booking, gives clients a chance to cancel within your notice period. For long or high-value appointments, a deposit on Pro gives the policy real weight.",
+        ],
+      },
+    ],
+    links: [["WhatsApp reminders", "/features/whatsapp-reminders"], ["How to take appointment deposits", "/blog/appointment-deposits"], ["Reduce appointment no-shows", "/blog/reduce-appointment-no-shows"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "appointment-deposits",
+    title: "How to take deposits for appointments (and when to ask for one)",
+    description: "When to charge a booking deposit, how much to ask for, and how to collect it with bank transfer, PayPal, Stripe payment links or local wallets. A practical guide for service businesses.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-15",
+    lead: "A deposit is the simplest no-show insurance a service business has. Clients who have paid something turn up, and those who can’t make it tell you early. The trick is asking for a deposit only where it matters, and making it easy to pay.",
+    sections: [
+      {
+        heading: "When a deposit makes sense",
+        paragraphs: [
+          "Ask for a deposit when a missed appointment is expensive: long services, first visits from new clients, peak times like Saturdays and Fridays before holidays, and anything you prepare for in advance, such as colour, bridal, photo shoots or custom work. Short, easily refilled appointments usually don’t need one.",
+        ],
+        table: { columns: ["Appointment", "Deposit?", "Typical amount"], rows: [
+          ["30-minute haircut, regular client", "No", "—"],
+          ["Full colour or extensions", "Yes", "20–30% of the price"],
+          ["Bridal or event booking", "Yes", "25–50%"],
+          ["Photography mini session", "Yes", "Full price or a fixed fee"],
+          ["First physio or therapy session", "Optional", "A fixed fee"],
+        ] },
+      },
+      {
+        heading: "How clients can pay",
+        paragraphs: [
+          "Clients pay the way they already pay people: a bank transfer, a PayPal.me link, a Stripe Payment Link, a Wise link or, in Pakistan, JazzCash, Easypaisa, SadaPay, NayaPay or Raast. On CalBuz Pro, you add your own payment links and accounts under Integrations → Get paid directly. The money goes straight to you; CalBuz never holds it.",
+          "After booking, the client sees how much to pay and where, pays, and taps “I’ve paid”. You check your account and confirm, and the booking shows as paid. You can also allow paying the rest at the visit.",
+        ],
+      },
+      {
+        heading: "Set a deposit on a service",
+        paragraphs: [
+          "Open a service, enter a deposit amount next to the price, and save. Deposits are part of CalBuz Pro. Mention the deposit and what happens to it in your cancellation policy, so clients know the rules before they pay.",
+        ],
+        sample: "Deposit wording for your booking page:\nA deposit of 25% secures your appointment and comes off the final price. It’s refundable if you cancel at least 48 hours before your appointment.",
+      },
+      {
+        heading: "Keep it friendly",
+        paragraphs: [
+          "Explain the deposit in one line, say it comes off the final bill, and thank clients for paying it. Most clients understand that a deposit protects the time you keep free for them. Regular clients with a good record can be given a deposit-free service, such as a separate “Returning client” booking type.",
+        ],
+      },
+    ],
+    links: [["Appointment cancellation policy templates", "/blog/appointment-cancellation-policy"], ["Salon booking software", "/solutions/salons-and-spas"], ["Photography mini sessions", "/blog/photography-mini-sessions"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "scheduling-across-time-zones",
+    title: "How to schedule appointments across time zones without mistakes",
+    description: "Avoid missed calls with international clients: show times in each client’s time zone, handle daylight saving changes and send calendar invites that convert automatically.",
+    category: "scheduling",
+    topics: ["small-business", "integrations"],
+    date: "2026-12-15",
+    lead: "“Is that 3 pm your time or mine?” is how international appointments go wrong. Tutors with students abroad, coaches with clients in three countries and consultants who sell online all lose sessions to time zone mix-ups. The fix is to stop converting times by hand.",
+    sections: [
+      {
+        heading: "Why time zone mistakes happen",
+        paragraphs: [
+          "Most mistakes come from three places: a time written without a zone, a daylight saving change between booking and appointment, and a calendar invite created in the wrong zone. Countries change their clocks on different dates, and some don’t change at all, so a gap that was four hours in March can be five in April.",
+        ],
+        table: { columns: ["You’re in", "Client is in", "What usually goes wrong"], rows: [
+          ["Karachi", "London", "The gap changes when the UK changes its clocks"],
+          ["Dubai", "New York", "“Morning” for one is the night before for the other"],
+          ["Toronto", "Sydney", "The date is different, not just the hour"],
+        ] },
+      },
+      {
+        heading: "Let clients see times in their own zone",
+        paragraphs: [
+          "A booking page should show your free times in the visitor’s time zone, detected from their device, with a way to change it when they’re travelling. CalBuz does this on every booking page and supports more than 400 time zones. You set your own zone once, and your working hours stay in your local time.",
+          "Confirmation emails to clients use the time zone they booked in, and every confirmation includes a calendar file that converts the time automatically in Google Calendar, Outlook or Apple Calendar.",
+        ],
+      },
+      {
+        heading: "Sync your calendar to avoid double bookings",
+        paragraphs: [
+          "Connect Google Calendar or Outlook so busy times block your booking page and new bookings appear in your calendar. With Google Calendar, CalBuz can add a Google Meet link; with Outlook, a Microsoft Teams link. One calendar is free; more calendars and Zoom are on Pro.",
+        ],
+      },
+      {
+        heading: "Write times the safe way",
+        paragraphs: [
+          "When you must write a time in a message, include the zone or the city, and the date. Better still, send the booking link and let the page do the conversion.",
+        ],
+        sample: "Good: Tuesday 14 January, 15:00 London time (20:00 in Karachi).\nBetter: Here’s my booking page, it shows my free times in your time zone: calbuz.com/yourname",
+      },
+    ],
+    links: [["Scheduling software for tutors", "/solutions/tutors"], ["Prevent double bookings with calendar sync", "/help/calendar-sync"], ["Online tutoring schedule", "/help/online-tutoring-schedule"], ["How to share a booking link", "/blog/how-to-share-a-booking-link"]],
+  },
+  {
+    slug: "clinic-queue-management",
+    title: "Clinic queue management: shorter waits and a calmer waiting room",
+    description: "How a live patient queue works for clinics: ticket numbers, walk-ins alongside appointments, live wait estimates and WhatsApp alerts when it’s nearly a patient’s turn.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-15",
+    lead: "In many clinics, an appointment time is only a rough guide. Doctors run late, walk-ins arrive and patients crowd the waiting room for an hour. A live queue doesn’t make the doctor faster, but it tells every patient where they stand, so they can wait in the car, the café or at home instead of in a packed room.",
+    sections: [
+      {
+        heading: "How a live patient queue works",
+        paragraphs: [
+          "Each confirmed patient gets a ticket number for their doctor and day: online bookings, phone bookings and walk-ins alike. The line follows booked times, and walk-ins are placed at their arrival time, so they slot in fairly between appointments.",
+          "Patients open their booking link to see who is being seen now, how many people are ahead of them and an estimated wait that updates on its own. When it’s nearly their turn, about 15 minutes before, they get a WhatsApp message, and if the doctor runs late, the alert moves later too.",
+        ],
+        table: { columns: ["Time", "What happens"], rows: [
+          ["09:00", "Ticket #12 booked online for 10:30 with Dr Amina"],
+          ["09:40", "Walk-in added at the front desk as ticket #13"],
+          ["10:05", "Dr Amina is running 10 minutes late; the desk adds +10 min"],
+          ["10:25", "Ticket #12 gets a WhatsApp turn alert"],
+        ] },
+      },
+      {
+        heading: "Run the queue from the front desk",
+        paragraphs: [
+          "The desk sees today’s line for each doctor and can call the next patient, finish a visit, mark a no-show, put a patient back in line or add a delay. The page refreshes itself every few seconds, so receptionists don’t have to.",
+        ],
+      },
+      {
+        heading: "Follow up after the visit",
+        paragraphs: [
+          "Many patients need a check-up a week or a month later. CalBuz can send a WhatsApp follow-up a set number of days after a completed visit, at a sensible local time, so patients rebook without a phone call.",
+        ],
+      },
+      {
+        heading: "Set it up in CalBuz",
+        paragraphs: [
+          "The clinic queue is part of CalBuz Team, with up to five doctors or therapists. Turn it on in Settings → Clinic queue. Patients opt in to WhatsApp messages when they book, and can reply STOP at any time.",
+        ],
+      },
+    ],
+    links: [["Clinic appointment booking software", "/solutions/clinics"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["Reduce appointment no-shows", "/blog/reduce-appointment-no-shows"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "sell-session-packages",
+    title: "How to sell session packages and class packs",
+    description: "Sell coaching packages, lesson packs and personal training bundles that clients pay for once and book session by session. Pricing ideas, wording and setup.",
+    category: "scheduling",
+    topics: ["small-business", "templates"],
+    date: "2026-12-15",
+    lead: "Selling one session at a time means selling again every week. A package of five or ten sessions gives clients a reason to commit, gives you predictable income, and turns “Should I book again?” into “When’s my next session?”.",
+    sections: [
+      {
+        heading: "Which packages sell",
+        paragraphs: [
+          "Packages work best when progress takes several sessions: coaching programmes, language lessons, exam prep, personal training, physio courses and skin treatments. Name the package after the result rather than the count, and keep it to two or three options.",
+        ],
+        table: { columns: ["Business", "Package", "Pricing idea"], rows: [
+          ["Personal trainer", "10 sessions", "Price of 9"],
+          ["Language tutor", "8 lessons, exam prep", "10% off single lessons"],
+          ["Career coach", "4 sessions over 2 months", "Fixed programme price"],
+          ["Physiotherapist", "Course of 6 treatments", "Small discount, paid upfront"],
+        ] },
+      },
+      {
+        heading: "How clients book from a package",
+        paragraphs: [
+          "In CalBuz, a package is a service type of its own: you set the number of sessions, the length of each and the total price. The client buys the package and books the first session; they can then book every remaining session from their package link. CalBuz counts what’s used and what’s left, and missed sessions count too.",
+          "Session packages are part of CalBuz Pro. Combine them with weekly bookings when clients want the same slot every week.",
+        ],
+      },
+      {
+        heading: "Wording that sells the package",
+        paragraphs: [
+          "Describe what changes by the end, not just the number of sessions, and say how long the package stays valid.",
+        ],
+        sample: "Spanish exam prep · 8 lessons\nEight 45-minute lessons to get you ready for the B1 exam, with a mock test in lesson 7. Book each lesson when it suits you within three months.",
+      },
+    ],
+    links: [["Scheduling software for coaches", "/solutions/coaches-and-consultants"], ["Class booking for fitness studios", "/solutions/fitness-studios"], ["Group bookings or individual appointments?", "/blog/group-bookings-vs-individual-appointments"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "round-robin-scheduling",
+    title: "Round robin scheduling: share new bookings fairly across your team",
+    description: "What round robin scheduling is, when to use it instead of letting clients pick a person, and how to set it up for salons, clinics and sales teams.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-15",
+    lead: "When clients can pick any free staff member, the same two names fill up first and the newest team member waits. Round robin scheduling takes turns: each new booking goes to the next person who is free at that time, so work and income are shared fairly.",
+    sections: [
+      {
+        heading: "Round robin or “choose your stylist”?",
+        paragraphs: [
+          "Let clients choose a person when the relationship matters: a regular hairdresser, a named therapist, a tutor who knows the student. Use round robin for first visits, quick services and enquiries, where clients care about the time more than the name.",
+        ],
+        table: { columns: ["Situation", "Best option"], rows: [
+          ["Regular client with a favourite stylist", "Client picks the person"],
+          ["New client, any available stylist", "Round robin"],
+          ["Discovery calls for a sales team", "Round robin"],
+          ["Follow-up with the same doctor", "Client picks the person"],
+        ] },
+      },
+      {
+        heading: "How round robin works in CalBuz",
+        paragraphs: [
+          "On Team, each staff member has their own services and hours. Clients choose “anyone available” and see every time at least one person can take. With round robin turned on, CalBuz gives each new online booking to the next free person after whoever got the last one, so bookings rotate instead of piling up on the first name in the list.",
+          "Clients who want someone specific can still choose them, and the front desk can assign bookings by hand. Staff reports show how bookings are spread.",
+        ],
+      },
+      {
+        heading: "Tips for a fair rotation",
+        paragraphs: [
+          "Keep everyone’s services and hours up to date, because the rotation only offers people who can actually do the service. Review the staff report monthly: if one person still gets far fewer bookings, check whether their hours line up with the times clients want.",
+        ],
+      },
+    ],
+    links: [["Salon booking software", "/solutions/salons-and-spas"], ["Routing forms", "/features/routing-forms"], ["Compare plans", "/pricing"], ["How CalBuz works", "/help/how-calbuz-works"]],
+  },
+  {
     slug: "whatsapp-appointment-reminders",
     title: "WhatsApp appointment reminders: cut no-shows without SMS fees",
     description: "Send appointment reminders on WhatsApp in your client’s language: one tap from your own phone for free, or automatically the day before on Pro. Templates, timing and opt-out explained.",

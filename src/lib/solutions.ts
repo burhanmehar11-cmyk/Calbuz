@@ -46,7 +46,7 @@ export const solutions: Solution[] = [
       ["Can clients choose their stylist?", "Yes, on Team. Each stylist has their own services and hours, and clients can pick a person or the first available."],
       ["Can I take a deposit?", "Yes, on Pro. Set a deposit per service, and CalBuz shows clients how to pay and tracks it on the booking."],
     ],
-    links: [["Salon booking system guide", "/help/salon-booking-system"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["Booking page templates", "/features/booking-page-templates"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"]],
+    links: [["Salon booking system guide", "/help/salon-booking-system"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["Cancellation policy templates", "/blog/appointment-cancellation-policy"], ["How to take deposits", "/blog/appointment-deposits"], ["Round robin scheduling", "/blog/round-robin-scheduling"]],
   },
   {
     slug: "clinics",
@@ -75,7 +75,7 @@ export const solutions: Solution[] = [
       ["Does CalBuz support walk-in patients?", "Yes, on Team. Add walk-ins at the front desk and they join the same live queue as booked patients."],
       ["Can I ask intake questions?", "Yes, on every plan. Add your own questions to the booking form, required or optional."],
     ],
-    links: [["Routing forms", "/features/routing-forms"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["Prevent double bookings", "/help/calendar-sync"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"]],
+    links: [["Routing forms", "/features/routing-forms"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["Clinic queue management", "/blog/clinic-queue-management"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"]],
   },
   {
     slug: "coaches-and-consultants",
@@ -104,7 +104,7 @@ export const solutions: Solution[] = [
       ["Can clients pay before the call?", "Yes, on Pro. Add a price or deposit to a service and CalBuz tracks payment on each booking."],
       ["Does it work with Zoom?", "Yes. Zoom is on Pro; Google Meet and Microsoft Teams links are free with a connected calendar."],
     ],
-    links: [["Calendly alternative", "/help/calendly-alternative"], ["Routing forms", "/features/routing-forms"], ["HubSpot integration", "/features/hubspot-integration"], ["Discovery call agenda", "/blog/discovery-call-agenda"]],
+    links: [["Calendly alternative", "/help/calendly-alternative"], ["Routing forms", "/features/routing-forms"], ["Sell session packages", "/blog/sell-session-packages"], ["Discovery call agenda", "/blog/discovery-call-agenda"]],
   },
   {
     slug: "fitness-studios",
@@ -133,7 +133,7 @@ export const solutions: Solution[] = [
       ["Can I sell class packs?", "Yes, on Pro. Create a multi-session package and each booking takes one session from it."],
       ["Is there a member app?", "Members book from your booking page in any phone browser. There’s nothing to install."],
     ],
-    links: [["Group bookings vs individual appointments", "/blog/group-bookings-vs-individual-appointments"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["How CalBuz works", "/help/how-calbuz-works"], ["Compare plans", "/pricing"]],
+    links: [["Group bookings vs individual appointments", "/blog/group-bookings-vs-individual-appointments"], ["WhatsApp reminders", "/features/whatsapp-reminders"], ["Sell class packs", "/blog/sell-session-packages"], ["Compare plans", "/pricing"]],
   },
   {
     slug: "tutors",
@@ -162,7 +162,7 @@ export const solutions: Solution[] = [
       ["Can parents book for their children?", "Yes. Add questions such as the student’s name and level to the booking form."],
       ["Can I sell lesson packages?", "Yes, on Pro. Students buy a pack once and book each lesson from it."],
     ],
-    links: [["Online tutoring schedule", "/help/online-tutoring-schedule"], ["Share your booking link", "/blog/how-to-share-a-booking-link"], ["Prevent double bookings", "/help/calendar-sync"], ["Compare plans", "/pricing"]],
+    links: [["Online tutoring schedule", "/help/online-tutoring-schedule"], ["Scheduling across time zones", "/blog/scheduling-across-time-zones"], ["Prevent double bookings", "/help/calendar-sync"], ["Compare plans", "/pricing"]],
   },
 ];
 
