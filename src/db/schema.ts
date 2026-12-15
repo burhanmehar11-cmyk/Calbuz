@@ -34,6 +34,7 @@ export const locationKindEnum = pgEnum("location_kind", [
   "phone",
   "custom",
   "zoom",
+  "teams",
 ]);
 
 export const bookingStatusEnum = pgEnum("booking_status", [
@@ -209,6 +210,8 @@ export const businesses = pgTable("businesses", {
   maxReschedules: integer("max_reschedules"),
   /** The business's own words (refunds, late arrival…), shown when booking, on the booking page and in emails. */
   policyText: text("policy_text"),
+  /** Pro: Google Analytics / Google Ads tag (G-… or AW-…) on the public booking pages. */
+  gaMeasurementId: text("ga_measurement_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -320,6 +323,10 @@ export const services = pgTable(
     questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
     locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
     locationDetail: text("location_detail"),
+    /** Pro: send the client here after booking (https only). */
+    redirectUrl: text("redirect_url"),
+    /** Add the booking's code, time and service to redirectUrl's query. */
+    redirectWithDetails: boolean("redirect_with_details").notNull().default(false),
     color: text("color").notNull().default("#3B35E1"),
     /** Clinic queue: days after a completed visit to offer a follow-up on WhatsApp. Null = off. */
     followUpDays: integer("follow_up_days").default(7),

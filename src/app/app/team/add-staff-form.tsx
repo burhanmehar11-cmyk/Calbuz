@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addStaff } from "../../actions";
+import { addStaff } from "../actions";
 import { FormStatus } from "@/components/form-status";
 import { SubmitButton } from "@/components/submit-button";
 

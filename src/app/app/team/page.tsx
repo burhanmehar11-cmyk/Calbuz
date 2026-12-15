@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { staff } from "@/db/schema";
-import { PageSkeleton } from "@/components/page-header";
+import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { formatPhone } from "@/lib/phone";
 import { requireBusiness } from "@/server/auth";
-import { setStaffActive } from "../../actions";
+import { setStaffActive } from "../actions";
 import { Roles } from "./roles";
 import { changeRotation } from "./access";
 import { appUrl } from "@/server/messages";
@@ -64,8 +64,11 @@ async function Team() {
 
 export default function TeamPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <Team />
-    </Suspense>
+    <>
+      <PageHeader title="Team" subtitle="The people clients can book, and who can see the schedule." />
+      <Suspense fallback={<PageSkeleton />}>
+        <Team />
+      </Suspense>
+    </>
   );
 }

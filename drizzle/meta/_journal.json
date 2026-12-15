@@ -134,6 +134,13 @@
       "when": 1797327218329,
       "tag": "0018_booking_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797327962788,
+      "tag": "0019_redirect_ga_teams",
+      "breakpoints": true
     }
   ]
 }

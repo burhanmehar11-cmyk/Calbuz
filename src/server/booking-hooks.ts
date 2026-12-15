@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, messageJobs } from "@/db/schema";
 import { notifyBooking } from "./automation";
@@ -58,7 +58,16 @@ export async function afterBookingRescheduled(bookingId: string) {
     await db
       .update(bookings)
       .set({ meetingProvider: null, meetingUrl: null, meetingExternalId: null })
-      .where(and(eq(bookings.id, bookingId), inArray(bookings.meetingProvider, ["zoom", "google_meet"])));
+      .where(
+        and(
+          eq(bookings.id, bookingId),
+          or(
+            eq(bookings.meetingProvider, "zoom"),
+            // Meet and Teams links made with a calendar event; a fixed link pasted on the service has no event.
+            and(inArray(bookings.meetingProvider, ["google_meet", "teams"]), isNotNull(bookings.meetingExternalId)),
+          ),
+        ),
+      );
   } catch (err) {
     console.error("[integrations] reschedule unsync failed", bookingId, err);
   }

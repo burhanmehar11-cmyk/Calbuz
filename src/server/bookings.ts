@@ -1,4 +1,5 @@
 import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
+import { fixedMeeting } from "@/lib/meetings";
 import "server-only";
 import { recordEventSafe } from "./activity";
 import { and, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
@@ -63,9 +64,7 @@ export interface NewBookingClient {
 }
 
 function fixedMeet(service: Service) {
-  return service.locationKind === "google_meet" && service.locationDetail?.startsWith("https://meet.google.com/")
-    ? { meetingUrl: service.locationDetail, meetingProvider: "google_meet" }
-    : {};
+  return fixedMeeting(service.locationKind, service.locationDetail) ?? {};
 }
 
 /** How much the client owes and in what state, before any payment. */

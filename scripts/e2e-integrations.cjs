@@ -91,6 +91,7 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   const visit = await svc("visit", "Studio visit", "in_person", [ana.id, ben.id]);
   const zoomCall = await svc("zoom-call", "Zoom call", "in_person", [ana.id, ben.id]);
   await svc("meet-call", "Meet call", "google_meet", [ana.id]);
+  await svc("teams-call", "Teams call", "teams", [ana.id, ben.id]);
   const token = crypto.randomBytes(32).toString("base64url");
   await sql`insert into sessions (id, user_id, expires_at, auth_method)
             values (${crypto.createHash("sha256").update(token).digest("hex")}, ${user.id}, now() + interval '1 day', 'password')`;
@@ -254,6 +255,27 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   check(meetEv?.provider === "google_calendar", "the Meet link came from the Google event");
   await c.reload();
   check(/Google Meet/.test((await c.getByTestId("join-meeting").innerText().catch(() => "")) || ""), "booking page shows Join on Google Meet");
+
+  /* ---------- Microsoft Teams service: Teams link from the Outlook calendar ---------- */
+  const TMAIL = `teams.${stamp}@example.com`;
+  const t = await book("teams-call", "Tia Teams", TMAIL, "+447400123459");
+  const tRow = await until(async () => {
+    const r = await t.row();
+    return r.integrations_synced_at ? r : null;
+  });
+  check(tRow?.meeting_provider === "teams" && /^https:\/\/teams\.microsoft\.com\//.test(tRow?.meeting_url || ""), "Teams link created through Outlook Calendar");
+  const teamsEv = mockLog().find((l) => l.type === "event_created" && l.meetUrl === tRow?.meeting_url);
+  check(teamsEv?.provider === "outlook_calendar", "the Teams link came from the Outlook event");
+  await c.reload();
+  check(/Microsoft Teams/.test((await c.getByTestId("join-meeting").innerText().catch(() => "")) || ""), "booking page shows Join on Microsoft Teams");
+  if (SERVER_LOG) {
+    const ok = await until(() => {
+      const log = serverLog();
+      const i = log.indexOf(`[email] to=${TMAIL}`);
+      return i >= 0 && log.slice(i, i + 4000).includes(tRow.meeting_url) && log.slice(i, i + 4000).includes("Join on Microsoft Teams");
+    });
+    check(ok, "confirmation email carries the Teams link");
+  }
 
   /* ---------- Owner sees the meeting on the booking card ---------- */
   await o.goto(`${BASE}/app/bookings`);

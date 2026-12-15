@@ -7,6 +7,7 @@ import {
   BarChart3,
   BellRing,
   Blocks,
+  Bot,
   CalendarCheck,
   CalendarDays,
   Clock,
@@ -17,6 +18,7 @@ import {
   Settings,
   Ticket,
   Users,
+  UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -34,6 +36,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
       { href: "/app/queue", label: "Clinic queue", icon: Ticket },
       { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/app/settings/hours", label: "Availability", icon: Clock },
+      { href: "/app/team", label: "Team", icon: UsersRound },
     ],
   },
   {
@@ -48,6 +51,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
     items: [
       { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
       { href: "/app/integrations", label: "Integrations", icon: Blocks },
+      { href: "/app/automations", label: "Automations", icon: Bot },
     ],
   },
 ];

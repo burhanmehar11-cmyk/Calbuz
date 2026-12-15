@@ -6,7 +6,6 @@ import { Tabs } from "@/components/tabs";
 const tabs = [
   { href: "/app/settings", label: "Business" },
   { href: "/app/settings/hours", label: "Availability" },
-  { href: "/app/settings/team", label: "Team" },
   { href: "/app/settings/messages", label: "Messages" },
   { href: "/app/settings/share", label: "Share & embed" },
   { href: "/app/settings/tools", label: "Branding & tools" },

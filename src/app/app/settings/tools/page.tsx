@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { McpAddress } from "@/components/mcp-address";
 import { Suspense } from "react";
 import { hasPro } from "@/lib/access";
 import { requireBusiness } from "@/server/auth";
@@ -8,13 +7,12 @@ import { senderStatus } from "@/server/whatsapp";
 import { ToolForm } from "./form";
 import { COLORS } from "./colors";
 
-function McpSetup() {
+function AutomationsLink() {
   return (
-    <section className="card space-y-3 p-5">
-      <h2 className="font-bold">Connect ChatGPT or Claude</h2>
-      <p className="text-sm text-muted">Add the CalBuz MCP server to find available times and prepare booking links. Clients confirm on CalBuz.</p>
-      <McpAddress />
-      <Link href="/help/mcp" className="inline-block text-sm font-bold text-brand hover:underline">View setup instructions →</Link>
+    <section className="card space-y-2 p-5">
+      <h2 className="font-bold">AI agents, API and webhooks</h2>
+      <p className="text-sm text-muted">Connecting Claude or ChatGPT, API keys and Zapier or Make webhooks are under Automations.</p>
+      <Link href="/app/automations" className="inline-block text-sm font-bold text-brand hover:underline">Open Automations →</Link>
     </section>
   );
 }
@@ -24,10 +22,8 @@ async function Tools() {
   if (!hasPro(b))
     return (
       <div className="space-y-3">
-        <McpSetup />
-        <PlanLock feature="Branding, custom domain and developer tools" />
-        {b.apiKeyHash && <ToolForm tool="remove-key" label="Revoke API key" />}
-        {b.webhookUrl && <ToolForm tool="remove-hook" label="Remove webhook" />}
+        <PlanLock feature="Branding, analytics and custom domain" />
+        <AutomationsLink />
         {b.customDomain && <ToolForm tool="remove-domain" label="Remove domain" />}
       </div>
     );
@@ -73,6 +69,25 @@ async function Tools() {
           View booking page ↗
         </a>
       </section>
+      <section className="card space-y-3 p-5" data-testid="analytics-settings">
+        <h2>Google Analytics and Ads</h2>
+        <p>
+          Add your Google tag to your booking pages. CalBuz sends a <code>page_view</code> for each page and a{" "}
+          <code>generate_lead</code> event when someone books, so you can mark it as a conversion. Mention Google
+          Analytics in your own privacy notice.
+        </p>
+        <p>For Google Ads, add your conversion label after a slash, like AW-123456789/AbCdEfGh.</p>
+        <ToolForm tool="analytics" label="Save tag">
+          <input
+            className="field"
+            name="gaId"
+            aria-label="Google tag ID"
+            maxLength={70}
+            defaultValue={b.gaMeasurementId ?? ""}
+            placeholder="G-XXXXXXXXXX or AW-XXXXXXXXX"
+          />
+        </ToolForm>
+      </section>
       <section className="card space-y-3 p-5">
         <h2>Booking domain</h2>
         <p>For book.example.com add a DNS TXT record at _calbuz.book.example.com with this value.</p>
@@ -111,41 +126,7 @@ async function Tools() {
           </label>
         </ToolForm>
       </section>
-      <McpSetup />
-      <section className="card space-y-3 p-5">
-        <h2>Bookings API</h2>
-        <p>
-          Read up to 100 appointments per request at <code>GET /api/v1/bookings</code>. Send your key as a Bearer token.
-          Pass the next cursor as <code>?after=</code> for the next page. Keys are shown once.
-        </p>
-        <p>To read your schedule through MCP, use the same key in a trusted client’s secure Bearer token setting. Keep keys out of chat. Revoking a key disconnects both integrations.</p>
-        <ToolForm
-          tool="key"
-          label={b.apiKeyHash ? "Replace existing API key" : "Generate API key"}
-          remove={b.apiKeyHash ? "remove-key" : undefined}
-        />
-      </section>
-      <section className="card space-y-3 p-5">
-        <h2>Booking webhooks</h2>
-        <p>
-          Send appointment IDs, times and status to a Zapier Catch Hook or Make webhook. No client contact details are
-          sent. Each save replaces your signing secret.
-        </p>
-        <ToolForm
-          tool="hook"
-          label={b.webhookUrl ? "Replace webhook" : "Connect webhook"}
-          remove={b.webhookUrl ? "remove-hook" : undefined}
-        >
-          <input
-            className="field"
-            type="url"
-            name="url"
-            aria-label="Webhook URL"
-            placeholder="https://hooks.zapier.com/hooks/catch/…"
-            required
-          />
-        </ToolForm>
-      </section>
+      <AutomationsLink />
     </div>
   );
 }

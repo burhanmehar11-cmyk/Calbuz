@@ -1,4 +1,5 @@
 import { hasPro } from "@/lib/access";
+import { meetingLabel } from "@/lib/meetings";
 import "server-only";
 import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
@@ -157,7 +158,7 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   if (booking.packageSize) rows.push(["Package", `${booking.packageSize} sessions · one total payment`]);
   if (booking.packageRootId) rows.push(["Package", "Included in your paid package"]);
   if (staff) rows.push(["With", staff.name]);
-  if (booking.meetingUrl) rows.push([booking.meetingProvider === "zoom" ? "Join on Zoom" : "Join on Google Meet", booking.meetingUrl]);
+  if (booking.meetingUrl) rows.push([`Join on ${meetingLabel(booking.meetingProvider)}`, booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const label = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";

@@ -9,6 +9,7 @@ export const PLANS = [
       "Unlimited services and bookings",
       "One Google or Outlook calendar",
       "Google Meet with Google Calendar",
+      "Microsoft Teams with Outlook Calendar",
       "Group bookings and approvals",
       "Email confirmations and reminders",
       "WhatsApp links and reminder queue",

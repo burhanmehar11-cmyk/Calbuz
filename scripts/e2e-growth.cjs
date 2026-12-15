@@ -63,6 +63,7 @@ async function run() {
     await o.locator("input[name=enabled]").check();
     await button(o, "Save").click();
     await visible(o, "Saved.");
+    await o.goto(base + "/app/automations");
     await button(o, "Generate API key").click();
     const key = await o.locator("code").filter({ hasText: /^cb_/ }).innerText();
     const api = async () => c.request.get(base + "/api/v1/bookings", { headers: { Authorization: "Bearer " + key } });
@@ -138,7 +139,7 @@ async function run() {
     await visible(o, "View Pro plan");
     await sql`update businesses set plan='business' where id=${b.id}`;
     await sql`insert into staff (business_id,name) values (${b.id},'Staff A'),(${b.id},'Staff B')`;
-    await o.goto(base + "/app/settings/team");
+    await o.goto(base + "/app/team");
     await o.locator("input[name=rotation]").check();
     await button(o, "Save rotation").click();
     await o.waitForLoadState("networkidle");

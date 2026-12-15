@@ -14,7 +14,6 @@ import {
   Store,
   UserPlus,
   UserRound,
-  UsersRound,
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/menu";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -108,9 +107,6 @@ export function AccountMenu({
         </Link>
         <Link href="/app/settings/messages" role="menuitem" className={menuItemClass}>
           <MessageSquareText size={16} className="text-muted" /> Messages
-        </Link>
-        <Link href="/app/settings/team" role="menuitem" className={menuItemClass}>
-          <UsersRound size={16} className="text-muted" /> Team
         </Link>
         <Link href="/app/settings/share" role="menuitem" className={menuItemClass}>
           <Code2 size={16} className="text-muted" /> Share &amp; embed

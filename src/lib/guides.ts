@@ -50,8 +50,8 @@ export const guides: Guide[] = [
         "Ask for available times in your time zone. The assistant can check up to seven days at once. Choose a slot and ask for a booking link. The link opens the details form if the time is still available.",
         "Opening a link does not hold a slot. Enter contact details on CalBuz, review the price and complete any required steps. Check the resulting status for approval or payment requirements."],
       ["Read a private schedule on Pro or Team",
-        "In Settings → Branding & tools, generate a Bookings API key. Replacing a key disconnects existing integrations that use it. Only use a trusted MCP client with secure custom header support. Set its Authorization header to Bearer followed by a space and the key. Never paste the key into a prompt, a URL or a public configuration file.",
-        "This adds list_bookings for the connected workspace. Results include booking codes, services, times, status and dashboard links. Client contact details, private management links and notes stay out of these results. Revoke the key in Branding & tools to end access.",
+        "Open Automations in the CalBuz sidebar and generate an API key. Replacing a key disconnects existing integrations that use it. Only use a trusted MCP client with secure custom header support. Set its Authorization header to Bearer followed by a space and the key. Never paste the key into a prompt, a URL or a public configuration file.",
+        "This adds list_bookings for the connected workspace. Results include booking codes, services, times, status and dashboard links. Client contact details, private management links and notes stay out of these results. Revoke the key in Automations to end access.",
         "If your client has no secure Bearer setting, use the public tools and open your schedule in CalBuz to manage appointments."],
     ],
     example: { title: "Try these requests in order", rows: [

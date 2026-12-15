@@ -128,7 +128,10 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
   }
 
   // Calendar events for whoever's calendar covers this booking.
-  const wantMeet = service.locationKind === "google_meet" && !service.locationDetail && !booking.meetingProvider;
+  // Meet links come with a Google Calendar event, Teams links with an Outlook one.
+  const meetKind = service.locationKind === "google_meet" || service.locationKind === "teams" ? service.locationKind : null;
+  const meetCalendar = meetKind === "teams" ? "outlook_calendar" : "google_calendar";
+  const wantMeet = !!meetKind && !service.locationDetail && !booking.meetingProvider;
   const calendars = conns.filter(
     (c) =>
       (CALENDARS as readonly string[]).includes(c.provider) &&
@@ -143,7 +146,7 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
       .onConflictDoNothing()
       .returning({ id: bookingCalendarEvents.id });
     if (!claimed) continue; // done already, or another run has it
-    const withMeet = wantMeet && !meetAsked && c.provider === "google_calendar";
+    const withMeet = wantMeet && !meetAsked && c.provider === meetCalendar;
     if (withMeet) meetAsked = true;
     try {
       const lines = [
@@ -167,7 +170,7 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
         meetingUrl = ev.meetUrl;
         await db
           .update(bookings)
-          .set({ meetingProvider: "google_meet", meetingUrl: ev.meetUrl, meetingExternalId: ev.id })
+          .set({ meetingProvider: meetKind ?? "google_meet", meetingUrl: ev.meetUrl, meetingExternalId: ev.id })
           .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)));
       }
       await used(c);

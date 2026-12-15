@@ -12,6 +12,7 @@ import { seal, sealingConfigured } from "@/server/integrations/seal";
 import { senderStatus } from "@/server/whatsapp";
 import { webhookTarget } from "@/server/automation";
 import { COLORS } from "./colors";
+import { normalizeGaId } from "@/lib/after-booking";
 
 export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: string; ok?: string; secret?: string }> {
   const { business } = await requireBusiness();
@@ -61,6 +62,12 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
         return { error: "Could not connect that domain. Check if it is already linked." };
       }
       return { ok: "Domain ownership verified. Contact CalBuz support to finish setup before sharing the link." };
+    }
+    case "analytics": {
+      const id = normalizeGaId(String(fd.get("gaId") ?? ""));
+      if (id === "invalid") return { error: "Enter a Google tag ID that starts with G- or AW-." };
+      await save({ gaMeasurementId: id });
+      return { ok: id ? "Google Analytics is on for your booking pages." : "Google Analytics is off." };
     }
     case "remove-domain":
       await save({ customDomain: null });

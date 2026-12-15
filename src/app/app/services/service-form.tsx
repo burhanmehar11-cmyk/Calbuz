@@ -28,8 +28,10 @@ export interface ServiceFormValues {
   maxPerDay: string;
   requiresApproval: boolean;
   active: boolean;
-  locationKind: "in_person" | "google_meet" | "zoom" | "phone" | "custom";
+  locationKind: "in_person" | "google_meet" | "zoom" | "teams" | "phone" | "custom";
   locationDetail: string;
+  redirectUrl: string;
+  redirectWithDetails: boolean;
   color: string;
   staffIds: string[];
   questions: BookingQuestion[];
@@ -211,6 +213,7 @@ export function ServiceForm({
                 <option value="in_person">At your place</option>
                 <option value="phone">Phone call</option>
                 <option value="google_meet">Google Meet</option>
+                <option value="teams">Microsoft Teams</option>
                 <option disabled={!pro} value="zoom">Zoom{!pro && " · Pro"}</option>
                 <option value="custom">Other</option>
               </select>
@@ -221,9 +224,10 @@ export function ServiceForm({
             </div>
           </div>
           <p className="hint -mt-2">
-            Each booking gets a unique link when you connect Zoom or enable adding bookings to Google Calendar in{" "}
-            <Link className="font-semibold text-brand" href="/app/integrations">Integrations</Link>. For Google Meet you can paste one fixed link
-            under details instead.
+            Each booking gets a unique link when you connect Zoom, or enable adding bookings to Google Calendar (Meet) or Outlook
+            Calendar (Teams, work or school accounts) in{" "}
+            <Link className="font-semibold text-brand" href="/app/integrations">Integrations</Link>. For Meet or Teams you can paste one
+            fixed link under details instead.
           </p>
           <div className="grid grid-cols-3 gap-3">
             <div>
@@ -254,6 +258,43 @@ export function ServiceForm({
               <span className="block font-semibold">Show on my booking page</span>
             </span>
           </label>
+
+          <div data-testid="redirect-settings">
+            <label className="label" htmlFor="redirectUrl">
+              After booking, send clients to{" "}
+              <span className="font-normal text-muted">{pro ? "(optional)" : "· Pro"}</span>
+            </label>
+            <input
+              className="field"
+              id="redirectUrl"
+              name="redirectUrl"
+              type="url"
+              inputMode="url"
+              maxLength={500}
+              disabled={!pro}
+              defaultValue={initial.redirectUrl}
+              placeholder="https://your-site.com/thank-you"
+            />
+            <p className="hint">
+              {pro ? (
+                "They see their confirmation first, then go to this page after a few seconds. Leave blank to stay on CalBuz."
+              ) : (
+                <>
+                  Send clients to your own thank-you page.{" "}
+                  <Link className="font-semibold text-brand" href={upgradeUrl("pro")}>Upgrade to Pro</Link>
+                </>
+              )}
+            </p>
+            {pro ? (
+              <label className="mt-2 flex items-start gap-3">
+                <input type="checkbox" name="redirectWithDetails" defaultChecked={initial.redirectWithDetails} className="mt-1 size-5 accent-brand" />
+                <span className="text-sm">
+                  <span className="block font-semibold">Add booking details to the link</span>
+                  <span className="text-muted">booking_code, start, end, service, status, name and email, for your own tracking.</span>
+                </span>
+              </label>
+            ) : null}
+          </div>
 
           {clinicQueue && kind === "one_on_one" ? (
             <div>

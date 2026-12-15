@@ -1,5 +1,7 @@
 import Image from "next/image";
 import type { Business } from "@/db/schema";
+import { hasPro } from "@/lib/access";
+import { GoogleTag, type Conversion } from "./google-tag";
 
 export function BusinessAvatar({ name, logoId, size = 56 }: { name: string; logoId?: string | null; size?: number }) {
   if (logoId) return (
@@ -36,11 +38,13 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
   );
 }
 
-export function Brand({ business, children }: { business: Business; children: React.ReactNode }) {
-  if (!business.brandColor) return children;
+/** A public booking page: the business's colour, and its Google tag (Pro). */
+export function Brand({ business, children, conversion }: { business: Business; children: React.ReactNode; conversion?: Conversion | null }) {
+  const tag = hasPro(business) && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} conversion={conversion} /> : null;
+  if (!business.brandColor) return <>{tag}{children}</>;
   const color = business.brandColor;
   return <div style={{
     "--color-brand": color, "--color-brand-dark": `color-mix(in srgb, ${color} 85%, black)`,
     "--color-on-brand": "white", "--color-tint": `color-mix(in srgb, ${color} 10%, white)`,
-  } as React.CSSProperties}>{children}</div>;
+  } as React.CSSProperties}>{tag}{children}</div>;
 }

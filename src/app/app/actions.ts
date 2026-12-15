@@ -8,6 +8,8 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { NOTICE_CHOICES } from "@/lib/booking-policy";
+import { normalizeRedirectUrl } from "@/lib/after-booking";
+import { MEET_LINK, TEAMS_LINK } from "@/lib/meetings";
 import { db } from "@/db";
 import {
   bookings,
@@ -226,7 +228,7 @@ const serviceSchema = z.object({
   bufferBeforeMinutes: z.coerce.number().int().min(0).max(240).default(0),
   bufferAfterMinutes: z.coerce.number().int().min(0).max(240).default(0),
   maxPerDay: z.string().optional(),
-  locationKind: z.enum(["in_person", "google_meet", "zoom", "phone", "custom"]).default("in_person"),
+  locationKind: z.enum(["in_person", "google_meet", "zoom", "teams", "phone", "custom"]).default("in_person"),
   locationDetail: z.string().trim().max(200).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#3B35E1"),
   questions: z.string().optional(),
@@ -296,13 +298,24 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     return { error: "Set the number of sessions and a total package price. Packages use a single full payment." };
   }
   if (d.locationKind === "google_meet") {
-    if (d.locationDetail && !/^https:\/\/meet\.google\.com\/[a-zA-Z0-9_-]+[\/?#]?\S*$/.test(d.locationDetail)) {
+    if (d.locationDetail && !MEET_LINK.test(d.locationDetail)) {
       return {error:"Enter a meet.google.com link or leave location details blank for automatic Meet links."};
     }
     if (!d.locationDetail && !(await meetHosts(db, business)).size) {
       return {error:"Connect Google Calendar with adding bookings enabled, or paste a Google Meet link in Location details."};
     }
   }
+  if (d.locationKind === "teams") {
+    if (d.locationDetail && !TEAMS_LINK.test(d.locationDetail)) {
+      return { error: "Enter a Microsoft Teams meeting link or leave location details blank for automatic Teams links." };
+    }
+    if (!d.locationDetail && !(await meetHosts(db, business, "teams")).size) {
+      return { error: "Connect Outlook Calendar with adding bookings enabled, or paste a Teams meeting link in Location details." };
+    }
+  }
+  const redirectUrl = normalizeRedirectUrl(String(fd.get("redirectUrl") ?? ""));
+  if (redirectUrl === "invalid") return { error: "Enter a full https:// web address to send clients to after booking." };
+  if (redirectUrl && !hasPro(business)) return { error: "Redirect after booking requires Pro." };
   const recurring = fd.get("allowRecurring") === "on";
   const couponCode = String(fd.get("couponCode") ?? "").trim().toUpperCase();
   const couponPercent = Number(fd.get("couponPercent"));
@@ -326,6 +339,9 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     name: d.name,
     description: d.description || null,
     kind: d.kind,
+    ...(hasPro(business)
+      ? { redirectUrl, redirectWithDetails: !!redirectUrl && fd.get("redirectWithDetails") === "on" }
+      : {}),
     ...(hasPro(business) ? { allowRecurring: recurring, couponCode: couponCode || null, couponPercent: couponCode ? couponPercent : null } : {}),
     sessionsCount: d.kind === "package" ? d.sessionsCount : null,
     durationMinutes: d.durationMinutes,

@@ -39,7 +39,7 @@ async function run() {
     await owner.getByLabel("Password").fill("calbuz123");
     await button(owner, "Log in").click();
     await owner.waitForURL(base + "/app");
-    for (const path of ["analytics", "settings/share", "settings/messages", "integrations", "settings/team", "queue", "bookings/new"]) {
+    for (const path of ["analytics", "settings/share", "settings/messages", "integrations", "team", "queue", "bookings/new"]) {
       await owner.goto(base + "/app/" + path);
       await owner.getByRole("link", { name: /^View (Pro|Team) plan$/ }).first().waitFor();
       if (path === "settings/share") {
@@ -60,7 +60,7 @@ async function run() {
     await owner.goto(base + "/app/settings/share");
     await visible(owner, "Show booking on your website");
     assert.equal(await frame("/glow-salon"), 200);
-    await owner.goto(base + "/app/settings/team");
+    await owner.goto(base + "/app/team");
     await visible(owner, "View Team plan");
     await owner.goto(base + "/app/services/new");
     const name = "Lessons " + Date.now();
@@ -115,7 +115,7 @@ async function run() {
     await visible(client, "1 of 2 sessions left");
     console.log("Downgrade, concurrent redemption, zero balance and cancellation passed");
     await change("business");
-    await owner.goto(base + "/app/settings/team");
+    await owner.goto(base + "/app/team");
     await visible(owner, /of 5 active/);
     while (await owner.locator('input[name=name]').count()) {
       const count = await owner.getByRole("button", { name: "Pause" }).count();

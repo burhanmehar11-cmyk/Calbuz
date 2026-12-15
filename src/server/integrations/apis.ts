@@ -92,7 +92,11 @@ export async function busyTimes(conn: IntegrationConnection, from: Date, to: Dat
 export async function createCalendarEvent(conn: IntegrationConnection, ev: NewEvent): Promise<{ id: string; meetUrl?: string }> {
   if (integrationsMock()) {
     const id = `mock-event-${randomUUID()}`;
-    const meetUrl = ev.withMeet && conn.provider === "google_calendar" ? `https://meet.google.com/mock-${id.slice(-8)}` : undefined;
+    const meetUrl = !ev.withMeet
+      ? undefined
+      : conn.provider === "google_calendar"
+        ? `https://meet.google.com/mock-${id.slice(-8)}`
+        : `https://teams.microsoft.com/l/meetup-join/mock-${id.slice(-8)}`;
     mockLog({ type: "event_created", provider: conn.provider, id, title: ev.title, start: ev.start, end: ev.end, meetUrl });
     return { id, meetUrl };
   }
@@ -122,10 +126,12 @@ export async function createCalendarEvent(conn: IntegrationConnection, ev: NewEv
         start: { dateTime: utc(ev.start), timeZone: "UTC" },
         end: { dateTime: utc(ev.end), timeZone: "UTC" },
         ...(ev.location ? { location: { displayName: ev.location } } : {}),
+        // Teams meetings need a work or school Microsoft account.
+        ...(ev.withMeet ? { isOnlineMeeting: true, onlineMeetingProvider: "teamsForBusiness" } : {}),
       }),
     });
-    const json = (await res.json()) as { id: string };
-    return { id: json.id };
+    const json = (await res.json()) as { id: string; onlineMeeting?: { joinUrl?: string } | null };
+    return { id: json.id, meetUrl: json.onlineMeeting?.joinUrl ?? undefined };
   }
   throw new IntegrationError("not_calendar", "Not a calendar");
 }

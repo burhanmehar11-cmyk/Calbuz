@@ -18,14 +18,18 @@ import type { AvailabilityInput, ResourceInput } from "@/lib/availability";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 import { externalBusy } from "./integrations/sync";
 
-/** Only hosts with an active, writable Google Calendar can create Meet links. */
-export async function meetHosts(db: Db, business: Business) {
+/**
+ * Hosts who can create automatic meeting links: an active, writable Google Calendar
+ * for Meet, or Outlook calendar for Microsoft Teams.
+ */
+export async function meetHosts(db: Db, business: Business, kind: "google_meet" | "teams" = "google_meet") {
+  const provider = kind === "teams" ? "outlook_calendar" : "google_calendar";
   const connections = await db.query.integrationConnections.findMany({
     where: eq(integrationConnections.businessId, business.id),
     columns: { id: true, provider: true, createdAt: true, staffId: true, settings: true, status: true },
   });
   return new Set(enabledConnections(business, connections)
-    .filter(c => c.provider === "google_calendar" && c.status === "active" && c.settings.addEvents !== false)
+    .filter(c => c.provider === provider && c.status === "active" && c.settings.addEvents !== false)
     .map(c => c.staffId));
 }
 
@@ -134,8 +138,8 @@ export async function loadAvailabilityInput(
           overrides: overrides.filter((o) => o.staffId === p.id),
         }));
 
-  if (service.locationKind === "google_meet" && !service.locationDetail) {
-    const hosts = await meetHosts(db, business);
+  if ((service.locationKind === "google_meet" || service.locationKind === "teams") && !service.locationDetail) {
+    const hosts = await meetHosts(db, business, service.locationKind);
     if (!hosts.has(null)) {
       resources = resources.filter(resource => hosts.has(resource.id));
     }

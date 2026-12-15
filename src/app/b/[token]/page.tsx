@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { meetingLabel } from "@/lib/meetings";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,6 +26,10 @@ import { WhatsappUpdates } from "./whatsapp-updates";
 import { patientQueueState } from "@/server/queue";
 import { isOptedOut } from "@/server/message-jobs";
 import { BookingThemeFooter } from "@/components/booking-footer";
+import { hasPro } from "@/lib/access";
+import { currencyDigits } from "@/lib/money";
+import { redirectTarget } from "@/lib/after-booking";
+import { AfterBookingRedirect } from "@/components/after-booking-redirect";
 
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
@@ -83,8 +88,28 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const whatsappOn = inQueue && !!client.phone && booking.whatsappOptIn && !(await isOptedOut(client.phone, business.id));
   const showWhatsapp = inQueue && !!client.phone && !cancelled && !past;
 
+  // Pro: conversion tracking and the business's own thank-you page, for a booking just made.
+  // A client who still has to pay online stays here to pay.
+  const pro = hasPro(business);
+  const justBooked = isNew === "1" && !cancelled;
+  const gaId = pro ? business.gaMeasurementId : null;
+  const conversion = gaId && justBooked
+    ? { id: String(booking.code), value: service.priceMinor / 10 ** currencyDigits(business.currency), currency: business.currency, service: service.name }
+    : null;
+  const redirectTo = pro && justBooked && service.redirectUrl && booking.paymentStatus !== "due"
+    ? redirectTarget(service.redirectUrl, service.redirectWithDetails, {
+        code: String(booking.code),
+        startAt: booking.startAt,
+        endAt: booking.endAt,
+        service: service.name,
+        status: booking.status,
+        clientName: client.name,
+        clientEmail: client.email,
+      })
+    : null;
+
   return (
-    <Brand business={business}>
+    <Brand business={business} conversion={conversion}>
       <BusinessHeader business={business} compact />
       <div className="mt-6 text-center">
         {cancelled ? (
@@ -109,6 +134,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             {business.contactMode === "email" ? " by email" : business.contactMode === "whatsapp" ? ", usually on WhatsApp" : ""}.
           </p>
         ) : null}
+        {redirectTo ? <AfterBookingRedirect url={redirectTo} business={business.name} /> : null}
       </div>
 
       {series.length > 0 && <section className="card mt-6 space-y-3 p-5">
@@ -304,7 +330,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         <div className="mt-6 space-y-3">
           {booking.meetingUrl && !past ? (
             <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="btn-primary w-full" data-testid="join-meeting">
-              <Video size={18} /> Join on {booking.meetingProvider === "zoom" ? "Zoom" : "Google Meet"}
+              <Video size={18} /> Join on {meetingLabel(booking.meetingProvider)}
             </a>
           ) : null}
           {messageBusiness ? (

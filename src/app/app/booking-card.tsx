@@ -1,4 +1,5 @@
 import { hasPro } from "@/lib/access";
+import { meetingLabel } from "@/lib/meetings";
 import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -126,7 +127,7 @@ export function BookingCard({
             ) : null}
             {booking.meetingUrl && !cancelled ? (
               <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="badge bg-tint text-brand hover:underline">
-                <Video size={11} /> {booking.meetingProvider === "zoom" ? "Zoom" : "Meet"} link
+                <Video size={11} /> {meetingLabel(booking.meetingProvider, true)} link
               </a>
             ) : null}
           </div>
