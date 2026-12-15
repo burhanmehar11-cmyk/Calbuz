@@ -3,19 +3,33 @@
 import { useState, useTransition } from "react";
 import { cancelBooking } from "./actions";
 
-export function CancelButton({ token }: { token: string }) {
+export function CancelButton({ token, note }: { token: string; /** The business's policy, shown before the client confirms. */ note?: string | null }) {
   const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (!confirming) {
     return (
-      <button type="button" className="btn-ghost btn-sm w-full text-alert hover:bg-alert/5" onClick={() => setConfirming(true)}>
+      <button type="button" className="btn-ghost btn-sm w-full text-alert hover:bg-alert/5" onClick={() => setConfirming(true)} data-testid="cancel-booking">
         Cancel booking
       </button>
     );
   }
   return (
-    <div className="rounded-[12px] border border-alert/30 bg-surface p-4 text-center">
+    <div className="rounded-[12px] border border-alert/30 bg-surface p-4 text-center" data-testid="cancel-confirm">
       <p className="font-semibold">Cancel this booking?</p>
+      {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
+      <label className="mt-3 block text-left">
+        <span className="label">
+          Reason <span className="font-normal text-muted">(optional, shared with the business)</span>
+        </span>
+        <textarea className="field min-h-16" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} name="reason" />
+      </label>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm text-alert">
+          {error}
+        </p>
+      ) : null}
       <div className="mt-3 flex justify-center gap-2">
         <button type="button" className="btn-secondary btn-sm" onClick={() => setConfirming(false)} disabled={pending}>
           Keep it
@@ -24,7 +38,12 @@ export function CancelButton({ token }: { token: string }) {
           type="button"
           className="btn-danger btn-sm"
           disabled={pending}
-          onClick={() => start(() => cancelBooking(token))}
+          onClick={() =>
+            start(async () => {
+              const r = await cancelBooking(token, reason);
+              if (r.error) setError(r.error);
+            })
+          }
         >
           {pending ? "Cancelling…" : "Yes, cancel"}
         </button>

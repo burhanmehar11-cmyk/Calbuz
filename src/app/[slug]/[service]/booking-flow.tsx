@@ -10,6 +10,7 @@ import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
 import { bookSlot } from "./actions";
+import { rescheduleBooking } from "@/app/b/[token]/actions";
 
 export interface FlowService {
   slug: string;
@@ -37,6 +38,10 @@ interface Props {
   service: FlowService;
   staff: { id: string; name: string }[];
   initialDays: PublicDay[];
+  /** The business's cancellation and change policy, shown before confirming. */
+  policy?: { lines: string[]; text: string | null } | null;
+  /** Moving an existing booking instead of making one. */
+  reschedule?: { token: string; currentStart: string; staffId: string | null } | null;
 }
 
 const PAGE_DAYS = 14;
@@ -62,7 +67,8 @@ export function BookingFlow(props: Props) {
   // Times show in the visitor's own zone once the browser tells us; the server renders the business zone.
   const [viewTz, setViewTz] = useState(businessTz);
   const [hour12, setHour12] = useState(true);
-  const [staffId, setStaffId] = useState<string>("");
+  const moving = props.reschedule ?? null;
+  const [staffId, setStaffId] = useState<string>(moving?.staffId ?? "");
   const [days, setDays] = useState<PublicDay[]>(props.initialDays);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(
@@ -70,7 +76,9 @@ export function BookingFlow(props: Props) {
   );
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
   const [step, setStep] = useState<"time" | "details">("time");
-  const [state, action] = useActionState(bookSlot, undefined);
+  const [bookState, bookAction] = useActionState(bookSlot, undefined);
+  const [moveState, moveAction] = useActionState(rescheduleBooking, undefined);
+  const state = moving ? moveState : bookState;
 
   useEffect(() => {
     const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -86,7 +94,11 @@ export function BookingFlow(props: Props) {
       setLoading(true);
       try {
         const q = new URLSearchParams(
-          linkToken ? { link: linkToken, days: String(PAGE_DAYS) } : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
+          moving
+            ? { reschedule: moving.token, days: String(PAGE_DAYS) }
+            : linkToken
+              ? { link: linkToken, days: String(PAGE_DAYS) }
+              : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
         );
         if (from) q.set("from", from);
         if (staff) q.set("staff", staff);
@@ -102,7 +114,7 @@ export function BookingFlow(props: Props) {
         setLoading(false);
       }
     },
-    [businessSlug, linkToken, service.slug, viewTz, businessTz],
+    [businessSlug, linkToken, service.slug, viewTz, businessTz, moving],
   );
 
   // A slot was taken while the client typed: refresh times and go back.
@@ -128,6 +140,58 @@ export function BookingFlow(props: Props) {
 
   const dueNow = service.depositMinor > 0 ? service.depositMinor : 0;
 
+  const policyBox = props.policy ? (
+    <div className="rounded-[12px] border border-line bg-surface p-4 text-sm" data-testid="policy-note">
+      <p className="font-semibold">Cancellations and changes</p>
+      <ul className="mt-1 space-y-0.5 text-muted">
+        {props.policy.lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {props.policy.text ? <p className="mt-2 whitespace-pre-line text-muted">{props.policy.text}</p> : null}
+    </div>
+  ) : null;
+
+  if (step === "details" && selectedStart && moving) {
+    const start = new Date(selectedStart);
+    const was = new Date(moving.currentStart);
+    return (
+      <div>
+        <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
+          <ArrowLeft size={16} /> Change time
+        </button>
+        <div className="rounded-[12px] bg-tint p-4" data-testid="move-summary">
+          <p className="font-bold">{service.name}</p>
+          <p className="mt-1 text-sm text-muted line-through">
+            {formatDateKey(dateKeyInZone(was, viewTz))} at <span className="font-mono">{time(moving.currentStart)}</span>
+          </p>
+          <p className="mt-1 flex items-center gap-2 text-[15px]">
+            <CalendarDays size={16} className="text-brand" />
+            {formatDateKey(dateKeyInZone(start, viewTz))} at <span className="font-mono">{time(selectedStart)}</span>
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            <span className="font-mono">{zoneLabel(start, viewTz)}</span>
+            {staffId ? ` · with ${staff.find((s) => s.id === staffId)?.name}` : ""}
+          </p>
+        </div>
+        <form action={moveAction} className="mt-5 space-y-4">
+          <FormError message={state?.error} />
+          <input type="hidden" name="token" value={moving.token} />
+          <input type="hidden" name="start" value={selectedStart} />
+          <input type="hidden" name="staffId" value={staffId} />
+          <div>
+            <label className="label" htmlFor="reason">
+              Reason for the change <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <textarea className="field min-h-20" id="reason" name="reason" maxLength={500} />
+          </div>
+          {policyBox}
+          <SubmitButton pendingText="Moving…">Confirm new time</SubmitButton>
+        </form>
+      </div>
+    );
+  }
+
   if (step === "details" && selectedStart) {
     const start = new Date(selectedStart);
     return (
@@ -147,7 +211,7 @@ export function BookingFlow(props: Props) {
           </p>
         </div>
 
-        <form action={action} className="mt-5 space-y-4">
+        <form action={bookAction} className="mt-5 space-y-4">
           <FormError message={state?.error} />
           {linkToken ? (
             <input type="hidden" name="link" value={linkToken} />
@@ -213,6 +277,7 @@ export function BookingFlow(props: Props) {
             </div>
           ) : null}
 
+          {policyBox}
           <SubmitButton pendingText="Booking…">
             {service.requiresApproval ? "Request booking" : "Confirm booking"}
           </SubmitButton>
@@ -250,7 +315,7 @@ export function BookingFlow(props: Props) {
         </div>
       ) : null}
 
-      <h2 className="mb-3 text-2xl font-bold tracking-[-0.03em]">Pick a time.</h2>
+      <h2 className="mb-3 text-2xl font-bold tracking-[-0.03em]">{moving ? "Pick a new time." : "Pick a time."}</h2>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="listbox" aria-label="Dates">
         {shownDays.map((d) => {
           const parts = dateKeyParts(d.date);
@@ -311,10 +376,13 @@ export function BookingFlow(props: Props) {
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {day.slots.map((s) => {
                 const active = s.start === selectedStart;
+                const current = !!moving && new Date(s.start).getTime() === new Date(moving.currentStart).getTime();
                 return (
                   <button
                     key={s.start}
                     type="button"
+                    disabled={current}
+                    title={current ? "Your current time" : undefined}
                     onClick={() => setSelectedStart(s.start)}
                     aria-pressed={active}
                     className={`min-h-11 rounded-[12px] font-mono text-[15px] transition-colors ${
@@ -325,7 +393,9 @@ export function BookingFlow(props: Props) {
                   >
                     {active ? <Check size={15} strokeWidth={2.5} className="-mt-0.5 mr-1.5 inline" aria-hidden /> : null}
                     {time(s.start)}
-                    {service.kind === "group" ? (
+                    {current ? (
+                      <span className="block font-sans text-[11px] text-muted">Your time</span>
+                    ) : service.kind === "group" ? (
                       <span className="block font-sans text-[11px] text-muted">
                         {s.seatsLeft} left
                       </span>

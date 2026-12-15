@@ -4,6 +4,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/db";
 import { bookings, clients, users } from "@/db/schema";
 import { buildIcs } from "@/lib/ics";
+import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime } from "@/lib/time";
 import { recordEventSafe } from "./activity";
@@ -65,6 +66,7 @@ export function bookingIcs(data: BookingWithRelations): string {
     location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
     url: manageUrl(booking),
     organizerName: business.name,
+    sequence: booking.rescheduleCount,
   });
 }
 
@@ -85,6 +87,56 @@ ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#56596D;font-size:14p
 </td></tr></table></body></html>`;
   const text = `${heading}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${button.label}: ${button.url}\n\n${footer}`;
   return { html, text };
+}
+
+/** The business's policy in a sentence or two, for client emails; null when there's nothing to say. */
+function policyNote(business: BookingWithRelations["business"]): string | null {
+  const rules = policyOf(business);
+  const own = business.policyText?.trim();
+  if (isOpenPolicy(rules)) return own ? own : null;
+  return [policyLines(rules).join(" "), own].filter(Boolean).join(" ");
+}
+
+/**
+ * A client cancelled from their booking page: the owner hears about it (with
+ * the reason, if given) and the client gets a note that it's done.
+ */
+export async function sendClientCancelledEmails(bookingId: string): Promise<void> {
+  const data = await getBookingById(bookingId);
+  if (!data || data.booking.status !== "cancelled") return;
+  const { booking, business, service, client } = data;
+  const owner = await db.query.users.findFirst({ where: eq(users.id, business.ownerId) });
+  const ownerTz = business.timezone;
+  try {
+    if (owner) {
+      const rows = whenRows(data, ownerTz).filter(([k]) => !["Deposit due", "To pay", "Pay at visit"].includes(k));
+      rows.unshift(["Client", [client.name, client.phone, client.email].filter(Boolean).join(" · ")]);
+      if (booking.cancelReason) rows.push(["Reason", booking.cancelReason]);
+      if (booking.amountPaidMinor > 0) rows.push(["Paid", formatMoney(booking.amountPaidMinor, business.currency)]);
+      const { html, text } = layout(
+        `${client.name} cancelled`,
+        rows,
+        { label: "Open in CalBuz", url: appUrl(`/app/bookings`) },
+        booking.amountPaidMinor > 0 ? "They had paid: refund them under your own policy if it applies." : "The time is open again for others to book.",
+      );
+      await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `Cancelled: ${service.name}, ${formatDate(booking.startAt, ownerTz)} ${formatTime(booking.startAt, ownerTz)}`, html, text });
+    }
+    if (client.email) {
+      const tz = booking.inviteeTimezone ?? business.timezone;
+      const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
+      const { html, text } = layout(
+        `Your booking with ${business.name} is cancelled`,
+        rows,
+        { label: "Book another time", url: appUrl(`/${business.slug}`) },
+        business.policyText?.trim() || "Thanks for letting us know.",
+      );
+      await sendMail({ to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
+    }
+    await recordBookingEvent(booking, "messaging.cancellation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName(), to_client: !!client.email, to_owner: !!owner });
+  } catch (err) {
+    console.error("[email] cancellation email failed", bookingId, err);
+    await recordBookingEvent(booking, "messaging.cancellation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName() }, "failed", "send_failed");
+  }
 }
 
 /** How the client can pay what they owe: checkout in CalBuz, the business's own methods, or neither. */
@@ -141,8 +193,10 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         .where(and(eq(bookings.id, booking.id), isNull(bookings.confirmationEmailAt)))
         .returning({ id: bookings.id })
     ).length > 0;
+  // A client's move: the client gets a new confirmation and the owner hears about it.
+  const moved = !!booking.rescheduledAt;
   const forOwner =
-    booking.source === "online" &&
+    (booking.source === "online" || moved) &&
     !booking.ownerNotifiedAt &&
     (
       await db
@@ -165,8 +219,10 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
       const rows = whenRows(data, tz, pay);
       if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`]);
       const owed = formatMoney(booking.amountDueMinor - booking.amountPaidMinor, business.currency);
+      if (moved && booking.previousStartAt) rows.splice(2, 0, ["Was", `${formatDate(booking.previousStartAt, tz)}, ${formatTime(booking.previousStartAt, tz)}`]);
+      const policy = policyNote(business);
       const { html, text } = layout(
-        pending ? `Request sent to ${business.name}` : `You're booked with ${business.name}`,
+        moved ? `Your booking with ${business.name} has moved` : pending ? `Request sent to ${business.name}` : `You're booked with ${business.name}`,
         rows,
         {
           label:
@@ -177,16 +233,27 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
                 : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
           url: manageUrl(booking),
         },
-        pending
-          ? `${business.name} will confirm your time. You'll get another email when they do.`
-          : booking.queueTicket
-            ? "The calendar file is attached. On the day, open your booking page to see your live wait."
-            : "The calendar file is attached. See you then!",
+        [
+          pending
+            ? `${business.name} will confirm your time. You'll get another email when they do.`
+            : booking.queueTicket
+              ? "The calendar file is attached. On the day, open your booking page to see your live wait."
+              : moved
+                ? "The updated calendar file is attached. See you then!"
+                : "The calendar file is attached. See you then!",
+          policy,
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
       await sendMail({
         to: client.email!,
         replyTo: owner?.email,
-        subject: pending ? `Request: ${service.name} on ${formatDate(booking.startAt, tz)}` : `Confirmed: ${service.name} on ${formatDate(booking.startAt, tz)}`,
+        subject: moved
+          ? `Rescheduled: ${service.name} on ${formatDate(booking.startAt, tz)}`
+          : pending
+            ? `Request: ${service.name} on ${formatDate(booking.startAt, tz)}`
+            : `Confirmed: ${service.name} on ${formatDate(booking.startAt, tz)}`,
         html,
         text,
         ics: pending ? undefined : { filename: `booking-${booking.code}.ics`, content: bookingIcs(data) },
@@ -205,14 +272,20 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
       const tz = business.timezone;
       const rows = whenRows(data, tz);
       rows.unshift(["Client", [client.name, client.phone, client.email].filter(Boolean).join(" · ")]);
-      for (const [q, a] of Object.entries(booking.answers ?? {})) rows.push([q, a]);
+      if (moved) {
+        if (booking.previousStartAt) rows.splice(3, 0, ["Was", `${formatDate(booking.previousStartAt, tz)}, ${formatTime(booking.previousStartAt, tz)}`]);
+        if (booking.rescheduleReason) rows.push(["Reason", booking.rescheduleReason]);
+      } else {
+        for (const [q, a] of Object.entries(booking.answers ?? {})) rows.push([q, a]);
+      }
       const { html, text } = layout(
-        pending ? `New request: ${client.name}` : `New booking: ${client.name}`,
+        moved ? `${client.name} moved their booking` : pending ? `New request: ${client.name}` : `New booking: ${client.name}`,
         rows,
         { label: pending ? "Approve or decline" : "Open in CalBuz", url: appUrl(`/app?date=${formatDateKeyIn(booking.startAt, tz)}`) },
-        "You get this email for each online booking.",
+        moved ? "Clients can change their time within your policy (Settings → Cancellations and changes)." : "You get this email for each online booking.",
       );
-      await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `${pending ? "Request" : "Booked"}: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`, html, text });
+      const tag = moved ? "Rescheduled" : pending ? "Request" : "Booked";
+      await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `${tag}: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`, html, text });
     }
   } catch (err) {
     await db.update(bookings).set({ ownerNotifiedAt: null }).where(eq(bookings.id, booking.id));
@@ -223,7 +296,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
     transport: mailTransportName(),
     to_client: sentToClient,
     to_owner: forOwner && !!owner,
-    kind: pending ? "request" : "confirmed",
+    kind: moved ? "rescheduled" : pending ? "request" : "confirmed",
   });
 }
 

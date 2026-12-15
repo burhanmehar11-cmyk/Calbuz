@@ -42,7 +42,11 @@ export async function loadAvailabilityInput(
   now: Date,
   onlyStaffId?: string | null,
   /** Busy times from connected calendars block slots (online booking). The front desk can book over them. */
-  opts: { calendarBusy?: boolean } = {},
+  opts: {
+    calendarBusy?: boolean;
+    /** A booking being moved: its own time (and its own calendar event) doesn't block the new one. */
+    exclude?: { id: string; start: Date; end: Date } | null;
+  } = {},
 ): Promise<AvailabilityInput> {
   const tz = business.timezone;
   const toDate = addDaysToKey(fromDate, days);
@@ -91,12 +95,18 @@ export async function loadAvailabilityInput(
         and(
           eq(bookings.businessId, business.id),
           ne(bookings.status, "cancelled"),
+          opts.exclude ? ne(bookings.id, opts.exclude.id) : undefined,
           lt(bookings.startAt, rangeEnd),
           gte(bookings.endAt, rangeStart),
         ),
       ),
     opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business.id, rangeStart, rangeEnd),
   ]);
+  const ex = opts.exclude;
+  // The moved booking's own calendar event shows as busy at exactly its time.
+  const busyBlocks = ex
+    ? busy.filter((b) => !(b.start.getTime() === ex.start.getTime() && b.end.getTime() === ex.end.getTime()))
+    : busy;
 
   const resources: ResourceInput[] =
     allPeople.length === 0
@@ -132,7 +142,7 @@ export async function loadAvailabilityInput(
     closedDates: closed.map((c) => c.date),
     resources,
     bookings: existing,
-    busy,
+    busy: busyBlocks,
     now,
     fromDate,
     days,

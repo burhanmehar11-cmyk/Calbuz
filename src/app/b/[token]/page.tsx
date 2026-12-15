@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
+import { CalendarClock, CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
 import { getBookingByToken, hasEnded } from "@/server/bookings";
+import { blockedMessage, clientChange, policyForClients, policyOf } from "@/lib/booking-policy";
 import { payOptions } from "@/server/payments";
 import { manualPayState } from "@/server/payments/manual";
 import { copyValue, displayValue, isMethodKind, KIND_INFO, payUrl } from "@/lib/payment-methods";
@@ -24,7 +25,7 @@ export const metadata: Metadata = { title: "Your booking", robots: { index: fals
 
 async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const { token } = await params;
-  const { new: isNew, pay } = await searchParams;
+  const { new: isNew, pay, moved } = await searchParams;
   const data = await getBookingByToken(token);
   if (!data) notFound();
   const { booking, business, service, client, staff } = data;
@@ -44,6 +45,11 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const rescheduleLink = business.whatsappNumber
     ? messageLink("client_reschedule", vars, business.whatsappNumber, saved, lang)
     : null;
+  // What the client may change online, under the business's policy.
+  const rules = policyOf(business);
+  const canMove = clientChange("reschedule", rules, booking);
+  const canCancel = clientChange("cancel", rules, booking);
+  const policy = policyForClients(business);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const isDeposit = booking.amountDueMinor < service.priceMinor;
   const payWith = cancelled ? [] : await payOptions(business, booking);
@@ -96,6 +102,13 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           initial={queue}
           dateLabel={booking.queueDate ? formatDate(booking.startAt, business.timezone) : null}
         />
+      ) : null}
+
+      {moved && !cancelled ? (
+        <p role="status" data-testid="moved-flash" className="mt-6 rounded-[12px] border border-success/40 bg-success/10 p-3 text-sm font-semibold">
+          Your booking has moved to {formatLongDate(booking.startAt, tz)} at {formatTime(booking.startAt, tz)}.
+          {booking.status === "pending_approval" ? ` ${business.name} will confirm it.` : " We’ve emailed you the new details."}
+        </p>
       ) : null}
 
       {flash ? (
@@ -276,13 +289,40 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             </a>
           ) : null}
           {!past ? (
-            <div className="pt-4">
-              {rescheduleLink ? (
+            <div className="space-y-2 pt-4">
+              {canMove.ok ? (
+                <Link href={`/b/${booking.manageToken}/reschedule`} className="btn-secondary w-full" data-testid="reschedule">
+                  <CalendarClock size={18} /> Change time
+                </Link>
+              ) : null}
+              {canCancel.ok ? (
+                <CancelButton token={booking.manageToken} note={business.policyText?.trim() || null} />
+              ) : null}
+              {!canMove.ok || !canCancel.ok ? (
+                <p className="rounded-[12px] bg-canvas p-3 text-center text-sm text-muted" data-testid="change-blocked">
+                  {!canMove.ok && !canCancel.ok && canMove.reason === canCancel.reason
+                    ? blockedMessage("reschedule", canMove, rules, business.name).replace("change the time", "change or cancel")
+                    : [!canMove.ok ? blockedMessage("reschedule", canMove, rules, business.name) : null, !canCancel.ok ? blockedMessage("cancel", canCancel, rules, business.name) : null]
+                        .filter(Boolean)
+                        .join(" ")}
+                </p>
+              ) : null}
+              {!canMove.ok && rescheduleLink ? (
                 <a href={rescheduleLink} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm w-full">
-                  Need a different time? Ask on WhatsApp
+                  Ask {business.name} on WhatsApp
                 </a>
               ) : null}
-              <CancelButton token={booking.manageToken} />
+              {policy ? (
+                <details className="rounded-[12px] border border-line bg-surface p-3 text-sm" data-testid="policy">
+                  <summary className="cursor-pointer font-semibold">Cancellation and change policy</summary>
+                  <ul className="mt-2 space-y-0.5 text-muted">
+                    {policy.lines.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                  {policy.text ? <p className="mt-2 whitespace-pre-line text-muted">{policy.text}</p> : null}
+                </details>
+              ) : null}
             </div>
           ) : null}
         </div>

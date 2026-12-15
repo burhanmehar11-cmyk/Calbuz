@@ -13,6 +13,7 @@ import {
   type Service,
 } from "@/db/schema";
 import { pickResourceForSlot } from "@/lib/availability";
+import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "./availability";
@@ -312,17 +313,105 @@ async function withRelations(booking: Booking) {
   return { booking, business, service, client, staff: staffMember ?? null };
 }
 
-export async function cancelByClient(token: string) {
-  const [row] = await db
-    .update(bookings)
-    .set({ status: "cancelled", cancelledAt: new Date() })
-    .where(and(eq(bookings.manageToken, token), ne(bookings.status, "cancelled")))
-    .returning();
-  if (row) {
-    await recordBookingEvent(row, "booking.cancelled", { type: "client", id: row.clientId }, { by: "client" });
+export type ClientChangeResult = { ok: true; booking: Booking } | { ok: false; error: string; slotTaken?: boolean };
+
+const cleanReason = (r?: string | null) => r?.trim().slice(0, 500) || null;
+
+/** The client cancels from their booking page, within the business's policy. */
+export async function cancelByClient(token: string, reason?: string | null, now = new Date()): Promise<ClientChangeResult> {
+  const result = await db.transaction(async (tx): Promise<ClientChangeResult> => {
+    const booking = await tx.query.bookings.findFirst({ where: eq(bookings.manageToken, token) });
+    if (!booking) return { ok: false, error: "This booking wasn’t found." };
+    const business = await tx.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) });
+    if (!business) return { ok: false, error: "This booking wasn’t found." };
+    const rules = policyOf(business);
+    const check = clientChange("cancel", rules, booking, now);
+    if (!check.ok) return { ok: false, error: blockedMessage("cancel", check, rules, business.name) };
+    const [row] = await tx
+      .update(bookings)
+      .set({ status: "cancelled", cancelledAt: now, cancelReason: cleanReason(reason) })
+      .where(and(eq(bookings.id, booking.id), ne(bookings.status, "cancelled")))
+      .returning();
+    return row ? { ok: true, booking: row } : { ok: false, error: "This booking is cancelled." };
+  });
+  if (result.ok) {
+    const row = result.booking;
+    await recordBookingEvent(row, "booking.cancelled", { type: "client", id: row.clientId }, { by: "client", reason_given: !!row.cancelReason });
     await touchLineOf(row);
   }
-  return row ?? null;
+  return result;
+}
+
+/**
+ * The client moves their booking to a new time (and maybe another person),
+ * within the business's policy. The new slot is checked under the business
+ * lock, ignoring the booking's own old time. Emails, calendar events and the
+ * video link are redone by afterBookingRescheduled.
+ */
+export async function rescheduleByClient(
+  token: string,
+  args: { startIso: string; staffId?: string | null; reason?: string | null },
+  now = new Date(),
+): Promise<ClientChangeResult> {
+  const result = await db.transaction(async (tx): Promise<ClientChangeResult> => {
+    const found = await tx.query.bookings.findFirst({ where: eq(bookings.manageToken, token) });
+    if (!found) return { ok: false, error: "This booking wasn’t found." };
+    await lockBusiness(tx, found.businessId);
+    // Read again under the lock: a cancel or another move may have just happened.
+    const booking = (await tx.query.bookings.findFirst({ where: eq(bookings.id, found.id) }))!;
+    const [business, service] = await Promise.all([
+      tx.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) }),
+      tx.query.services.findFirst({ where: eq(services.id, booking.serviceId) }),
+    ]);
+    if (!business || !service) return { ok: false, error: "This booking wasn’t found." };
+    const rules = policyOf(business);
+    const check = clientChange("reschedule", rules, booking, now);
+    if (!check.ok) return { ok: false, error: blockedMessage("reschedule", check, rules, business.name) };
+
+    const start = new Date(args.startIso);
+    if (Number.isNaN(start.getTime())) return { ok: false, error: "Please choose a time." };
+    if (start.getTime() === booking.startAt.getTime() && (!args.staffId || args.staffId === booking.staffId)) {
+      return { ok: false, error: "That’s your current time. Please choose a different one." };
+    }
+    const input = await loadAvailabilityInput(tx, business, service, dateKeyInZone(start, business.timezone), 1, now, undefined, {
+      exclude: { id: booking.id, start: booking.startAt, end: booking.endAt },
+    });
+    const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);
+    if (!pick.ok) return { ok: false, error: "Someone just took that time. Please choose another.", slotTaken: true };
+
+    const [row] = await tx
+      .update(bookings)
+      .set({
+        startAt: start,
+        endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
+        staffId: pick.resourceId,
+        rescheduleCount: booking.rescheduleCount + 1,
+        rescheduledAt: now,
+        previousStartAt: booking.startAt,
+        rescheduleReason: cleanReason(args.reason),
+        // New time: new confirmation, owner note, reminder and calendar events.
+        confirmationEmailAt: null,
+        ownerNotifiedAt: null,
+        reminderEmailAt: null,
+        reminderOpenedAt: null,
+        clientConfirmedAt: null,
+        integrationsSyncedAt: null,
+      })
+      .where(eq(bookings.id, booking.id))
+      .returning();
+    return { ok: true, booking: row };
+  });
+  if (result.ok) {
+    const row = result.booking;
+    await recordBookingEvent(row, "booking.rescheduled", { type: "client", id: row.clientId }, {
+      by: "client",
+      from: row.previousStartAt?.toISOString() ?? null,
+      to: row.startAt.toISOString(),
+      count: row.rescheduleCount,
+      reason_given: !!row.rescheduleReason,
+    });
+  }
+  return result;
 }
 
 export function hasEnded(booking: Pick<Booking, "endAt">, now = new Date()) {

@@ -171,6 +171,17 @@ export const businesses = pgTable("businesses", {
   fridayBreakEnd: smallint("friday_break_end").notNull().default(14 * 60 + 30),
   /** Clinic queue: confirmed one-to-one bookings get a ticket per doctor per day, with a live queue. */
   clinicQueueEnabled: boolean("clinic_queue_enabled").notNull().default(false),
+  // Cancellation and rescheduling policy (see src/lib/booking-policy.ts)
+  clientCanCancel: boolean("client_can_cancel").notNull().default(true),
+  clientCanReschedule: boolean("client_can_reschedule").notNull().default(true),
+  /** Clients can cancel online until this long before the start. */
+  cancelNoticeMinutes: integer("cancel_notice_minutes").notNull().default(0),
+  /** Clients can pick a new time online until this long before the start. */
+  rescheduleNoticeMinutes: integer("reschedule_notice_minutes").notNull().default(0),
+  /** Times a client may move one booking; null = no limit. */
+  maxReschedules: integer("max_reschedules"),
+  /** The business's own words (refunds, late arrival…), shown when booking, on the booking page and in emails. */
+  policyText: text("policy_text"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -369,8 +380,17 @@ export const bookings = pgTable(
     meetingExternalId: text("meeting_external_id"),
     /** When calendar events and the meeting were made; null = still to do (the reminders job retries). */
     integrationsSyncedAt: timestamp("integrations_synced_at", { withTimezone: true }),
+    /** Times the client moved this booking. */
+    rescheduleCount: integer("reschedule_count").notNull().default(0),
+    rescheduledAt: timestamp("rescheduled_at", { withTimezone: true }),
+    /** The start before the last move, for the emails and the owner's card. */
+    previousStartAt: timestamp("previous_start_at", { withTimezone: true }),
+    /** Why the client moved it last, if they said. */
+    rescheduleReason: text("reschedule_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** Why it was cancelled, if the client said. */
+    cancelReason: text("cancel_reason"),
   },
   (t) => [
     index("bookings_business_start_idx").on(t.businessId, t.startAt),

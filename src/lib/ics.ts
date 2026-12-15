@@ -12,6 +12,8 @@ export interface IcsEvent {
   location?: string;
   url?: string;
   organizerName?: string;
+  /** Bumped each time the event moves, so calendars update it instead of adding another. */
+  sequence?: number;
   /** Minutes before start for the phone alarm. */
   alarmMinutesBefore?: number[];
 }
@@ -60,6 +62,7 @@ export function buildIcs(event: IcsEvent, now = new Date()): string {
     "BEGIN:VEVENT",
     `UID:${event.uid}`,
     `DTSTAMP:${toIcsDate(now)}`,
+    `SEQUENCE:${event.sequence ?? 0}`,
     `DTSTART:${toIcsDate(event.start)}`,
     `DTEND:${toIcsDate(event.end)}`,
     `SUMMARY:${escapeText(event.title)}`,

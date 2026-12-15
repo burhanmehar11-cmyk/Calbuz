@@ -217,7 +217,7 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   }
   const ZMAIL = `zoomer.${stamp}@example.com`;
   const z = await book("zoom-call", "Zoe Zoom", ZMAIL, "+447400123456");
-  const zRow = await until(async () => {
+  let zRow = await until(async () => {
     const r = await z.row();
     return r.integrations_synced_at ? r : null;
   });
@@ -225,7 +225,7 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   check(zRow?.meeting_provider === "zoom" && /^https:\/\/zoom\.us\/j\//.test(zRow?.meeting_url || "") && zRow?.meeting_external_id !== "pending", "Zoom meeting created and stored on the booking");
   const zMeeting = mockLog().find((l) => l.type === "meeting_created" && l.joinUrl === zRow?.meeting_url);
   check(!!zMeeting && /Zoom call: Zoe Zoom with (Ana|Ben)/.test(zMeeting.topic), "Zoom API called with the topic and time");
-  const zEvents = await sql`select e.external_id, ic.provider from booking_calendar_events e join integration_connections ic on ic.id = e.connection_id where e.booking_id = ${zRow.id} order by ic.provider`;
+  let zEvents = await sql`select e.external_id, ic.provider from booking_calendar_events e join integration_connections ic on ic.id = e.connection_id where e.booking_id = ${zRow.id} order by ic.provider`;
   const expected = zRow.staff_id === ana.id ? "google_calendar,outlook_calendar" : "outlook_calendar";
   check(zEvents.map((e) => e.provider).join(",") === expected, `calendar events in ${expected} (booking is with ${zRow.staff_id === ana.id ? "Ana" : "Ben"})`);
   const zCreated = mockLog().filter((l) => l.type === "event_created" && zEvents.some((e) => e.external_id === l.id));
@@ -259,6 +259,38 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   await o.goto(`${BASE}/app/bookings`);
   await o.locator("li", { hasText: "Zoe Zoom" }).locator("summary").first().click();
   check(await seen(o.locator(`a[href="${zRow.meeting_url}"]`)), "owner's booking details link the Zoom meeting");
+
+  /* ---------- Moving the booking: old meeting and events go, new ones are made ---------- */
+  await c.goto(`${BASE}/b/${z.manage}`);
+  await c.getByTestId("reschedule").click();
+  await c.waitForURL("**/reschedule");
+  await c.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2}/ }).nth(1).click();
+  await c.getByRole("button", { name: "Continue" }).click();
+  await c.getByRole("button", { name: "Confirm new time" }).click();
+  await c.waitForURL("**?moved=1", { timeout: 15000 }).catch(() => {});
+  const moved = await until(async () => {
+    const r = await z.row();
+    return r.reschedule_count === 1 && r.integrations_synced_at && r.meeting_url && r.meeting_url !== zRow.meeting_url ? r : null;
+  }, 20000);
+  check(!!moved, "moved booking synced again with a new Zoom link");
+  const movedLog = mockLog();
+  check(movedLog.some((l) => l.type === "meeting_deleted" && l.id === zRow.meeting_external_id), "the old Zoom meeting was deleted");
+  check(zEvents.every((e) => movedLog.some((l) => l.type === "event_deleted" && l.id === e.external_id)), "the old calendar events were deleted");
+  const newMeeting = movedLog.find((l) => l.type === "meeting_created" && l.joinUrl === moved?.meeting_url);
+  check(!!newMeeting && new Date(newMeeting.start).getTime() === moved.start_at.getTime(), "the new Zoom meeting is at the new time");
+  if (moved) {
+    zRow = moved;
+    zEvents = await sql`select e.external_id, ic.provider from booking_calendar_events e join integration_connections ic on ic.id = e.connection_id where e.booking_id = ${zRow.id} order by ic.provider`;
+    check(zEvents.length > 0 && zEvents.every((e) => e.external_id !== "pending"), "new calendar events made for the new time");
+  }
+  if (SERVER_LOG) {
+    const ok = await until(() => {
+      const log = serverLog();
+      const i = log.lastIndexOf(`[email] to=${ZMAIL} subject="Rescheduled:`);
+      return i >= 0 && log.slice(i, i + 4000).includes(zRow.meeting_url);
+    });
+    check(ok, "the Rescheduled email carries the new Zoom link");
+  }
 
   /* ---------- Cancelling removes the events and the meeting ---------- */
   await c.goto(`${BASE}/b/${z.manage}`);

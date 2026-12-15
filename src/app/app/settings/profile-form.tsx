@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
 import type { ContactMode, Language } from "@/db/schema";
 import { LANGUAGE_LABELS } from "@/lib/whatsapp";
+import { formatNotice, MAX_RESCHEDULE_CHOICES, NOTICE_CHOICES } from "@/lib/booking-policy";
 
 export interface ProfileValues {
   name: string;
@@ -28,6 +29,16 @@ export interface ProfileValues {
   clinicQueueEnabled: boolean;
   fridayBreakStart: string;
   fridayBreakEnd: string;
+  clientCanCancel: boolean;
+  clientCanReschedule: boolean;
+  cancelNoticeMinutes: number;
+  rescheduleNoticeMinutes: number;
+  maxReschedules: number | null;
+  policyText: string;
+}
+
+function noticeLabel(m: number) {
+  return m === 0 ? "Any time before" : `Up to ${formatNotice(m)} before`;
 }
 
 export function ProfileForm({
@@ -184,6 +195,74 @@ export function ProfileForm({
             <span className="text-muted">to</span>
             <input className="field w-36" name="fridayBreakEnd" type="time" defaultValue={initial.fridayBreakEnd} aria-label="Break ends" />
           </div>
+        </div>
+      </section>
+
+      <section className="card space-y-4 p-5" data-testid="policy-settings">
+        <div>
+          <h2 className="font-bold">Cancellations and changes</h2>
+          <p className="text-sm text-muted">
+            What clients can do from their booking link. Clients see these rules when they book, on their booking page and in
+            their emails.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3 rounded-[12px] bg-canvas p-4">
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="clientCanReschedule" defaultChecked={initial.clientCanReschedule} className="mt-1 size-5 accent-brand" />
+              <span>
+                <span className="block font-semibold">Clients can change their time</span>
+                <span className="text-sm text-muted">They pick a new open time themselves.</span>
+              </span>
+            </label>
+            <div>
+              <label className="label" htmlFor="rescheduleNoticeMinutes">Changes allowed</label>
+              <select className="field" id="rescheduleNoticeMinutes" name="rescheduleNoticeMinutes" defaultValue={initial.rescheduleNoticeMinutes}>
+                {NOTICE_CHOICES.map((m) => (
+                  <option key={m} value={m}>{noticeLabel(m)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="maxReschedules">Times per booking</label>
+              <select className="field" id="maxReschedules" name="maxReschedules" defaultValue={initial.maxReschedules ?? ""}>
+                {MAX_RESCHEDULE_CHOICES.map((n) => (
+                  <option key={n ?? "any"} value={n ?? ""}>{n == null ? "No limit" : n === 1 ? "Once" : `${n} times`}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="space-y-3 rounded-[12px] bg-canvas p-4">
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="clientCanCancel" defaultChecked={initial.clientCanCancel} className="mt-1 size-5 accent-brand" />
+              <span>
+                <span className="block font-semibold">Clients can cancel</span>
+                <span className="text-sm text-muted">The time opens up for others straight away.</span>
+              </span>
+            </label>
+            <div>
+              <label className="label" htmlFor="cancelNoticeMinutes">Cancelling allowed</label>
+              <select className="field" id="cancelNoticeMinutes" name="cancelNoticeMinutes" defaultValue={initial.cancelNoticeMinutes}>
+                {NOTICE_CHOICES.map((m) => (
+                  <option key={m} value={m}>{noticeLabel(m)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="policyText">
+            Your policy in your words <span className="font-normal text-muted">(optional)</span>
+          </label>
+          <textarea
+            className="field min-h-24"
+            id="policyText"
+            name="policyText"
+            maxLength={1000}
+            defaultValue={initial.policyText}
+            placeholder="e.g. Deposits are refunded for cancellations made 24 hours ahead. Late by 15 minutes or more? We may need to shorten your session."
+          />
+          <p className="mt-1 text-sm text-muted">After the cut-off, clients see your contact details instead of the buttons.</p>
         </div>
       </section>
 

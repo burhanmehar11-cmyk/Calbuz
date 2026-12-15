@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { NOTICE_CHOICES } from "@/lib/booking-policy";
 import { db } from "@/db";
 import {
   bookings,
@@ -426,6 +427,10 @@ const profileSchema = z.object({
   slotIncrementMinutes: z.coerce.number().int().refine((n) => [10, 15, 20, 30, 45, 60].includes(n)),
   fridayBreakStart: z.string(),
   fridayBreakEnd: z.string(),
+  cancelNoticeMinutes: z.coerce.number().int().refine((n) => (NOTICE_CHOICES as readonly number[]).includes(n)).optional(),
+  rescheduleNoticeMinutes: z.coerce.number().int().refine((n) => (NOTICE_CHOICES as readonly number[]).includes(n)).optional(),
+  maxReschedules: z.string().optional(),
+  policyText: z.string().trim().max(1000, "Please keep your policy under 1,000 characters.").optional(),
 });
 
 export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -468,6 +473,16 @@ export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionS
       fridayBreakStart: breakStart,
       fridayBreakEnd: breakEnd,
       clinicQueueEnabled: fd.get("clinicQueueEnabled") === "on",
+      ...(fd.has("cancelNoticeMinutes")
+        ? {
+            clientCanCancel: fd.get("clientCanCancel") === "on",
+            clientCanReschedule: fd.get("clientCanReschedule") === "on",
+            cancelNoticeMinutes: d.cancelNoticeMinutes ?? 0,
+            rescheduleNoticeMinutes: d.rescheduleNoticeMinutes ?? 0,
+            maxReschedules: d.maxReschedules && /^\d+$/.test(d.maxReschedules) ? Math.min(Number(d.maxReschedules), 20) : null,
+            policyText: d.policyText || null,
+          }
+        : {}),
     })
     .where(eq(businesses.id, business.id));
   if ((fd.get("clinicQueueEnabled") === "on") !== business.clinicQueueEnabled) {

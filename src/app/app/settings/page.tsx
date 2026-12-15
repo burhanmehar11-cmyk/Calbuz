@@ -36,6 +36,12 @@ async function Profile() {
         fridayBreakStart: minutesToInputValue(b.fridayBreakStart),
         fridayBreakEnd: minutesToInputValue(b.fridayBreakEnd),
         clinicQueueEnabled: b.clinicQueueEnabled,
+        clientCanCancel: b.clientCanCancel,
+        clientCanReschedule: b.clientCanReschedule,
+        cancelNoticeMinutes: b.cancelNoticeMinutes,
+        rescheduleNoticeMinutes: b.rescheduleNoticeMinutes,
+        maxReschedules: b.maxReschedules,
+        policyText: b.policyText ?? "",
       }}
     />
   );

@@ -12,6 +12,7 @@ import { dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "@/server/availability";
 import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
+import { policyForClients } from "@/lib/booking-policy";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
 export async function BookingPage({ target }: { target: BookingTarget }) {
@@ -72,6 +73,7 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
           }}
           staff={people.map((p) => ({ id: p.id, name: p.name }))}
           initialDays={initialDays}
+          policy={policyForClients(business)}
         />
       </div>
       <PoweredBy show={business.plan === "free"} />

@@ -10,6 +10,8 @@ const LABELS: Record<string, string> = {
   "booking.created": "Booking created",
   "booking.approved": "Booking approved",
   "booking.cancelled": "Booking cancelled",
+  "booking.rescheduled": "Client moved their booking",
+  "messaging.cancellation_email": "Cancellation emails",
   "booking.attendance_marked": "Attendance marked",
   "booking.payment_recorded": "Host recorded a payment",
   "booking.payment_started": "Client opened online checkout",

@@ -113,6 +113,11 @@ export function BookingCard({
               </span>
             ) : null}
             {booking.clientConfirmedAt ? <span className="badge bg-success/10 text-success">Client confirmed</span> : null}
+            {booking.rescheduledAt && booking.previousStartAt && !cancelled ? (
+              <span className="badge bg-tint text-brand" data-testid="moved-badge" title={booking.rescheduleReason ?? undefined}>
+                Moved by client · was {formatDate(booking.previousStartAt, tz)} {formatTime(booking.previousStartAt, tz)}
+              </span>
+            ) : null}
             {booking.meetingUrl && !cancelled ? (
               <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="badge bg-tint text-brand hover:underline">
                 <Video size={11} /> {booking.meetingProvider === "zoom" ? "Zoom" : "Meet"} link
@@ -130,6 +135,12 @@ export function BookingCard({
             </dl>
           ) : null}
           {booking.notes ? <p className="mt-2 text-sm text-muted">Note: {booking.notes}</p> : null}
+          {booking.rescheduleReason && !cancelled ? <p className="mt-2 text-sm text-muted">Why moved: {booking.rescheduleReason}</p> : null}
+          {cancelled && booking.cancelReason ? (
+            <p className="mt-2 text-sm text-muted" data-testid="cancel-reason">
+              Why cancelled: {booking.cancelReason}
+            </p>
+          ) : null}
           {item.claim ? (
             <div className="mt-3 rounded-[10px] border border-accent/60 bg-accent/10 p-3 text-sm" data-testid="payment-claim">
               <p className="flex items-center gap-1.5 font-bold">
