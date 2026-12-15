@@ -179,7 +179,7 @@ export function parseBookingView(v: unknown): BookingView {
 }
 
 /** The bookings behind each tab of the Bookings page (and its CSV export). */
-export async function bookingsForView(businessId: string, view: BookingView, now: Date, q?: string) {
+export async function bookingsForView(businessId: string, view: BookingView, now: Date, q?: string, serviceId?: string) {
   const DAY = 86_400_000;
   let items: AgendaItem[];
   if (view === "pending") items = await pendingApprovals(businessId, now);
@@ -194,6 +194,7 @@ export async function bookingsForView(businessId: string, view: BookingView, now
     ).filter((i) => i.booking.status === "cancelled");
   else items = await agendaBetween(businessId, now, new Date(now.getTime() + 90 * DAY));
 
+  if (serviceId) items = items.filter((i) => i.service.id === serviceId);
   const needle = q?.trim().toLowerCase();
   if (!needle) return items;
   return items.filter((i) =>

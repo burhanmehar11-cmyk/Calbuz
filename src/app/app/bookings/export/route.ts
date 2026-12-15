@@ -15,7 +15,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const view = parseBookingView(url.searchParams.get("view"));
   const q = url.searchParams.get("q")?.slice(0, 80) ?? "";
-  const items = await bookingsForView(business.id, view, new Date(), q);
+  const type = url.searchParams.get("type") ?? "";
+  const items = await bookingsForView(business.id, view, new Date(), q, /^[0-9a-f-]{36}$/i.test(type) ? type : undefined);
   const tz = business.timezone;
 
   const header = [
