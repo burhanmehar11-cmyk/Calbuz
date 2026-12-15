@@ -198,10 +198,11 @@ export interface EventFilters {
 }
 
 /**
- * Routine heartbeats that would bury real activity (the message scheduler runs
- * every few minutes). Still recorded for System health; shown only when searched for.
+ * Routine job heartbeats that would bury real activity (the WhatsApp scheduler
+ * and the reminder job run every few minutes). Still recorded for System health;
+ * shown only when searched for.
  */
-export const HIDDEN_EVENT_KEYS = ["job.messages.run"];
+export const HIDDEN_EVENT_KEYS = ["job.messages.run", "job.reminders.run"];
 
 export async function listEvents(f: EventFilters) {
   const limit = f.limit ?? PAGE_SIZE;
