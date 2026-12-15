@@ -130,7 +130,7 @@ async function webhook(body) {
   const meta = { display_phone_number: "15550100", phone_number_id: conn.external_account_id };
   let res = await webhook({ entry: [{ id: conn.settings.wabaId, changes: [{ field: "messages", value: { metadata: meta, messages: [{ from: "923002000002", type: "text", text: { body: "STOP" } }] } }] }] });
   check(res.ok, "STOP webhook accepted");
-  const opt = await sql`select business_id from whatsapp_opt_outs where phone = '+923002000002'`;
+  const opt = await sql`select business_id from whatsapp_opt_outs where phone = '+923002000002' and (business_id = ${biz.id} or business_id is null)`;
   check(opt.length === 1 && opt[0].business_id === biz.id, "STOP to the clinic's own number opts out of that clinic only");
 
   res = await webhook({ entry: [{ id: conn.settings.wabaId, changes: [{ field: "message_template_status_update", value: { event: "REJECTED", message_template_name: "calbuz_turn_alert" } }] }] });

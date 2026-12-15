@@ -101,7 +101,8 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           href: "/app/settings",
           action: business.whatsappNumber ? "Settings" : "Add your number",
         },
-        {
+        // Hidden until Meta's Tech Provider keys are set (docs/whatsapp-connect.md).
+        ...(waConn || !waSetup.missing.length ? [{
           name: "WhatsApp Business app",
           body: "Automatic queue tickets, turn alerts, follow-ups and reminders sent from your own number. Connect by scanning a QR code with the WhatsApp Business app. You keep chatting in the app as usual.",
           icon: "whatsapp",
@@ -109,7 +110,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           status: hasPro(business) ? waStatus : "unavailable",
           whatsappOwn: hasPro(business),
           note: hasPro(business) ? undefined : "Available on Pro and Team.",
-        },
+        } satisfies App] : []),
         {
           name: "Email",
           body: "Booking confirmations with a calendar invite, and a reminder the day before.",
