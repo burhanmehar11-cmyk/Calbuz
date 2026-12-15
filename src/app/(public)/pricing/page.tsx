@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Pricing } from "@/components/landing/pricing";
+import { features } from "@/lib/features";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata(
   "/pricing", "Pricing for Free, Pro and Team",
-  "Compare CalBuz plans for online booking. Start free with unlimited bookings, connect one calendar for free or manage up to five staff on Team.",
+  "Compare CalBuz plans for online booking. Start free with unlimited bookings. Pro adds routing forms, premium booking page templates, Slack, HubSpot and Mailchimp. Team adds up to five staff.",
 );
 
 export default function PricingPage() {
@@ -16,6 +17,47 @@ export default function PricingPage() {
           <p className="mt-5 text-lg text-muted">Start with a free booking page for one person. Try Pro for 14 days from Plan & billing. No card or automatic charge. Prices in US dollars.</p>
         </header>
         <Pricing />
+        <section className="mx-auto mt-16 max-w-3xl" data-testid="new-features-by-plan">
+          <h2 className="text-2xl font-bold text-ink">New features and the plans that include them</h2>
+          <div className="mt-5 overflow-x-auto rounded-2xl border border-line bg-white">
+            <table className="w-full text-left text-[15px]">
+              <thead className="border-b border-line text-sm text-muted">
+                <tr>
+                  <th className="p-4 font-semibold">Feature</th>
+                  <th className="p-4 text-center font-semibold">Free</th>
+                  <th className="p-4 text-center font-semibold">Pro</th>
+                  <th className="p-4 text-center font-semibold">Team</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {features.map((f) => {
+                  const has = (plan: "Free" | "Pro" | "Team") =>
+                    f.plan === "Free" || (f.plan === "Pro" && plan !== "Free") || (f.plan === "Team" && plan === "Team");
+                  return (
+                    <tr key={f.slug}>
+                      <td className="p-4">
+                        <Link href={`/features/${f.slug}`} className="font-bold text-ink hover:text-brand">{f.name}</Link>
+                        {f.planNote ? <span className="block text-sm text-muted">{f.planNote}</span> : null}
+                      </td>
+                      {(["Free", "Pro", "Team"] as const).map((plan) => (
+                        <td key={plan} className="p-4 text-center" aria-label={`${plan}: ${has(plan) ? "included" : "not included"}`}>
+                          {has(plan) ? <span className="font-bold text-success">✓</span> : <span className="text-muted">—</span>}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+                <tr>
+                  <td className="p-4 font-bold text-ink">Bookings filtered by event type</td>
+                  {(["Free", "Pro", "Team"] as const).map((plan) => (
+                    <td key={plan} className="p-4 text-center" aria-label={`${plan}: included`}><span className="font-bold text-success">✓</span></td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm text-muted"><Link className="font-bold text-brand" href="/features">See all features →</Link></p>
+        </section>
         <section className="mx-auto mt-16 max-w-2xl space-y-4 leading-relaxed text-muted [&_a]:font-bold [&_a]:text-brand">
           <h2 className="text-2xl font-bold text-ink">Which plan fits my schedule?</h2>
           <p>Working alone? Use Free to offer a short consultation and a full session on the same page. You can <Link href="/help/how-calbuz-works">test the booking process</Link> before sharing it.</p>

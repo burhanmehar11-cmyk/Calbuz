@@ -1,0 +1,182 @@
+/** Public feature pages under /features, written for search: one feature per page. */
+
+export type FeaturePlan = "Free" | "Pro" | "Team";
+
+export type Feature = {
+  slug: string;
+  /** Short name for cards, nav and the pricing table. */
+  name: string;
+  /** Page title and h1, with the words people search for. */
+  title: string;
+  description: string;
+  plan: FeaturePlan;
+  /** Extra plan note, such as a Team-only part. */
+  planNote?: string;
+  intro: string;
+  benefits: [title: string, text: string][];
+  steps: string[];
+  faq: [question: string, answer: string][];
+  /** Blog post with the full walkthrough. */
+  post: string;
+  /** Cover image, reused from the blog post. */
+  image: string;
+};
+
+export const features: Feature[] = [
+  {
+    slug: "routing-forms",
+    name: "Routing forms",
+    title: "Routing forms for appointment booking",
+    description: "Ask a few questions before someone books, then send them to the right service, teammate, website or message. Qualify leads and cut wrong bookings with CalBuz routing forms.",
+    plan: "Pro",
+    planNote: "Routing to a specific teammate is on Team.",
+    intro: "Most wrong bookings happen because a new client has to guess which service fits. A routing form asks first, then opens the right booking page with their name and email already filled in.",
+    benefits: [
+      ["Fewer wrong bookings", "Multiple choice and short answer questions decide where each visitor goes, so a sore knee reaches the sports physio rather than a general slot."],
+      ["Route to a service, a person, a website or a message", "Open a service’s booking page, preselect a teammate on Team, send people to another page, or show a message instead of a calendar."],
+      ["First match wins, with a safe fallback", "Routes run from the top. An “Otherwise” route catches everyone else, so nobody hits a dead end."],
+      ["See every response", "Each answer is saved with where the person was sent, so you learn what new clients ask for most."],
+    ],
+    steps: [
+      "Open Routing forms in your CalBuz dashboard and give the form a title.",
+      "Edit the starter questions: name, email and a multiple choice question that lists your services.",
+      "Point each route at a service, teammate, website or message, and set the Otherwise route.",
+      "Share the form link or put it behind the “Book now” button on your website.",
+    ],
+    faq: [
+      ["What is a routing form?", "A short questionnaire shown before your booking calendar. The answers decide which service, person, website or message the visitor sees next."],
+      ["Which plan includes routing forms?", "Routing forms are included in CalBuz Pro and Team. Sending visitors to a specific teammate needs Team."],
+      ["Do clients have to type their details twice?", "No. Name and email answers are carried into the booking form."],
+      ["Can a route match part of an answer?", "Yes. Use “contains” to match words inside a short answer, ignoring capital letters and accents."],
+    ],
+    post: "routing-forms-appointment-booking",
+    image: "/blog/routing-forms-appointment-booking.png",
+  },
+  {
+    slug: "booking-page-templates",
+    name: "Booking page templates",
+    title: "Booking page templates and a custom booking page design",
+    description: "Pick from seven booking page templates and customise colour, font, corners, layout and cover with a live preview. A branded booking page for salons, clinics, consultants and studios.",
+    plan: "Pro",
+    planNote: "Classic is free. Studio, with a team section, is on Team.",
+    intro: "Clients who find you on Instagram or your website expect your booking page to look like you. Choose a template, then make it yours with your colour, font and layout, and preview every change before you publish.",
+    benefits: [
+      ["Seven templates", "Classic is free. Minimal, Bold, Soft, Editorial and Midnight are on Pro, and Studio, a wide page that introduces your team, is on Team."],
+      ["Your exact brand colour", "Pick a preset or enter a hex code. CalBuz checks that button text stays readable."],
+      ["Fonts, corners, layout and cover", "Choose DM Sans, Space Grotesk, Nunito or Fraunces, soft, sharp or round corners, a list or tiles, and a gradient, colour band or pattern cover."],
+      ["Consistent from start to finish", "The service page, time picker and confirmation all use the same design, on phones and desktops, in light and dark mode."],
+    ],
+    steps: [
+      "Go to Settings → Booking page in your CalBuz dashboard.",
+      "Choose a template; the live preview updates straight away.",
+      "Set your accent colour, font, corners, services layout, cover and welcome line.",
+      "Save, then open your live page to check it on your phone.",
+    ],
+    faq: [
+      ["Are booking page templates free?", "Classic is free on every plan. The premium templates and all customisation options are included in Pro and Team. Studio is on Team."],
+      ["Can I use my own brand colour?", "Yes. Enter any hex code. CalBuz asks for a darker shade if white button text would be hard to read."],
+      ["What happens if I downgrade?", "Your page goes back to Classic, and your saved design is kept for when you upgrade again."],
+    ],
+    post: "booking-page-templates",
+    image: "/blog/booking-page-templates.png",
+  },
+  {
+    slug: "slack-teams-google-chat",
+    name: "Slack, Teams and Google Chat",
+    title: "Booking notifications in Slack, Microsoft Teams and Google Chat",
+    description: "Post new, moved and cancelled bookings to a Slack, Microsoft Teams or Google Chat channel with an incoming webhook. Keep your whole team up to date without checking a calendar.",
+    plan: "Pro",
+    intro: "When a booking changes, the right people should hear about it where they already talk. CalBuz posts a short message to your team channel every time a client books, reschedules or cancels.",
+    benefits: [
+      ["Every change, in one channel", "New bookings, booking requests, moves and cancellations each get a clear message with the service, client, time, staff member and booking code."],
+      ["Works with the chat you use", "Slack incoming webhooks, Microsoft Teams workflows and Google Chat webhooks are all supported."],
+      ["Checked when you connect", "CalBuz sends a test message as you connect, so you know the channel is right."],
+    ],
+    steps: [
+      "Create an incoming webhook in Slack, a “Post to a channel when a webhook request is received” workflow in Teams, or a webhook in Google Chat.",
+      "In CalBuz, open Integrations → Team chat and paste the URL.",
+      "Make a test booking and watch it appear in the channel.",
+    ],
+    faq: [
+      ["Which plan includes Slack notifications?", "Team chat notifications for Slack, Microsoft Teams and Google Chat are included in CalBuz Pro and Team."],
+      ["Do I need a paid Slack plan?", "No. Incoming webhooks work on free Slack workspaces."],
+    ],
+    post: "slack-hubspot-mailchimp-booking-integrations",
+    image: "/blog/slack-hubspot-mailchimp-booking-integrations.png",
+  },
+  {
+    slug: "hubspot-integration",
+    name: "HubSpot",
+    title: "HubSpot scheduling integration: contacts and meetings from every booking",
+    description: "Create or update HubSpot contacts and log meetings automatically when clients book, reschedule or cancel. Works with free HubSpot using a private app token.",
+    plan: "Pro",
+    intro: "Every booking is a sales or client conversation worth recording. CalBuz keeps HubSpot current: the contact by email, and a meeting that moves or closes when the booking does.",
+    benefits: [
+      ["Contacts by email", "New clients are created in HubSpot and returning clients are updated, without duplicates."],
+      ["Meetings that follow the booking", "A meeting is logged as scheduled, then marked rescheduled or cancelled on the same record."],
+      ["Your own private app", "Connect with a HubSpot private app token. Data goes straight from CalBuz to your HubSpot account."],
+    ],
+    steps: [
+      "In HubSpot, open Settings → Integrations → Private apps and create an app with the contacts read and write scopes.",
+      "Copy the token and paste it into CalBuz under Integrations → CRM and email marketing.",
+      "Make a test booking and check the contact’s timeline in HubSpot.",
+    ],
+    faq: [
+      ["Does the HubSpot integration work with free HubSpot?", "Yes. Private apps are available on free HubSpot accounts."],
+      ["Which plan includes HubSpot?", "The HubSpot integration is included in CalBuz Pro and Team."],
+    ],
+    post: "slack-hubspot-mailchimp-booking-integrations",
+    image: "/blog/slack-hubspot-mailchimp-booking-integrations.png",
+  },
+  {
+    slug: "mailchimp-integration",
+    name: "Mailchimp",
+    title: "Mailchimp integration: add clients to your audience when they book",
+    description: "Add every client who books to a Mailchimp audience, tagged by service, for follow-ups and seasonal offers. Works with free Mailchimp.",
+    plan: "Pro",
+    intro: "Your booking page meets new clients every week. CalBuz adds each one to your Mailchimp audience with a tag for the service they booked, so your next follow-up reaches the right people.",
+    benefits: [
+      ["Tagged by service", "Each contact is tagged “CalBuz” and with the service name, ready for segments such as everyone who booked a class."],
+      ["Consent-aware", "New people are added as transactional contacts, not marketing subscribers, until they agree to marketing."],
+      ["Quiet on cancellations", "Cancelling a booking doesn’t touch the contact."],
+    ],
+    steps: [
+      "In Mailchimp, create an API key under Profile → Extras → API keys and copy your audience ID from Audience → Settings.",
+      "Paste both into CalBuz under Integrations → CRM and email marketing.",
+      "Make a test booking and find the contact in your audience.",
+    ],
+    faq: [
+      ["Does it work with free Mailchimp?", "Yes. API keys and audiences are available on Mailchimp’s free plan."],
+      ["Which plan includes Mailchimp?", "The Mailchimp integration is included in CalBuz Pro and Team."],
+    ],
+    post: "slack-hubspot-mailchimp-booking-integrations",
+    image: "/blog/slack-hubspot-mailchimp-booking-integrations.png",
+  },
+  {
+    slug: "meta-pixel",
+    name: "Meta Pixel",
+    title: "Meta Pixel for booking pages: track Facebook and Instagram ad bookings",
+    description: "Add your Meta Pixel to your booking page and measure Facebook and Instagram ads by real bookings with Schedule and Lead events. No client details are shared.",
+    plan: "Pro",
+    intro: "Clicks don’t pay the rent; bookings do. With your Meta Pixel on your CalBuz booking page, Meta can count the appointments your ads bring in and optimise for more of them.",
+    benefits: [
+      ["Schedule and Lead events", "Each booking sends both standard events with the price, currency and service name, so you can pick either as a conversion."],
+      ["No personal data", "Names, emails, phone numbers, notes and private links are never sent to Meta."],
+      ["Counted once", "A booking is only counted once, even if the client reloads the confirmation page."],
+    ],
+    steps: [
+      "Copy your Pixel ID from Meta Events Manager.",
+      "In CalBuz, go to Settings → Tracking & tools and paste it into Meta Pixel ID.",
+      "Make a test booking and check Test events in Events Manager.",
+      "Choose Schedule as the conversion event for your campaigns.",
+    ],
+    faq: [
+      ["Which events does CalBuz send?", "PageView on every booking page, and Schedule and Lead when a booking is confirmed."],
+      ["Which plan includes the Meta Pixel?", "The Meta Pixel and the Google tag are included in CalBuz Pro and Team."],
+    ],
+    post: "meta-pixel-booking-tracking",
+    image: "/blog/meta-pixel-booking-tracking.png",
+  },
+];
+
+export const featureBySlug = (slug: string) => features.find((f) => f.slug === slug);

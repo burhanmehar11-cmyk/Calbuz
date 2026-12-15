@@ -40,6 +40,17 @@ import { SiteNav } from "@/components/landing/site-nav";
 import { TimezoneDemo } from "@/components/landing/timezone-demo";
 import { JsonLd } from "@/components/landing/json-ld";
 import { pageMetadata, siteUrl } from "@/lib/seo";
+import { features } from "@/lib/features";
+import { Contact, LayoutTemplate, Mail, MessagesSquare, Route, Target } from "lucide-react";
+
+const NEW_ICONS: Record<string, typeof Globe> = {
+  "routing-forms": Route,
+  "booking-page-templates": LayoutTemplate,
+  "slack-teams-google-chat": MessagesSquare,
+  "hubspot-integration": Contact,
+  "mailchimp-integration": Mail,
+  "meta-pixel": Target,
+};
 
 export const metadata = pageMetadata(
   "/",
@@ -516,6 +527,37 @@ export default function Home() {
         </section>
 
         {/* WHO IT'S FOR */}
+        <section id="new" className="scroll-mt-20 pb-20 sm:pb-28" data-testid="home-new-features">
+          <div className="mx-auto max-w-6xl px-5">
+            <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="eyebrow text-brand">New in CalBuz</p>
+                <h2 className="section-title text-ink">Routing forms, booking page templates and the apps your team uses</h2>
+              </div>
+              <Link href="/features" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
+                All features <ArrowRight size={16} />
+              </Link>
+            </div>
+            <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {features.map((f, i) => {
+                const Icon = NEW_ICONS[f.slug] ?? Sparkles;
+                return (
+                  <li key={f.slug} data-reveal style={delay((i % 3) * 80)}>
+                    <Link href={`/features/${f.slug}`} className="bento group block h-full">
+                      <div className="flex items-center justify-between">
+                        <FeatureIcon icon={Icon} />
+                        <span className={`badge ${f.plan === "Team" ? "bg-ink text-white" : "bg-tint text-brand"}`}>{f.plan}{f.plan === "Pro" ? " and Team" : ""}</span>
+                      </div>
+                      <h3 className="bento-title group-hover:text-brand">{f.name}</h3>
+                      <p className="bento-body">{f.intro}</p>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+
         <section id="who" className="scroll-mt-20 bg-canvas py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-5">
             <div data-reveal className="mx-auto max-w-2xl text-center">

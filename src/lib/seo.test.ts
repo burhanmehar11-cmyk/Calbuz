@@ -11,7 +11,7 @@ import { pageMetadata, siteUrl } from "./seo";
 
 describe("public search pages", () => {
   it("advertises the public maps and keeps customer and private routes out", () => {
-    expect(robots().sitemap).toEqual([siteUrl("/sitemap.xml"), siteUrl("/help/sitemap.xml"), siteUrl("/blog/sitemap.xml")]);
+    expect(robots().sitemap).toEqual([siteUrl("/sitemap.xml"), siteUrl("/help/sitemap.xml"), siteUrl("/blog/sitemap.xml"), siteUrl("/features/sitemap.xml")]);
     const urls = [...sitemap(), ...guideSitemap(), ...blogSitemap()].map(({ url }) => url);
     expect(new Set(urls).size).toBe(urls.length);
     for (const url of urls) {

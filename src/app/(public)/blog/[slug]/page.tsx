@@ -108,7 +108,7 @@ export default async function BlogPage({ params }: PageProps<"/blog/[slug]">) {
                     ))}</tbody>
                   </table>
                 </div>}
-                {sample && <blockquote className="rounded-r-2xl border-l-4 border-brand bg-tint p-6">{sample}</blockquote>}
+                {sample && <blockquote className="whitespace-pre-line rounded-r-2xl border-l-4 border-brand bg-tint p-6">{sample}</blockquote>}
               </section>
             ))}
             <section className="border-t border-line pt-6 text-base">

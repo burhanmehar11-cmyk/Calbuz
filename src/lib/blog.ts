@@ -31,6 +31,179 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "routing-forms-appointment-booking",
+    title: "Routing forms: send every client to the right appointment",
+    description: "Ask two or three questions before someone books, then send them to the right service, teammate, website or message. A step-by-step setup with examples.",
+    category: "scheduling",
+    topics: ["small-business", "templates"],
+    date: "2026-12-15",
+    lead: "A new visitor lands on a physiotherapy clinic’s booking page and sees six services. Is a sore knee after running a 30-minute assessment, a sports massage or a referral to the hand specialist? Most people guess, and a wrong guess costs a phone call and a rebooked slot. A routing form asks first and then sends each person straight to the right booking page.",
+    sections: [
+      {
+        heading: "What is a routing form?",
+        paragraphs: [
+          "A routing form is a short questionnaire that comes before the calendar. The answers decide where the visitor goes next. In CalBuz, a route can open a service’s booking page, preselect a teammate, send the visitor to another website or show a message instead of a calendar.",
+          "Routes are checked from the top, and the first one that matches wins. A final “Otherwise” route catches everyone else, so nobody reaches a dead end. Name and email answers carry over to the booking form, so the client doesn’t type them twice.",
+        ],
+        table: { columns: ["Answer", "Route", "Where the visitor goes"], rows: [
+          ["“What brings you in?” is Running injury", "Book a service", "Sports assessment with the sports physio"],
+          ["“What brings you in?” is Hand or wrist", "Book a service", "Hand therapy assessment"],
+          ["“Insurance provider” contains Bupa", "Show a message", "How to get pre-approval before booking"],
+          ["Anything else", "Otherwise", "General 30-minute assessment"],
+        ] },
+      },
+      {
+        heading: "Write questions that sort, not questions that collect",
+        paragraphs: [
+          "Every question should change where someone goes. If an answer never affects the route, move it to the booking form’s own questions or drop it. Two or three questions are usually enough. Multiple choice works best for routing because the answers are predictable.",
+          "Use short answer questions with a “contains” rule for things you can’t list in advance, such as a company or school name. A rule like “contains university” catches “Leeds University” and “University of Toronto” alike. Matching ignores capital letters and accents.",
+        ],
+        sample: "Question 1 (multiple choice): What would you like help with?\nOptions: Running injury · Back or neck pain · Hand or wrist · Not sure yet\nQuestion 2 (short answer, optional): Who is your insurance provider?",
+      },
+      {
+        heading: "Set up a routing form in CalBuz",
+        paragraphs: [
+          "Open Routing forms in the sidebar and give the form a title. CalBuz starts you with a name question, an email question and one multiple choice question that lists your services, with a route for each. Change the wording, add questions, and point each route where it should go. Use the arrows to reorder questions and the Otherwise route to choose a safe default.",
+          "Share the form’s link, add it to your website’s “Book now” button or put it in your Instagram bio. Each response appears under the form with the answers and where the person was sent, which shows you what new clients ask for most. Routing forms are included in Pro. Sending people to a specific teammate needs Team, because that’s where clients can choose who they see.",
+        ],
+      },
+      {
+        heading: "Test it like a new client",
+        paragraphs: [
+          "Open the form in a private browser window and answer it three times: once for each main route and once with answers that match nothing. Check that each run lands on the expected service, that your name and email are already filled in, and that the fallback feels helpful rather than generic.",
+          "Look at the responses again after two weeks. If many people choose “Not sure yet”, that’s a sign your service names need plainer wording, or that a short free consultation deserves its own route.",
+        ],
+      },
+    ],
+    links: [["CalBuz routing forms", "/features/routing-forms"], ["Compare plans", "/pricing"], ["Set up a booking page", "/help/how-calbuz-works"]],
+  },
+  {
+    slug: "booking-page-templates",
+    title: "Booking page templates: design a booking page that matches your brand",
+    description: "Choose a booking page template, then set your colour, font, corners, layout and cover. See which template suits a salon, clinic, consultant or studio.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-15",
+    lead: "A client who finds you on Instagram has already seen your colours, your photos and your tone. Then they tap “Book” and land on a page that looks like every other scheduling tool. A booking page that feels like the rest of your brand reassures people that they’re in the right place, at the moment they decide whether to pay.",
+    sections: [
+      {
+        heading: "Pick a template by the feeling you want",
+        paragraphs: [
+          "Each CalBuz template is a starting point with its own font, corners, layout and background. Classic is free and stays clean and neutral. The premium templates on Pro and Team give you a stronger look in one click, and Studio adds a team section for businesses with several staff.",
+          "Choose by your clients, not by your favourite colour. A wellness studio’s clients want calm; a nightlife photographer’s clients expect drama. If you’re unsure, preview two templates side by side and ask a regular client which one looks more like you.",
+        ],
+        table: { columns: ["Template", "Looks like", "Good for", "Plan"], rows: [
+          ["Classic", "Clean white cards", "Anyone starting out", "Free"],
+          ["Minimal", "Flat, sharp, quiet", "Architects, consultants, agencies", "Pro"],
+          ["Bold", "Colourful cover and big tiles", "Fitness, events, creative services", "Pro"],
+          ["Soft", "Gentle tints and rounded shapes", "Salons, spas, wellness", "Pro"],
+          ["Editorial", "Serif type on warm paper", "Clinics, lawyers, therapists", "Pro"],
+          ["Midnight", "Dark with a glow", "Tattoo studios, photographers, DJs", "Pro"],
+          ["Studio", "Wide two columns with your team", "Practices with several staff", "Team"],
+        ] },
+      },
+      {
+        heading: "Customise colour, font and layout",
+        paragraphs: [
+          "After choosing a template, change any part of it under Settings → Booking page. Pick an accent colour from the presets or enter your exact brand colour as a hex code. CalBuz checks that white button text stays readable on it and asks for a darker shade if it doesn’t. Then choose a font (DM Sans, Space Grotesk, Nunito or Fraunces), soft, sharp or round corners, a list or tile layout for services, and a cover: a gradient, a colour band or a pattern.",
+          "Add a welcome line under your name, such as “Fresh cuts, calm chair” or “Same-week physio appointments in Leeds”. It’s the first sentence a new client reads, so make it specific. Every change shows in a live preview before you save.",
+        ],
+        sample: "Welcome line ideas:\n• Same-week appointments in central Leeds\n• Free 15-minute intro call before your first lesson\n• Book your chair: cuts, colour and bridal trials",
+      },
+      {
+        heading: "Keep it fast and readable on a phone",
+        paragraphs: [
+          "Most bookings start on a phone. Use tiles when your services have short descriptions worth reading, and a list when you have many services with similar names. Keep service names under five words and put the duration and price where clients can see them; CalBuz does this for you on every template.",
+          "The design follows clients all the way through: the service page, the time picker and the confirmation page all use the same template. If you move from Pro back to Free, the page returns to Classic and your saved design waits for you if you upgrade again.",
+        ],
+      },
+    ],
+    links: [["Booking page templates", "/features/booking-page-templates"], ["Compare plans", "/pricing"], ["Salon booking setup", "/help/salon-booking-system"]],
+  },
+  {
+    slug: "slack-hubspot-mailchimp-booking-integrations",
+    title: "Send new bookings to Slack, HubSpot and Mailchimp",
+    description: "Post bookings to a Slack, Microsoft Teams or Google Chat channel, keep HubSpot contacts and meetings up to date and grow a Mailchimp audience from your booking page.",
+    category: "scheduling",
+    topics: ["integrations", "small-business"],
+    date: "2026-12-15",
+    lead: "A consultancy’s receptionist books a discovery call, the sales lead hears about it a day later, and the prospect never makes it into the CRM. Three people did their job and the client still fell through the gap. Connecting your booking page to the tools your team already watches closes that gap without anyone copying details by hand.",
+    sections: [
+      {
+        heading: "Post every booking to your team chat",
+        paragraphs: [
+          "Connect a Slack, Microsoft Teams or Google Chat channel with an incoming webhook, and CalBuz posts a short message whenever someone books, moves or cancels: the service, the client’s name, the time, the staff member and the booking code. Your team sees changes where they already talk, so nobody has to refresh a calendar.",
+          "In Slack, create an Incoming Webhook for the channel. In Microsoft Teams, add the workflow “Post to a channel when a webhook request is received”. In Google Chat, open Apps & integrations → Webhooks. Paste the URL into CalBuz under Integrations → Team chat. CalBuz sends a test message straight away so you know it works.",
+        ],
+        sample: "New booking: Strategy session with Lina Okafor\nTue 16 Dec, 10:00 · with Sam · #4821",
+      },
+      {
+        heading: "Keep HubSpot contacts and meetings current",
+        paragraphs: [
+          "When a client books, CalBuz creates or updates the HubSpot contact by email and logs a meeting on their record. If they reschedule, the same meeting moves and is marked rescheduled. If they cancel, it’s marked cancelled. Your pipeline shows real appointments instead of hopeful notes.",
+          "In HubSpot, go to Settings → Integrations → Private apps, create an app with the contacts read and write scopes, and paste its token into CalBuz. It works with free HubSpot. Because it’s your own private app, the data goes straight from CalBuz to your account.",
+        ],
+        table: { columns: ["What happens in CalBuz", "What changes in HubSpot"], rows: [
+          ["Client books", "Contact created or updated; meeting logged as scheduled"],
+          ["Client reschedules", "Same meeting moves; outcome set to rescheduled"],
+          ["Client cancels", "Same meeting marked cancelled"],
+        ] },
+      },
+      {
+        heading: "Grow a Mailchimp audience from bookings",
+        paragraphs: [
+          "Connect Mailchimp with an API key and audience ID, and each client who books with an email address is added to that audience, tagged “CalBuz” and with the service name. You can then send a follow-up campaign to everyone who booked a class, or a seasonal offer to past bridal clients.",
+          "CalBuz adds new people as transactional contacts rather than marketing subscribers, because booking an appointment isn’t the same as agreeing to a newsletter. Ask for marketing consent in your own sign-up form or a booking question before you send campaigns.",
+        ],
+      },
+      {
+        heading: "Prefer automations? Use n8n, Pipedream, Zapier or Make",
+        paragraphs: [
+          "If you want a different tool, send booking webhooks to Zapier, Make, n8n Cloud or Pipedream from the Automations page and build your own steps there. Team chat, HubSpot, Mailchimp and webhooks are included in CalBuz Pro.",
+        ],
+      },
+    ],
+    links: [["Slack, Teams and Google Chat", "/features/slack-teams-google-chat"], ["HubSpot integration", "/features/hubspot-integration"], ["Mailchimp integration", "/features/mailchimp-integration"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "meta-pixel-booking-tracking",
+    title: "How to track booking conversions with the Meta Pixel",
+    description: "Add your Meta Pixel to your booking page to measure Facebook and Instagram ads by real bookings, with Schedule and Lead events and no client details shared.",
+    category: "scheduling",
+    topics: ["integrations", "small-business"],
+    date: "2026-12-15",
+    lead: "A nail studio spends £10 a day on Instagram ads and gets plenty of profile visits. But did any of those visits turn into a booked set of nails? Without conversion tracking, the ad dashboard can only report clicks. Adding the Meta Pixel to your booking page lets Meta count the bookings themselves.",
+    sections: [
+      {
+        heading: "What CalBuz sends to Meta",
+        paragraphs: [
+          "Once your Pixel ID is saved, every booking page sends a PageView. When someone books, CalBuz sends two standard events, Schedule and Lead, with the booking’s price, currency and service name. You can pick either one as the conversion event for a campaign.",
+          "CalBuz never sends the client’s name, email, phone number, notes or private booking links. Each booking is counted once, even if the client reloads the confirmation page.",
+        ],
+        table: { columns: ["Event", "When it fires", "Details sent"], rows: [
+          ["PageView", "Any booking page opens", "The page address"],
+          ["Schedule", "A booking is confirmed", "Price, currency, service name"],
+          ["Lead", "A booking is confirmed", "Price, currency, service name"],
+        ] },
+      },
+      {
+        heading: "Add your Pixel in three steps",
+        paragraphs: [
+          "In Meta Events Manager, open Data sources and copy your Pixel ID, the long number shown under the Pixel’s name. In CalBuz, go to Settings → Tracking & tools, paste it into Meta Pixel ID and save. Make a test booking, then open Test events in Events Manager to see Schedule and Lead arrive.",
+          "In Ads Manager, choose Schedule as the conversion event for campaigns that should fill your calendar. Give the campaign a week before judging it: a handful of bookings is a clue, not a result. Add a line about Meta tracking to your own privacy notice.",
+        ],
+        sample: "Booking page link for your ad: https://www.calbuz.com/your-studio\nConversion event: Schedule\nCompare: cost per booking, not cost per click",
+      },
+      {
+        heading: "Use Google Analytics as well, or instead",
+        paragraphs: [
+          "If you also advertise on Google, add your Google tag on the same page in CalBuz. It sends a generate_lead event when someone books, which you can mark as a conversion in Google Analytics or Google Ads. The Meta Pixel and Google tag are included in CalBuz Pro.",
+        ],
+      },
+    ],
+    links: [["Meta Pixel for booking pages", "/features/meta-pixel"], ["Compare plans", "/pricing"], ["Share your booking link", "/blog/how-to-share-a-booking-link"]],
+  },
+  {
     slug: "appointment-scheduling-chatgpt-claude",
     title: "How to find appointment times with ChatGPT or Claude",
     description: "Use the CalBuz MCP server to check a real schedule, compare slots across time zones and send a booking link with the time already selected.",
