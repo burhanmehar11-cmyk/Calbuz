@@ -1,3 +1,4 @@
+import type { BookingDesign } from "@/lib/booking-design";
 import type { EmailReminder, FollowUpEmail } from "@/lib/email-reminders";
 import {
   boolean,
@@ -172,6 +173,8 @@ export const businesses = pgTable("businesses", {
   logoId: uuid("logo_id"),
   brandColor: text("brand_color"),
   brandHeadline: text("brand_headline"),
+  /** Booking page template and options (Pro; Studio is Team). Applied by plan, see resolveDesign. */
+  bookingDesign: jsonb("booking_design").$type<BookingDesign>(),
   customDomain: text("custom_domain").unique(),
   domainChallenge: uuid("domain_challenge").defaultRandom(),
   roundRobin: boolean("round_robin").notNull().default(false),

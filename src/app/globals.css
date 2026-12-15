@@ -241,3 +241,80 @@ body {
   93% { opacity: 1; }
   100% { transform: translateY(0); }
 }
+
+/* Booking page templates. The wrapper's variables and data attributes come from
+   skinProps in src/lib/booking-design.ts; these rules only reshape what's inside. */
+.booking-skin {
+  color: var(--color-ink);
+}
+.booking-skin-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-canvas);
+}
+[data-template="midnight"] .booking-skin-bg {
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--skin-accent) 30%, transparent), transparent 70%),
+    var(--color-canvas);
+}
+[data-corners="sharp"] :is(.card, .btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-whatsapp, .field, .skin-cover, .rounded-\[12px\], .rounded-\[16px\]) {
+  border-radius: 4px;
+}
+[data-corners="round"] :is(.card, .skin-cover, .rounded-\[16px\]) {
+  border-radius: 28px;
+}
+[data-corners="round"] :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-whatsapp) {
+  border-radius: 999px;
+}
+[data-corners="round"] :is(.field, .rounded-\[12px\]) {
+  border-radius: 18px;
+}
+[data-template="minimal"] .card {
+  border-color: var(--color-ink);
+}
+[data-template="editorial"] :is(h1, h2, .skin-title) {
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.skin-cover {
+  border-radius: 20px;
+  min-height: 7rem;
+}
+.skin-cover[data-cover="gradient"] {
+  background:
+    radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--skin-accent) 55%, white) 0, transparent 45%),
+    radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--skin-accent) 70%, black) 0, transparent 50%),
+    var(--skin-accent);
+}
+.skin-cover[data-cover="solid"] {
+  background: var(--skin-accent);
+  min-height: 4.5rem;
+}
+.skin-cover[data-cover="dots"] {
+  background:
+    radial-gradient(color-mix(in srgb, var(--skin-accent) 35%, transparent) 1.5px, transparent 1.6px) 0 0 / 16px 16px,
+    color-mix(in srgb, var(--skin-accent) 8%, var(--color-surface));
+  border: 1px solid var(--color-line);
+}
+/* A guest's light/dark choice has nothing to switch on a template that is always dark. */
+main:has([data-template="midnight"]) .booking-theme-footer {
+  display: none;
+}
+[data-template="minimal"] {
+  --shadow-soft: none;
+}
+html:not(.dark) [data-template="soft"]:not(.dark) {
+  --color-canvas: color-mix(in srgb, var(--skin-accent) 7%, white);
+  --color-line: color-mix(in srgb, var(--skin-accent) 18%, white);
+}
+html:not(.dark) [data-template="editorial"]:not(.dark) {
+  --color-canvas: #f7f2e8;
+  --color-surface: #fffdf8;
+  --color-line: #e5dccb;
+  --shadow-soft: none;
+}
+/* Keep overscroll areas dark behind an always-dark page. */
+html:has([data-template="midnight"]) {
+  background: #0e0f17;
+}

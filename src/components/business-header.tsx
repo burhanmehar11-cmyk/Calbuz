@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { Business } from "@/db/schema";
-import { hasPro } from "@/lib/access";
+import { hasPro, planTier } from "@/lib/access";
+import { resolveDesign, skinProps } from "@/lib/booking-design";
 import { GoogleTag, type Conversion } from "./google-tag";
 import { MetaPixel } from "./meta-pixel";
 
@@ -39,19 +40,16 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
   );
 }
 
-/** A public booking page: the business's colour, and its Google tag and Meta Pixel (Pro). */
+/** A public booking page: its template and colour, and its Google tag and Meta Pixel (Pro). */
 export function Brand({ business, children, conversion }: { business: Business; children: React.ReactNode; conversion?: Conversion | null }) {
   const pro = hasPro(business);
-  const tag = (
-    <>
+  const design = resolveDesign(business.bookingDesign, planTier(business));
+  return (
+    <div {...skinProps(design, business.brandColor)}>
+      <div className="booking-skin-bg" aria-hidden="true" />
       {pro && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} conversion={conversion} /> : null}
       {pro && business.metaPixelId ? <MetaPixel id={business.metaPixelId} conversion={conversion} /> : null}
-    </>
+      {children}
+    </div>
   );
-  if (!business.brandColor) return <>{tag}{children}</>;
-  const color = business.brandColor;
-  return <div style={{
-    "--color-brand": color, "--color-brand-dark": `color-mix(in srgb, ${color} 85%, black)`,
-    "--color-on-brand": "white", "--color-tint": `color-mix(in srgb, ${color} 10%, white)`,
-  } as React.CSSProperties}>{tag}{children}</div>;
 }

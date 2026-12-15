@@ -7,6 +7,7 @@ export const onTrial = (b: Account, now = Date.now()) =>
 export const displayPlan = (b: Account) => onTrial(b) ? "starter" : b.plan;
 export const hasPro = (b: Account) => b.plan === "starter" || b.plan === "business" || onTrial(b);
 export const hasTeam = ({ plan }: Account) => plan === "business";
+export const planTier = (b: Account): "free" | "pro" | "team" => (hasTeam(b) ? "team" : hasPro(b) ? "pro" : "free");
 export const STAFF_LIMIT = 5;
 export const PACKAGE_LIMIT = 100;
 export const upgradeUrl = (plan: "pro" | "team" = "pro") => `/app/settings/billing?plan=${plan}`;

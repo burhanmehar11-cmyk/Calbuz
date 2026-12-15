@@ -6,7 +6,6 @@ import { PlanLock } from "@/components/plan-lock";
 import { senderStatus } from "@/server/whatsapp";
 import { businessSender } from "@/server/whatsapp-connect";
 import { ToolForm } from "./form";
-import { COLORS } from "./colors";
 
 function AutomationsLink() {
   return (
@@ -23,7 +22,7 @@ async function Tools() {
   if (!hasPro(b))
     return (
       <div className="space-y-3">
-        <PlanLock feature="Branding, analytics and custom domain" />
+        <PlanLock feature="Analytics, tracking and custom domain" />
         <AutomationsLink />
         {b.customDomain && <ToolForm tool="remove-domain" label="Remove domain" />}
       </div>
@@ -31,44 +30,10 @@ async function Tools() {
   const ready = !!(await businessSender(b.id)) || (senderStatus().mode !== "missing" && b.reminderCredits > 0);
   return (
     <div className="space-y-5 [&_h2]:font-bold [&_p]:text-sm [&_p]:text-muted">
-      <section className="card space-y-3 p-5">
+      <section className="card space-y-2 p-5">
         <h2>Booking page design</h2>
-        <ToolForm tool="brand" label="Save design">
-          <label className="label">
-            Welcome line
-            <input
-              className="field"
-              name="headline"
-              maxLength={90}
-              defaultValue={b.brandHeadline ?? ""}
-              placeholder="Let’s plan your first session"
-            />
-          </label>
-          <fieldset>
-            <legend className="label">Accent colour</legend>
-            <div className="flex flex-wrap gap-3">
-              {COLORS.map((c) => (
-                <label key={c}>
-                  <input
-                    name="color"
-                    value={c}
-                    type="radio"
-                    aria-label={c}
-                    className="peer sr-only"
-                    defaultChecked={c === (b.brandColor ?? COLORS[0])}
-                  />
-                  <span
-                    className="block size-8 cursor-pointer rounded-full peer-checked:ring-2 peer-checked:ring-ink peer-checked:ring-offset-2 peer-focus-visible:outline"
-                    style={{ background: c }}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </ToolForm>
-        <a className="text-sm font-semibold text-brand" href={`/${b.slug}`} target="_blank" rel="noopener">
-          View booking page ↗
-        </a>
+        <p>Templates, colours, fonts and layout have moved to their own page.</p>
+        <Link href="/app/settings/booking-page" className="inline-block text-sm font-bold text-brand hover:underline">Open Booking page →</Link>
       </section>
       <section className="card space-y-3 p-5" data-testid="analytics-settings">
         <h2>Google Analytics and Ads</h2>

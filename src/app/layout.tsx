@@ -1,6 +1,6 @@
 import { siteOrigin } from "@/lib/seo";
 import type { Metadata, Viewport } from "next";
-import { DM_Mono, DM_Sans, Noto_Naskh_Arabic } from "next/font/google";
+import { DM_Mono, DM_Sans, Fraunces, Noto_Naskh_Arabic, Nunito, Space_Grotesk } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -21,6 +21,11 @@ const naskh = Noto_Naskh_Arabic({
   subsets: ["arabic"],
   weight: ["400", "600"],
 });
+
+// Booking page template fonts. Not preloaded: a browser fetches one only on a page that uses it.
+const grotesk = Space_Grotesk({ variable: "--font-grotesk", subsets: ["latin", "latin-ext"], preload: false });
+const rounded = Nunito({ variable: "--font-rounded", subsets: ["latin", "latin-ext"], preload: false });
+const serif = Fraunces({ variable: "--font-serif", subsets: ["latin", "latin-ext"], preload: false });
 
 export const metadata: Metadata = {
   // Absolute links in link previews (Open Graph images) use the public address.
@@ -50,7 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${dmMono.variable} ${naskh.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${dmMono.variable} ${naskh.variable} ${grotesk.variable} ${rounded.variable} ${serif.variable} h-full antialiased`}
       // The theme script adds .dark before React loads.
       suppressHydrationWarning
     >

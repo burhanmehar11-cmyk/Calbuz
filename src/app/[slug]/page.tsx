@@ -1,10 +1,14 @@
-import { hasPro } from "@/lib/access";
+import { asc, and, eq } from "drizzle-orm";
+import { hasPro, planTier } from "@/lib/access";
+import { resolveDesign } from "@/lib/booking-design";
+import { db } from "@/db";
+import { staff } from "@/db/schema";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Clock, MapPin } from "lucide-react";
-import { Brand, BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
@@ -36,6 +40,16 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
   const business = await getBusinessBySlug(slug);
   if (!business) notFound();
   const services = await getActiveServices(business);
+  const design = resolveDesign(business.bookingDesign, planTier(business));
+  const team = design.showTeam
+    ? await db
+        .select({ id: staff.id, name: staff.name })
+        .from(staff)
+        .where(and(eq(staff.businessId, business.id), eq(staff.active, true)))
+        .orderBy(asc(staff.sortOrder), asc(staff.name))
+    : [];
+  const wide = design.template.wide;
+  const grid = design.layout === "grid";
 
   const askLink = business.whatsappNumber
     ? waLink(
@@ -44,25 +58,73 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
       )
     : null;
 
-  return (
-    <Brand business={business}>
+  const intro = (
+    <>
+      {design.cover !== "none" ? (
+        <div className="skin-cover mb-5" data-cover={design.cover} data-testid="booking-cover" aria-hidden="true" />
+      ) : null}
       <BusinessHeader business={business} />
       {business.description ? <p className="mt-4 text-[15px] text-muted">{business.description}</p> : null}
+    </>
+  );
 
-      <h1 className="mt-8 mb-3 text-lg font-bold">Pick a service</h1>
+  const contact = (
+    <div className="mt-8 space-y-3">
+      {askLink ? (
+        <a href={askLink} target="_blank" rel="noopener noreferrer" className="btn-whatsapp w-full">
+          <WhatsAppIcon /> Chat on WhatsApp
+        </a>
+      ) : null}
+      {business.address ? (
+        <a
+          href={business.mapsUrl ?? `https://maps.google.com/?q=${encodeURIComponent(business.address)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-start gap-2 text-sm text-muted hover:text-brand"
+        >
+          <MapPin size={16} className="mt-0.5 shrink-0" /> {business.address}
+        </a>
+      ) : null}
+    </div>
+  );
+
+  const teamSection =
+    team.length > 0 ? (
+      <section className="mt-8" data-testid="booking-team">
+        <h2 className="mb-3 text-lg font-bold">Meet the team</h2>
+        <ul className="grid grid-cols-2 gap-3">
+          {team.map((m) => (
+            <li key={m.id} className="card flex items-center gap-3 p-3">
+              <BusinessAvatar name={m.name} size={40} />
+              <span className="min-w-0 truncate font-semibold">{m.name}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null;
+
+  const list = (
+    <>
+      <h1 className="mt-8 mb-3 text-lg font-bold skin-title">Pick a service</h1>
       {services.length === 0 ? (
         <p className="card p-5 text-muted">No services are open for booking yet. Please check back soon.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className={grid ? "grid gap-3 sm:grid-cols-2" : "space-y-3"} data-testid="service-list">
           {services.map((s) => (
             <li key={s.id}>
               <Link
                 href={`/${business.slug}/${s.slug}`}
-                className="card flex items-center gap-3 p-4 transition-colors hover:border-brand"
+                className={`card flex h-full gap-3 p-4 transition-colors hover:border-brand ${grid ? "flex-col" : "items-center"}`}
               >
-                <span className="h-12 w-1.5 shrink-0 rounded-full" style={{ background: s.color }} />
+                <span
+                  className={grid ? "h-1.5 w-12 shrink-0 rounded-full" : "h-12 w-1.5 shrink-0 rounded-full"}
+                  style={{ background: s.color }}
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-bold">{s.name}</span>
+                  <span className={`block font-bold ${grid ? "text-lg" : ""}`}>{s.name}</span>
+                  {grid && s.description ? (
+                    <span className="mt-1 line-clamp-2 block text-sm text-muted">{s.description}</span>
+                  ) : null}
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                     <span className="inline-flex items-center gap-1">
                       <Clock size={14} /> {durationLabel(s.durationMinutes)}{s.kind === "package" ? ` × ${s.sessionsCount} sessions` : ""}
@@ -78,42 +140,58 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
                     {s.kind === "group" ? <span className="badge bg-tint text-brand">Group · {s.capacity} seats</span> : null}
                   </span>
                 </span>
-                <ChevronRight className="shrink-0 text-muted" size={20} />
+                {grid ? (
+                  <span className="inline-flex items-center gap-1 text-sm font-bold text-brand">
+                    Book <ChevronRight size={16} />
+                  </span>
+                ) : (
+                  <ChevronRight className="shrink-0 text-muted" size={20} />
+                )}
               </Link>
             </li>
           ))}
         </ul>
       )}
+    </>
+  );
 
-      <div className="mt-8 space-y-3">
-        {askLink ? (
-          <a href={askLink} target="_blank" rel="noopener noreferrer" className="btn-whatsapp w-full">
-            <WhatsAppIcon /> Chat on WhatsApp
-          </a>
-        ) : null}
-        {business.address ? (
-          <a
-            href={business.mapsUrl ?? `https://maps.google.com/?q=${encodeURIComponent(business.address)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-start gap-2 text-sm text-muted hover:text-brand"
-          >
-            <MapPin size={16} className="mt-0.5 shrink-0" /> {business.address}
-          </a>
-        ) : null}
-      </div>
-      <PoweredBy show={!hasPro(business)} />
-    </Brand>
+  return (
+    <main className={`mx-auto px-4 py-8 ${wide ? "max-w-5xl" : grid ? "max-w-3xl" : "max-w-lg"}`}>
+      <Brand business={business}>
+        {wide ? (
+          <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <aside className="md:sticky md:top-8 md:self-start">
+              {intro}
+              {teamSection}
+              {contact}
+            </aside>
+            <div className="md:[&>h1:first-child]:mt-0">{list}</div>
+          </div>
+        ) : (
+          <>
+            {intro}
+            {list}
+            {teamSection}
+            {contact}
+          </>
+        )}
+        <PoweredBy show={!hasPro(business)} />
+      </Brand>
+      <BookingThemeFooter />
+    </main>
   );
 }
 
 export default function Page({ params }: PageProps<"/[slug]">) {
   return (
-    <main className="mx-auto max-w-lg px-4 py-8">
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-[12px] bg-surface/60" />}>
-        <BusinessPage params={params} />
-      </Suspense>
-      <BookingThemeFooter />
-    </main>
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-lg px-4 py-8">
+          <div className="h-64 animate-pulse rounded-[12px] bg-surface/60" />
+        </main>
+      }
+    >
+      <BusinessPage params={params} />
+    </Suspense>
   );
 }

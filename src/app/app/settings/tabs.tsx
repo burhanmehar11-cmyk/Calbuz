@@ -8,7 +8,8 @@ const tabs = [
   { href: "/app/settings/hours", label: "Availability" },
   { href: "/app/settings/messages", label: "Messages" },
   { href: "/app/settings/share", label: "Share & embed" },
-  { href: "/app/settings/tools", label: "Branding & tools" },
+  { href: "/app/settings/booking-page", label: "Booking page" },
+  { href: "/app/settings/tools", label: "Tracking & tools" },
   { href: "/app/settings/billing", label: "Plan & billing" },
 ];
 
