@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activityEvents,
@@ -197,9 +197,16 @@ export interface EventFilters {
   limit?: number;
 }
 
+/**
+ * Routine heartbeats that would bury real activity (the message scheduler runs
+ * every few minutes). Still recorded for System health; shown only when searched for.
+ */
+export const HIDDEN_EVENT_KEYS = ["job.messages.run"];
+
 export async function listEvents(f: EventFilters) {
   const limit = f.limit ?? PAGE_SIZE;
   const where: (SQL | undefined)[] = [
+    f.q ? undefined : notInArray(activityEvents.key, HIDDEN_EVENT_KEYS),
     f.category ? eq(activityEvents.category, f.category) : undefined,
     f.categories?.length ? inArray(activityEvents.category, f.categories) : undefined,
     f.businessId ? eq(activityEvents.businessId, f.businessId) : undefined,
