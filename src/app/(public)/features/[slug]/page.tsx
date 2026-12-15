@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { BrandTile } from "@/components/brand-logo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
@@ -55,7 +56,8 @@ export default async function FeaturePage({ params }: PageProps<"/features/[slug
       </nav>
       <header className="my-10 grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <p className="badge bg-tint text-brand" data-testid="feature-plan">{f.plan === "Free" ? "Free" : `Included in ${f.plan}${f.plan === "Pro" ? " and Team" : ""}`}</p>
+          {f.brands ? <div className="mb-4"><BrandTile brands={f.brands} size={56} /></div> : null}
+          <p className="badge bg-tint text-brand" data-testid="feature-plan">{f.plan === "Free" ? "Free on every plan" : `Included in ${f.plan}${f.plan === "Pro" ? " and Team" : ""}`}</p>
           <h1 className="mt-4 text-4xl leading-tight font-bold tracking-tight text-balance sm:text-5xl">{f.title}</h1>
           <p className="mt-5 text-xl leading-relaxed text-muted">{f.intro}</p>
           {f.planNote ? <p className="mt-3 text-sm font-semibold text-muted">{f.planNote}</p> : null}

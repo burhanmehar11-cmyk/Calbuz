@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BrandTile, type Brand } from "@/components/brand-logo";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Bot, KeyRound, Webhook } from "lucide-react";
@@ -20,12 +21,16 @@ const TOOLS = [
   ["list_bookings", "Your own appointments (Pro, with an API key)"],
 ] as const;
 
-function Heading({ icon: Icon, title, children }: { icon: typeof Bot; title: string; children?: React.ReactNode }) {
+function Heading({ icon: Icon, brands, title, children }: { icon: typeof Bot; brands?: Brand[]; title: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-tint text-brand">
-        <Icon size={20} />
-      </span>
+      {brands ? (
+        <BrandTile brands={brands} size={40} />
+      ) : (
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-tint text-brand">
+          <Icon size={20} />
+        </span>
+      )}
       <div>
         <h2 className="font-bold">{title}</h2>
         {children ? <p className="text-sm text-muted">{children}</p> : null}
@@ -41,7 +46,7 @@ async function Automations() {
   return (
     <div className="space-y-5">
       <section className="card space-y-4 p-5" data-testid="mcp-setup">
-        <Heading icon={Bot} title="AI agents: Claude and ChatGPT">
+        <Heading icon={Bot} brands={["claude", "openai"]} title="AI agents: Claude and ChatGPT">
           Connect CalBuz to an AI assistant with MCP. It can look up your services, find open times and prepare booking links.
           Clients still confirm on CalBuz.
         </Heading>
@@ -107,7 +112,7 @@ async function Automations() {
             />
           </section>
           <section className="card space-y-3 p-5" data-testid="webhooks">
-            <Heading icon={Webhook} title="Zapier, Make, n8n and Pipedream">
+            <Heading icon={Webhook} brands={["zapier", "make", "n8n"]} title="Zapier, Make, n8n and Pipedream">
               Send each new, moved or cancelled booking to a Zapier Catch Hook, Make, n8n Cloud or Pipedream webhook, then
               update a sheet, a CRM or your team chat. Appointment IDs, times and status are sent; client contact details are not.
             </Heading>

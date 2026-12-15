@@ -1,4 +1,5 @@
 import { requestTrial } from "@/app/(auth)/actions";
+import { BrandLogo, BrandTile, type Brand } from "@/components/brand-logo";
 import { PROVIDERS, missingSetup } from "@/server/integrations/providers";
 import type { CSSProperties } from "react";
 import Link from "next/link";
@@ -44,6 +45,7 @@ import { features } from "@/lib/features";
 import { Contact, LayoutTemplate, Mail, MessagesSquare, Route, Target } from "lucide-react";
 
 const NEW_ICONS: Record<string, typeof Globe> = {
+  "whatsapp-reminders": MessageCircle,
   "routing-forms": Route,
   "booking-page-templates": LayoutTemplate,
   "slack-teams-google-chat": MessagesSquare,
@@ -131,15 +133,23 @@ const PERSONAS: {
   },
 ];
 
-const INTEGRATIONS = [
-  { name: "WhatsApp", live: true },
+const INTEGRATIONS: { name: string; live: boolean; unavailable?: string; brand?: Brand }[] = [
+  { name: "WhatsApp", brand: "whatsapp", live: true },
   { name: "Email + calendar invites", live: true },
   { name: "Your website", live: true },
-  { name: "Google Calendar", live: missingSetup(PROVIDERS.google_calendar).length === 0, unavailable: "Setup required" },
-  { name: "Outlook", live: missingSetup(PROVIDERS.outlook_calendar).length === 0, unavailable: "Setup required" },
-  { name: "Zoom", live: missingSetup(PROVIDERS.zoom).length === 0, unavailable: "Setup required" },
-  { name: "Stripe", live: false },
-  { name: "PayPal", live: false },
+  { name: "Google Calendar", brand: "google-calendar", live: missingSetup(PROVIDERS.google_calendar).length === 0, unavailable: "Setup required" },
+  { name: "Outlook", brand: "outlook", live: missingSetup(PROVIDERS.outlook_calendar).length === 0, unavailable: "Setup required" },
+  { name: "Zoom", brand: "zoom", live: missingSetup(PROVIDERS.zoom).length === 0, unavailable: "Setup required" },
+  { name: "Slack", brand: "slack", live: true },
+  { name: "Microsoft Teams", brand: "microsoft-teams", live: true },
+  { name: "Google Meet", brand: "google-meet", live: true },
+  { name: "HubSpot", brand: "hubspot", live: true },
+  { name: "Mailchimp", brand: "mailchimp", live: true },
+  { name: "Zapier", brand: "zapier", live: true },
+  { name: "Meta Pixel", brand: "meta", live: true },
+  { name: "Google Analytics", brand: "google-analytics", live: true },
+  { name: "Stripe", brand: "stripe", live: false },
+  { name: "PayPal", brand: "paypal", live: false },
 ];
 
 const STATS = [
@@ -532,7 +542,7 @@ export default function Home() {
             <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="eyebrow text-brand">New in CalBuz</p>
-                <h2 className="section-title text-ink">Routing forms, booking page templates and the apps your team uses</h2>
+                <h2 className="section-title text-ink">WhatsApp reminders, routing forms, booking page templates and the apps your team uses</h2>
               </div>
               <Link href="/features" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
                 All features <ArrowRight size={16} />
@@ -545,8 +555,8 @@ export default function Home() {
                   <li key={f.slug} data-reveal style={delay((i % 3) * 80)}>
                     <Link href={`/features/${f.slug}`} className="bento group block h-full">
                       <div className="flex items-center justify-between">
-                        <FeatureIcon icon={Icon} />
-                        <span className={`badge ${f.plan === "Team" ? "bg-ink text-white" : "bg-tint text-brand"}`}>{f.plan}{f.plan === "Pro" ? " and Team" : ""}</span>
+                        {f.brands ? <BrandTile brands={f.brands} /> : <FeatureIcon icon={Icon} />}
+                        <span className={`badge ${f.plan === "Team" ? "bg-ink text-white" : "bg-tint text-brand"}`}>{f.plan === "Free" ? "All plans" : f.plan === "Pro" ? "Pro and Team" : f.plan}</span>
                       </div>
                       <h3 className="bento-title group-hover:text-brand">{f.name}</h3>
                       <p className="bento-body">{f.intro}</p>
@@ -624,7 +634,7 @@ export default function Home() {
                       x.live ? "border-line bg-white text-ink shadow-sm" : "border-dashed border-line text-muted"
                     }`}
                   >
-                    {x.live ? <Check size={15} className="text-success" /> : null}
+                    {x.brand ? <BrandLogo brand={x.brand} size={18} className={x.live ? "" : "opacity-60"} /> : x.live ? <Check size={15} className="text-success" /> : null}
                     {x.name}
                     {x.live ? null : (
                       <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">

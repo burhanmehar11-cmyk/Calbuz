@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 import { Suspense } from "react";
 import { hasPro } from "@/lib/access";
 import { requireBusiness } from "@/server/auth";
@@ -36,7 +37,7 @@ async function Tools() {
         <Link href="/app/settings/booking-page" className="inline-block text-sm font-bold text-brand hover:underline">Open Booking page →</Link>
       </section>
       <section className="card space-y-3 p-5" data-testid="analytics-settings">
-        <h2>Google Analytics and Ads</h2>
+        <h2 className="flex items-center gap-2.5"><BrandLogo brand="google-analytics" size={22} />Google Analytics and Ads</h2>
         <p>
           Add your Google tag to your booking pages. CalBuz sends a <code>page_view</code> for each page and a{" "}
           <code>generate_lead</code> event when someone books, so you can mark it as a conversion. Mention Google
@@ -55,7 +56,7 @@ async function Tools() {
         </ToolForm>
       </section>
       <section className="card space-y-3 p-5" data-testid="pixel-settings">
-        <h2>Meta Pixel (Facebook and Instagram ads)</h2>
+        <h2 className="flex items-center gap-2.5"><BrandLogo brand="meta" size={22} />Meta Pixel (Facebook and Instagram ads)</h2>
         <p>
           Add your Meta Pixel to your booking pages. CalBuz sends a <code>PageView</code> for each page and{" "}
           <code>Schedule</code> and <code>Lead</code> events when someone books, with the price but never the client&apos;s
@@ -93,7 +94,7 @@ async function Tools() {
         </ToolForm>
       </section>
       <section className="card space-y-3 p-5">
-        <h2>WhatsApp appointment reminders</h2>
+        <h2 className="flex items-center gap-2.5"><BrandLogo brand="whatsapp" size={22} />WhatsApp appointment reminders</h2>
         <p>
           One credit per sent reminder. Only clients who opt in receive a message, usually a day before the visit.{" "}
           {b.reminderCredits} credits remaining.

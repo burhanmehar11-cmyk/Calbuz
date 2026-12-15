@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Calendar, Code2, Contact, CreditCard, HandCoins, Mail, MailPlus, MessagesSquare, Trash2, Video, Wallet, type LucideIcon } from "lucide-react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
+import { BrandTile, type Brand } from "@/components/brand-logo";
 import { requireBusiness } from "@/server/auth";
 import { activeStaff } from "../services/load";
 import { missingSetup, PROVIDERS, type OAuthProvider } from "@/server/integrations/providers";
@@ -30,6 +31,8 @@ type App = {
   name: string;
   body: string;
   icon: LucideIcon | "whatsapp";
+  /** Official logos, shown instead of the icon. */
+  brands?: Brand[];
   tint: string;
   status: "on" | "setup" | "coming" | "broken" | "unavailable" | "pending";
   href?: string;
@@ -101,6 +104,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "WhatsApp",
+          brands: ["whatsapp"],
           body: "Confirmations, reminders and rebook nudges sent in one tap from your own WhatsApp. No message fees.",
           icon: "whatsapp",
           tint: "bg-whatsapp/15 text-[#128C4A]",
@@ -111,6 +115,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         // Hidden until Meta's Tech Provider keys are set (docs/whatsapp-connect.md).
         ...(waConn || !waSetup.missing.length ? [{
           name: "WhatsApp Business app",
+          brands: ["whatsapp"],
           body: "Automatic queue tickets, turn alerts, follow-ups and reminders sent from your own number. Connect by scanning a QR code with the WhatsApp Business app. You keep chatting in the app as usual.",
           icon: "whatsapp",
           tint: "bg-whatsapp/15 text-[#128C4A]",
@@ -134,6 +139,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "Slack, Teams or Google Chat",
+          brands: ["slack", "microsoft-teams", "google-chat"],
           body: "Post a message to a channel for every new, moved or cancelled booking, with a link to it in CalBuz.",
           icon: MessagesSquare,
           tint: "bg-[#f4ede8] text-[#4a154b]",
@@ -147,6 +153,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "HubSpot",
+          brands: ["hubspot"],
           body: "Each client with an email becomes a HubSpot contact, and each visit a meeting on their record, updated when it moves or is cancelled.",
           icon: Contact,
           tint: "bg-[#fff1ec] text-[#ff7a59]",
@@ -155,6 +162,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         },
         {
           name: "Mailchimp",
+          brands: ["mailchimp"],
           body: "Clients with an email join your Mailchimp audience, tagged CalBuz and with the service they booked. They're added as clients, not as marketing subscribers.",
           icon: MailPlus,
           tint: "bg-[#fff8db] text-[#241c15]",
@@ -182,6 +190,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "Google Calendar",
+          brands: ["google-calendar", "google-meet"],
           body: "Busy times block booking slots, and confirmed bookings are added to your calendar, with a Meet link for Google Meet services.",
           icon: Calendar,
           tint: "bg-[#e8f0fe] text-[#1a73e8]",
@@ -190,6 +199,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         },
         {
           name: "Outlook Calendar",
+          brands: ["outlook", "microsoft-teams"],
           body: "Busy times block booking slots, and confirmed bookings are added to your Outlook or Microsoft 365 calendar.",
           icon: Calendar,
           tint: "bg-[#e5f1fb] text-[#0f6cbd]",
@@ -198,6 +208,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         },
         {
           name: "Zoom",
+          brands: ["zoom"],
           body: "Create a unique Zoom meeting for every booking of a Zoom service. The link goes in the confirmation.",
           icon: Video,
           tint: "bg-[#e8efff] text-[#0b5cff]",
@@ -211,6 +222,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
       apps: [
         {
           name: "Stripe",
+          brands: ["stripe"],
           body: "Clients pay deposits and prices by card (and Apple Pay or Google Pay) on their booking page. Money goes straight to your Stripe account.",
           icon: CreditCard,
           tint: "bg-[#efedff] text-[#635bff]",
@@ -220,6 +232,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         },
         {
           name: "PayPal",
+          brands: ["paypal"],
           body: "Clients pay deposits and prices with PayPal on their booking page. Money goes straight to your PayPal account.",
           icon: Wallet,
           tint: "bg-[#e9f2fb] text-[#003087]",
@@ -276,9 +289,13 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
             ) : (
               <li key={a.name} className="flex flex-col rounded-[16px] border border-line bg-surface p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <span className={`inline-flex size-11 items-center justify-center rounded-[12px] ${a.tint}`}>
-                    {a.icon === "whatsapp" ? <WhatsAppIcon size={22} /> : <a.icon size={21} />}
-                  </span>
+                  {a.brands ? (
+                    <BrandTile brands={a.brands} />
+                  ) : (
+                    <span className={`inline-flex size-11 items-center justify-center rounded-[12px] ${a.tint}`}>
+                      {a.icon === "whatsapp" ? <WhatsAppIcon size={22} /> : <a.icon size={21} />}
+                    </span>
+                  )}
                   {a.status === "on" ? (
                     <span className="badge bg-success/10 text-success">In use</span>
                   ) : a.status === "broken" ? (
