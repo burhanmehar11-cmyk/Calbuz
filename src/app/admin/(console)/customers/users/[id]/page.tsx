@@ -9,7 +9,7 @@ import { listEvents, userDetail } from "@/server/admin/queries";
 import { requireStaff } from "@/server/staff";
 import { ActivityTable } from "../../../activity-table";
 import { KV, Mono, Panel, Pill, utc, utcDay } from "../../../ui";
-import { RevealEmail } from "../../forms";
+
 
 export const metadata: Metadata = { title: "User" };
 
@@ -35,7 +35,9 @@ async function UserPage({ params }: { params: Params }) {
           <KV
             rows={[
               ["User ID", <Mono key="i">{user.id}</Mono>],
-              ["Email", roleCan(ctx.staff.role, "customers.reveal") ? <RevealEmail key="e" userId={user.id} masked={maskEmail(user.email)} /> : <Mono key="e">{maskEmail(user.email)}</Mono>],
+              ["Email", roleCan(ctx.staff.role, "customers.reveal") ? <Mono key="e">{user.email}</Mono> : <Mono key="e">{maskEmail(user.email)}</Mono>],
+              ["Signup source",user.signupSource ?? "Unknown"],
+              ...(roleCan(ctx.staff.role,"networks.view") ? [["Networks",<Link key="n" href={`/admin/networks?user=${user.id}`} className="font-bold text-brand">View sign-in IPs →</Link>] as [string, React.ReactNode]] : []),
               ["Verification", user.googleId ? <Pill key="v" tone="good">Google-verified email</Pill> : <Pill key="v" tone="neutral">Password, email not verified</Pill>],
               ["Joined", `${utc(user.createdAt)} UTC`],
               ["CalBuz staff", staffRole ? <Pill key="s" tone="info">{ROLE_LABELS[staffRole]}</Pill> : "No"],
@@ -49,6 +51,7 @@ async function UserPage({ params }: { params: Params }) {
               <li key={w.id} className="flex items-center justify-between py-2.5">
                 <Link href={`/admin/customers/${w.id}`} className="font-bold hover:text-brand">{w.name}</Link>
                 <span className="font-mono text-[13px] text-muted">/{w.slug} · {utcDay(w.createdAt)}</span>
+                {roleCan(ctx.staff.role,"plans.edit") && <Link className="font-semibold text-brand" href={`/admin/customers/${w.id}?tab=plan`}>Edit plan</Link>}
               </li>
             ))}
           </ul>
@@ -57,7 +60,7 @@ async function UserPage({ params }: { params: Params }) {
       {events ? (
         <div className="mt-4">
           <Panel title="Activity by or about this user" pad={false}>
-            <ActivityTable rows={events.rows} />
+            <ActivityTable rows={events.rows} contacts={roleCan(ctx.staff.role,"customers.reveal")} />
           </Panel>
         </div>
       ) : null}

@@ -1,3 +1,6 @@
+import { ImportForm } from "./import-form";
+import { canOffer } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -13,7 +16,7 @@ import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { appUrl, loadTemplates, messageLink } from "@/server/messages";
 import { deleteSingleUseLink } from "../actions";
-import { initials } from "@/lib/initials";
+import { BusinessAvatar } from "@/components/business-header";
 import { OneTimeLinkForm } from "./one-time-link-form";
 import { ServiceGrid, type ServiceCardData } from "./service-grid";
 
@@ -25,21 +28,25 @@ const LOCATION_LABEL = { in_person: "In person", google_meet: "Google Meet", zoo
 async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/services">["searchParams"] }) {
   const { business } = await requireBusiness();
   const tab = (await searchParams).tab === "links" ? "links" : "services";
-  const [list, templates, openLinks] = await Promise.all([
+  const [allServices, templates, links] = await Promise.all([
     db.query.services.findMany({
       where: eq(services.businessId, business.id),
       orderBy: [asc(services.sortOrder), asc(services.name)],
     }),
-    loadTemplates(business.id),
+    loadTemplates(business),
     db.query.singleUseLinks.findMany({
       where: and(eq(singleUseLinks.businessId, business.id), isNull(singleUseLinks.usedAt)),
       orderBy: [desc(singleUseLinks.createdAt)],
     }),
   ]);
+  const list = allServices.filter((s) => canOffer(business, s));
+  const locked = allServices.filter((s) => !canOffer(business, s));
+  const openLinks = links.filter((l) => list.some((s) => s.id === l.serviceId));
   const origin = appUrl("");
   const pagePath = `/${business.slug}`;
 
   const tabs = (
+    <>
     <Tabs
       label="Scheduling"
       tabs={[
@@ -47,6 +54,8 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
         { href: "/app/services?tab=links", label: "One-time links", active: tab === "links", count: openLinks.length },
       ]}
     />
+    {locked.length > 0 && <div className="my-4"><PlanLock feature={`Paused until upgrade · ${locked.map((s) => s.name).join(", ")}`} /></div>}
+    </>
   );
 
   if (tab === "links") {
@@ -119,7 +128,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
       active: s.active,
       meta: [
         `${s.durationMinutes} min`,
-        KIND_LABEL[s.kind] + (s.kind === "group" ? ` (${s.capacity} seats)` : ""),
+        s.kind === "package" ? `Package · ${s.sessionsCount} sessions` : KIND_LABEL[s.kind] + (s.kind === "group" ? ` (${s.capacity} seats)` : ""),
         LOCATION_LABEL[s.locationKind],
       ].join(" · "),
       price: s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free",
@@ -138,9 +147,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
     <>
       {tabs}
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-line bg-surface p-4">
-        <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-base font-bold text-on-brand">
-          {initials(business.name)}
-        </span>
+        <BusinessAvatar name={business.name} logoId={business.logoId} size={48} />
         <div className="min-w-0 flex-1">
           <p className="font-bold text-ink">{business.name}</p>
           <p className="truncate text-sm text-muted">{appUrl(pagePath).replace(/^https?:\/\//, "")}</p>
@@ -180,6 +187,7 @@ export default function ServicesPage(props: PageProps<"/app/services">) {
           </Link>
         }
       />
+      <ImportForm />
       <Suspense fallback={<PageSkeleton />}>
         <Scheduling searchParams={props.searchParams} />
       </Suspense>

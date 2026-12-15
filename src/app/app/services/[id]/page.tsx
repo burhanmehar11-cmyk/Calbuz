@@ -1,5 +1,8 @@
+import { displayPlan } from "@/lib/access";
+import { hasTeam, canOffer } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PlanLock } from "@/components/plan-lock";
 import { notFound } from "next/navigation";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { requireBusiness } from "@/server/auth";
@@ -12,9 +15,10 @@ async function EditService({ params }: { params: PageProps<"/app/services/[id]">
   const { business } = await requireBusiness();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency, id), activeStaff(business.id)]);
+  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency, id), hasTeam(business) ? activeStaff(business.id) : []]);
   if (!initial) notFound();
-  return <ServiceForm initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />;
+  if (!canOffer(business, { ...initial, depositMinor: initial.deposit ? 1 : 0 })) return <PlanLock feature={initial.name} />;
+  return <ServiceForm plan={displayPlan(business)} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />;
 }
 
 export default function EditServicePage(props: PageProps<"/app/services/[id]">) {

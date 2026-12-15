@@ -1,5 +1,5 @@
 {
-  "id": "8ef2cbf8-b3c7-4463-96d9-5f1cc899c2f5",
+  "id": "05471a90-2d79-40ad-9c01-cfae861225ed",
   "prevId": "7bbe8c27-4a80-42f5-b275-8f306a14efdf",
   "version": "7",
   "dialect": "postgresql",
@@ -436,6 +436,18 @@
           "notNull": true,
           "default": "'none'"
         },
+        "package_size": {
+          "name": "package_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "package_root_id": {
+          "name": "package_root_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "amount_due_minor": {
           "name": "amount_due_minor",
           "type": "integer",
@@ -560,31 +572,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reschedule_count": {
-          "name": "reschedule_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "rescheduled_at": {
-          "name": "rescheduled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "previous_start_at": {
-          "name": "previous_start_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reschedule_reason": {
-          "name": "reschedule_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -595,12 +582,6 @@
         "cancelled_at": {
           "name": "cancelled_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -638,6 +619,21 @@
             },
             {
               "expression": "queue_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bookings_package_idx": {
+          "name": "bookings_package_idx",
+          "columns": [
+            {
+              "expression": "package_root_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -954,46 +950,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "client_can_cancel": {
-          "name": "client_can_cancel",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "client_can_reschedule": {
-          "name": "client_can_reschedule",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "cancel_notice_minutes": {
-          "name": "cancel_notice_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "reschedule_notice_minutes": {
-          "name": "reschedule_notice_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "max_reschedules": {
-          "name": "max_reschedules",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "policy_text": {
-          "name": "policy_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

@@ -4,6 +4,7 @@ import { LEGAL } from "@/lib/legal";
 import { Contact } from "../contact";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of service",
   description: "The terms for using CalBuz to take and make bookings.",
 };

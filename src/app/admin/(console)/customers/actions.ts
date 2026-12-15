@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { businesses, supportNotes, users } from "@/db/schema";
+import { businesses, supportNotes } from "@/db/schema";
 import { looksLikeEmail } from "@/lib/mask";
 import { roleCan } from "@/lib/staff-roles";
 import { recordEvent } from "@/server/activity";
@@ -32,51 +32,6 @@ export async function customerSearch(fd: FormData): Promise<void> {
     redirect(id ? `/admin/customers/users/${id}` : `/admin/customers?tab=${tab}&notice=no_match`);
   }
   redirect(`/admin/customers?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
-}
-
-export type RevealState = { email?: string; error?: string } | undefined;
-
-const revealSchema = z.object({
-  userId: z.uuid(),
-  reason: z.string().trim().min(8, "Give a reason of at least 8 characters, such as a case number.").max(200),
-});
-
-/**
- * Shows one owner's full email to support staff, once, with a reason that is
- * recorded (the reason's length, never its text, goes into the event metadata;
- * the text goes into a support note on the workspace when there is one).
- */
-export async function revealOwnerEmail(_: RevealState, fd: FormData): Promise<RevealState> {
-  const ctx = await requireStaffAction("customers.reveal", "admin.customers.reveal");
-  const parsed = revealSchema.safeParse({ userId: fd.get("userId"), reason: fd.get("reason") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const user = await db.query.users.findFirst({ where: eq(users.id, parsed.data.userId), columns: { id: true, email: true } });
-  if (!user) return { error: "Account not found." };
-  const business = await db.query.businesses.findFirst({ where: eq(businesses.ownerId, user.id), columns: { id: true } });
-  await db.transaction(async (tx) => {
-    await recordEvent(
-      {
-        key: "staff.reveal",
-        category: "staff",
-        businessId: business?.id ?? null,
-        actor: { type: "staff", id: ctx.user.id },
-        target: { type: "user", id: user.id },
-        channel: "web",
-        result: "ok",
-        reasonCode: "support_reason_given",
-        metadata: { field: "owner_contact" },
-      },
-      tx,
-    );
-    if (business) {
-      await tx.insert(supportNotes).values({
-        businessId: business.id,
-        authorId: ctx.user.id,
-        body: `Revealed the owner's email. Reason: ${parsed.data.reason}`,
-      });
-    }
-  });
-  return { email: user.email };
 }
 
 const noteSchema = z.object({

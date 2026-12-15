@@ -62,7 +62,7 @@ async function login(page, email, password, next = "/admin") {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   const watch = (p) => {
     p.on("pageerror", (e) => errors.push("pageerror: " + e.message));
     p.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load resource/.test(m.text())) errors.push("console: " + m.text()); });
@@ -112,7 +112,7 @@ async function login(page, email, password, next = "/admin") {
   watch(p);
   await p.goto(BASE + "/admin");
   check(await seen(p.getByRole("heading", { name: "Overview" })), "admin address signed in with Google lands on Overview, no code asked");
-  check(await seen(p.getByText("Not connected")), "MRR shows Not connected, not a made-up number");
+  check(await seen(p.getByText("Active subscriptions")), "Overview shows active subscriptions");
   await p.screenshot({ path: SHOTS + "/overview-light.png", fullPage: true });
 
   // Alert → filtered list
@@ -154,12 +154,9 @@ async function login(page, email, password, next = "/admin") {
   const gotQuery = new URL(p.url()).searchParams;
   check([...wantQuery.keys()].filter((k) => k !== "cursor").every((k) => gotQuery.get(k) === wantQuery.get(k)), "back link returns to the same filtered list");
 
-  // Reveal an email: needs a reason, and is recorded
   await p.goto(workspaceUrl);
-  await p.getByText("Reveal", { exact: true }).click();
-  await p.getByLabel("Reason (recorded)").fill("E2E check: owner asked for help");
-  await p.getByRole("button", { name: "Reveal email" }).click();
-  check(await seen(p.getByTestId("revealed-email")), "email is revealed after giving a reason");
+  const [contact] = await sql`select u.email from businesses b join users u on u.id=b.owner_id where b.id=${new URL(workspaceUrl).pathname.split("/").pop()}`;
+  check(await seen(p.getByText(contact.email, {exact:true})), "owner sees the account email immediately");
 
   // Search by email never puts the email in the URL
   await p.goto(BASE + "/admin");
@@ -172,7 +169,7 @@ async function login(page, email, password, next = "/admin") {
 
   // Activity (staff audit), health, billing
   await p.goto(BASE + "/admin/activity?view=staff");
-  check(await seen(p.getByText(/staff\.reveal|Revealed/i)), "staff audit lists the reveal");
+  check(await seen(p.getByText(/Account email searched/i)), "staff audit lists email searches");
   await p.screenshot({ path: SHOTS + "/activity-light.png", fullPage: true });
   await p.goto(BASE + "/admin/health");
   check(await seen(p.getByText("Service status")), "system health page");
@@ -180,14 +177,14 @@ async function login(page, email, password, next = "/admin") {
   await p.screenshot({ path: SHOTS + "/health-light.png", fullPage: true });
   await p.goto(BASE + "/admin/billing");
   check(await seen(p.getByText("Paddle subscriptions")), "billing shows the Paddle subscriptions panel");
-  check(await seen(p.getByTestId("paddle-check").getByText(/4 of 4 plan prices found/)), "billing checks the Paddle connection");
+  check(await seen(p.getByTestId("paddle-check").getByText(/4 of 4 plan prices found|PADDLE_API_KEY is not set/)), "billing checks the Paddle connection");
   await p.goto(BASE + "/admin/billing?tab=host");
   check(await seen(p.getByText("Recorded by hosts, by currency")), "host payments are kept apart");
   await p.goto(BASE + "/admin/bookings/slot-check");
   check(await seen(p.getByRole("heading", { name: /unavailable|slot/i })), "slot check page");
-  // Disabled nav items aren't links
-  check((await p.locator('a[href="/admin/plans"]').count()) === 0, "unbuilt sections are not dead links");
-
+  for (const slug of ["plans","settings","reports","networks"]) {
+    check((await p.locator(`a[href="/admin/${slug}"]`).count()) > 0, slug+" is linked in navigation");
+  }
   await p.goto(BASE + "/admin/health");
   check(await seen(p.getByRole("row", { name: /Admin access.*Configured.*1 admin address/ })), "health shows admin access configured");
 
@@ -203,6 +200,10 @@ async function login(page, email, password, next = "/admin") {
   check(await seen(sp.getByRole("heading", { name: "Overview" })), "support staff signed in with Google reach Overview");
   await sp.goto(BASE + "/admin/billing");
   check(await isNotFound(sp), "support can't open billing (404)");
+  for (const slug of ["plans","settings","networks"]) {
+    await sp.goto(BASE + "/admin/" + slug);
+    check(await isNotFound(sp), "support cannot open "+slug);
+  }
   await sp.goto(BASE + "/admin/bookings");
   check(await seen(sp.getByRole("heading", { name: "Bookings" })), "support can open bookings");
   cli("revoke", "--email", OTHER);

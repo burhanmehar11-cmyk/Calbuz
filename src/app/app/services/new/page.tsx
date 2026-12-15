@@ -1,3 +1,5 @@
+import { displayPlan } from "@/lib/access";
+import { hasTeam } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
@@ -10,7 +12,7 @@ export const metadata: Metadata = { title: "New service" };
 async function NewService({ searchParams }: { searchParams: PageProps<"/app/services/new">["searchParams"] }) {
   const { business } = await requireBusiness();
   const { welcome } = await searchParams;
-  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency), activeStaff(business.id)]);
+  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency), hasTeam(business) ? activeStaff(business.id) : []]);
   return (
     <>
       {welcome ? (
@@ -22,7 +24,7 @@ async function NewService({ searchParams }: { searchParams: PageProps<"/app/serv
           </p>
         </div>
       ) : null}
-      <ServiceForm initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />
+      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />
     </>
   );
 }

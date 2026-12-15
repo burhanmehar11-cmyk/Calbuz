@@ -1,3 +1,5 @@
+import { hasTeam } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -14,6 +16,7 @@ export const metadata: Metadata = { title: "Add booking" };
 
 async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/bookings/new">["searchParams"] }) {
   const { business } = await requireBusiness();
+  if (!hasTeam(business)) return <PlanLock feature="Walk-in and phone bookings" team />;
   const sp = await searchParams;
   const now = new Date();
   const [svc, people] = await Promise.all([
@@ -39,7 +42,7 @@ async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/book
   const rounded = Math.min(Math.ceil(nowMin / 15) * 15, 23 * 60 + 45);
   return (
     <WalkInForm
-      services={svc.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes }))}
+      services={svc.map((s) => ({ id: s.id, name: s.kind === "package" ? `${s.name} · ${s.sessionsCount} sessions` : s.name, durationMinutes: s.durationMinutes }))}
       staff={people.map((p) => ({ id: p.id, name: p.name }))}
       defaultDate={typeof sp.date === "string" && isDateKey(sp.date) ? sp.date : dateKeyInZone(now, business.timezone)}
       defaultTime={minutesToInputValue(rounded)}

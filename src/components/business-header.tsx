@@ -1,6 +1,12 @@
+import Image from "next/image";
 import type { Business } from "@/db/schema";
 
-export function BusinessAvatar({ name, size = 56 }: { name: string; size?: number }) {
+export function BusinessAvatar({ name, logoId, size = 56 }: { name: string; logoId?: string | null; size?: number }) {
+  if (logoId) return (
+    <Image src={`/api/logos/${logoId}`} unoptimized width={size} height={size} alt={`${name} logo`}
+      className="shrink-0 rounded-[22%] border border-line bg-white object-contain p-0.5"
+      style={{width:size,height:size}}/>
+  );
   const initials = name
     .split(/\s+/)
     .slice(0, 2)
@@ -20,11 +26,21 @@ export function BusinessAvatar({ name, size = 56 }: { name: string; size?: numbe
 export function BusinessHeader({ business, compact = false }: { business: Business; compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <BusinessAvatar name={business.name} size={compact ? 40 : 56} />
+      <BusinessAvatar name={business.name} logoId={business.logoId} size={compact ? 40 : 56} />
       <div className="min-w-0">
         <p className={`${compact ? "text-base" : "text-xl"} truncate font-bold`}>{business.name}</p>
+        {business.brandHeadline && <p className="text-sm font-semibold text-brand">{business.brandHeadline}</p>}
         {!compact && business.address ? <p className="truncate text-sm text-muted">{business.address}</p> : null}
       </div>
     </div>
   );
+}
+
+export function Brand({ business, children }: { business: Business; children: React.ReactNode }) {
+  if (!business.brandColor) return children;
+  const color = business.brandColor;
+  return <div style={{
+    "--color-brand": color, "--color-brand-dark": `color-mix(in srgb, ${color} 85%, black)`,
+    "--color-on-brand": "white", "--color-tint": `color-mix(in srgb, ${color} 10%, white)`,
+  } as React.CSSProperties}>{children}</div>;
 }

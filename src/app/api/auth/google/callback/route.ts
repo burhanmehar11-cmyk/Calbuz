@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { recordEventSafe } from "@/server/activity";
+import { TRIAL_NEXT, trialAuthPath } from "@/lib/trial";
+import { beginTrial } from "@/server/trial";
 import { createSession } from "@/server/auth";
 import {
   appOrigin,
@@ -25,9 +27,6 @@ export async function GET(request: Request) {
   const raw = store.get(OAUTH_COOKIE)?.value;
   store.delete({ name: OAUTH_COOKIE, path: "/api/auth/google" });
 
-  // Closed the Google window or said no.
-  if (params.get("error")) redirect("/login?error=google_cancelled");
-
   let pending: PendingSignIn | null = null;
   try {
     pending = raw ? (JSON.parse(raw) as PendingSignIn) : null;
@@ -36,13 +35,17 @@ export async function GET(request: Request) {
   }
   const code = params.get("code");
   const state = params.get("state");
+  if (params.get("error")) {
+    const retry = pending?.next === TRIAL_NEXT && state && sameString(state, pending.state);
+    redirect(retry ? trialAuthPath("login") + "&error=google_cancelled" : "/login?error=google_cancelled");
+  }
   if (!pending || !code || !state || !sameString(state, pending.state)) redirect("/login?error=google_expired");
 
   let destination: string;
   try {
     const profile = await finishSignIn(appOrigin(request.url), code, pending.verifier);
     const { user, created } = await upsertGoogleUser(profile);
-    await createSession(user.id, { method: "google", verifiedEmail: profile.email });
+    const sessionId = await createSession(user.id, { method: "google", verifiedEmail: profile.email });
     await recordEventSafe({
       key: created ? "account.signed_up" : "account.login",
       category: "customer",
@@ -53,7 +56,14 @@ export async function GET(request: Request) {
       metadata: { method: "google" },
     });
     // Staff heading to /admin go straight there, even on a first sign-in.
-    destination = pending.next?.startsWith("/admin") ? pending.next : created ? "/onboarding" : (pending.next ?? "/app");
+    destination =
+      pending.next === TRIAL_NEXT
+        ? await beginTrial(user.id, sessionId)
+        : pending.next?.startsWith("/admin")
+          ? pending.next
+          : created
+            ? "/onboarding"
+            : (pending.next ?? "/app");
   } catch (err) {
     console.error("Google sign-in failed:", err instanceof Error ? err.message : err);
     const code = err instanceof GoogleSignInError ? err.code : "session";
@@ -66,7 +76,7 @@ export async function GET(request: Request) {
       reasonCode: code,
       metadata: { method: "google" },
     });
-    destination = `/login?error=google_failed&code=${encodeURIComponent(code)}`;
+    destination = `${pending.next === TRIAL_NEXT ? trialAuthPath("login") + "&" : "/login?"}error=google_failed&code=${encodeURIComponent(code)}`;
   }
   redirect(destination);
 }

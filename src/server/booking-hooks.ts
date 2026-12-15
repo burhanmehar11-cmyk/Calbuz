@@ -1,8 +1,10 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { bookings } from "@/db/schema";
+import { bookings, messageJobs } from "@/db/schema";
+import { notifyBooking } from "./automation";
 import { sendBookingEmails, sendClientCancelledEmails } from "./email";
+import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 
 /**
@@ -11,6 +13,11 @@ import { syncBooking, unsyncBooking } from "./integrations/sync";
  * link, then the emails. Each part retries from the reminders job.
  */
 export async function afterBookingSaved(bookingId: string) {
+  try {
+    await scheduleAppointmentReminder(bookingId);
+  } catch (err) {
+    console.error("[reminders] scheduling failed", bookingId, err);
+  }
   try {
     await syncBooking(bookingId);
   } catch (err) {
@@ -21,6 +28,7 @@ export async function afterBookingSaved(bookingId: string) {
   } catch (err) {
     console.error("[email] confirmation failed", bookingId, err);
   }
+  await notifyBooking(bookingId);
 }
 
 /** After a cancellation: take it out of connected calendars and delete its Zoom meeting. */
@@ -30,6 +38,7 @@ export async function afterBookingCancelled(bookingId: string) {
   } catch (err) {
     console.error("[integrations] cancel sync failed", bookingId, err);
   }
+  await notifyBooking(bookingId);
 }
 
 /** A client cancelled: as above, plus the emails to the owner and the client. */
@@ -52,6 +61,14 @@ export async function afterBookingRescheduled(bookingId: string) {
       .where(and(eq(bookings.id, bookingId), inArray(bookings.meetingProvider, ["zoom", "google_meet"])));
   } catch (err) {
     console.error("[integrations] reschedule unsync failed", bookingId, err);
+  }
+  try {
+    // The WhatsApp reminder was for the old time: drop it (unless it's being sent right now) so a new one is queued.
+    await db
+      .delete(messageJobs)
+      .where(and(eq(messageJobs.bookingId, bookingId), eq(messageJobs.kind, "appointment_reminder"), ne(messageJobs.status, "sending")));
+  } catch (err) {
+    console.error("[reminders] reschedule reset failed", bookingId, err);
   }
   await afterBookingSaved(bookingId);
 }

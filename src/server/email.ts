@@ -1,3 +1,4 @@
+import { hasPro } from "@/lib/access";
 import "server-only";
 import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
@@ -141,6 +142,7 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
 
 /** How the client can pay what they owe: checkout in CalBuz, the business's own methods, or neither. */
 async function payWay(data: BookingWithRelations): Promise<"online" | "direct" | null> {
+  if (!hasPro(data.business)) return null;
   if ((await payOptions(data.business, data.booking)).length) return "online";
   if (claimable(data.booking) && (await listMethods(data.business.id)).length) return "direct";
   return null;
@@ -152,11 +154,13 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
     ["Service", service.name],
     ["When", `${formatDate(booking.startAt, tz)}, ${formatTime(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`],
   ];
+  if (booking.packageSize) rows.push(["Package", `${booking.packageSize} sessions · one total payment`]);
+  if (booking.packageRootId) rows.push(["Package", "Included in your paid package"]);
   if (staff) rows.push(["With", staff.name]);
   if (booking.meetingUrl) rows.push([booking.meetingProvider === "zoom" ? "Join on Zoom" : "Join on Google Meet", booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const label = booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
+  const label = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
   if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
     rows.push([
       label,
@@ -230,17 +234,19 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
               ? `Pay ${owed} online`
               : pay === "direct"
                 ? `How to pay ${owed}`
-                : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
+                : booking.packageSize || booking.packageRootId ? "Manage package" : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
           url: manageUrl(booking),
         },
         [
           pending
             ? `${business.name} will confirm your time. You'll get another email when they do.`
-            : booking.queueTicket
-              ? "The calendar file is attached. On the day, open your booking page to see your live wait."
-              : moved
-                ? "The updated calendar file is attached. See you then!"
-                : "The calendar file is attached. See you then!",
+            : booking.packageSize && !moved
+              ? "Save this private link. Once full payment is confirmed you can book your remaining sessions here."
+              : booking.queueTicket
+                ? "The calendar file is attached. On the day, open your booking page to see your live wait."
+                : moved
+                  ? "The updated calendar file is attached. See you then!"
+                  : "The calendar file is attached. See you then!",
           policy,
         ]
           .filter(Boolean)

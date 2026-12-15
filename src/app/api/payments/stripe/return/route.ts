@@ -1,3 +1,4 @@
+import { hasPro, upgradeUrl } from "@/lib/access";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -8,6 +9,7 @@ import { getAccount } from "@/server/payments/stripe";
 /** Back from Stripe's onboarding: is the account ready to take payments? */
 export async function GET() {
   const { business } = await requireBusiness();
+  if (!hasPro(business)) redirect(upgradeUrl());
   const conn = await db.query.integrationConnections.findFirst({
     where: and(eq(integrationConnections.businessId, business.id), eq(integrationConnections.provider, "stripe")),
   });

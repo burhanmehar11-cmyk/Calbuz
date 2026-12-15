@@ -1,5 +1,6 @@
 "use server";
 
+import { enabledConnections, hasPro, hasTeam } from "@/lib/access";
 import { refresh } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -23,7 +24,10 @@ export async function saveConnection(_: unknown, fd: FormData): Promise<{ error?
   const parsed = settingsSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: "Something in the form isn't valid." };
   const d = parsed.data;
+  const accounts = await db.select().from(integrationConnections).where(eq(integrationConnections.businessId, business.id));
+  if (!enabledConnections(business, accounts).some((c) => c.id === d.id)) return { error: "This connection is paused on your plan." };
   if (d.staffId) {
+    if (!hasTeam(business)) return { error: "Staff calendars require Team." };
     const person = await db.query.staff.findFirst({ where: and(eq(staff.id, d.staffId), eq(staff.businessId, business.id)) });
     if (!person) return { error: "Pick someone from your team." };
   }
@@ -66,6 +70,7 @@ export async function disconnect(id: string): Promise<void> {
 
 export async function addPaymentMethod(_: unknown, fd: FormData): Promise<{ error?: string; ok?: string }> {
   const { business } = await requireBusiness();
+  if (!hasPro(business)) return { error: "Payments require Pro." };
   const str = (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string) : "");
   const result = await addMethod(business.id, { kind: str("kind"), label: str("label"), value: str("value"), accountName: str("accountName") });
   if (result.error) return { error: result.error };

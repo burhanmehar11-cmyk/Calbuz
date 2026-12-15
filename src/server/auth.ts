@@ -1,3 +1,6 @@
+import { rememberSignIn } from "./admin/networks";
+import { SOURCE_COOKIE, sourceLabel } from "@/lib/acquisition";
+import { effectiveBusiness } from "@/lib/access";
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -18,6 +21,10 @@ const COOKIE = SESSION_COOKIE;
 export const SESSION_DAYS = 400;
 const DAY = 86_400_000;
 
+export async function signupSource() {
+  return sourceLabel((await cookies()).get(SOURCE_COOKIE)?.value) ?? "direct / unknown";
+}
+
 export async function createSession(userId: string, via: { method: "password" } | { method: "google"; verifiedEmail: string } = { method: "password" }) {
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
@@ -28,13 +35,17 @@ export async function createSession(userId: string, via: { method: "password" } 
     authMethod: via.method,
     verifiedEmail: via.method === "google" ? via.verifiedEmail.trim().toLowerCase() : null,
   });
-  (await cookies()).set(COOKIE, token, {
+  await rememberSignIn(userId);
+  const store = await cookies();
+  if (store.has(SOURCE_COOKIE)) store.delete(SOURCE_COOKIE);
+  store.set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
   });
+  return sha256(token);
 }
 
 export async function destroySession() {
@@ -82,5 +93,5 @@ export const requireBusiness = cache(async () => {
     orderBy: asc(businesses.createdAt),
   });
   if (!business) redirect("/onboarding");
-  return { user, business };
+  return { user, business: effectiveBusiness(business) };
 });

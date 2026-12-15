@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/menu";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { initials } from "@/lib/initials";
+import { BusinessAvatar } from "@/components/business-header";
 import { logout } from "../(auth)/actions";
 
 const CREATE = [
@@ -28,7 +28,7 @@ const CREATE = [
   { href: "/app/settings/hours", icon: CalendarOff, title: "Time off", body: "Close a day or change its hours" },
 ];
 
-export function CreateMenu({ compact = false }: { compact?: boolean }) {
+export function CreateMenu({ compact = false, team }: { compact?: boolean; team: boolean }) {
   return (
     <Menu
       label="Create"
@@ -56,7 +56,7 @@ export function CreateMenu({ compact = false }: { compact?: boolean }) {
             <c.icon size={16} />
           </span>
           <span>
-            <span className="block text-[14px] font-bold text-ink">{c.title}</span>
+            <span className="block text-[14px] font-bold text-ink">{c.title}{!team && c.href === "/app/bookings/new" ? " · Team" : ""}</span>
             <span className="block text-xs text-muted">{c.body}</span>
           </span>
         </Link>
@@ -69,12 +69,14 @@ export function AccountMenu({
   userName,
   userEmail,
   businessName,
+  logoId,
   bookingUrl,
   bookingPath,
 }: {
   userName: string;
   userEmail: string;
   businessName: string;
+  logoId: string | null;
   bookingUrl: string;
   bookingPath: string;
 }) {
@@ -86,9 +88,7 @@ export function AccountMenu({
       triggerClassName="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-canvas"
       trigger={
         <>
-          <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-[13px] font-bold text-canvas">
-            {initials(userName)}
-          </span>
+          <BusinessAvatar name={logoId ? businessName : userName} logoId={logoId} size={36} />
           <ChevronDown size={16} className="text-muted" />
         </>
       }

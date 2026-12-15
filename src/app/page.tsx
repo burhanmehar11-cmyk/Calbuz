@@ -1,3 +1,5 @@
+import { requestTrial } from "@/app/(auth)/actions";
+import { PROVIDERS, missingSetup } from "@/server/integrations/providers";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
@@ -28,6 +30,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Avatar, AvatarStack, type FaceName } from "@/components/landing/avatar";
+import { AiBooking } from "@/components/landing/ai-booking";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { Lifecycle } from "@/components/landing/lifecycle";
 import { Pricing } from "@/components/landing/pricing";
@@ -35,6 +38,14 @@ import { RevealOnScroll } from "@/components/landing/reveal";
 import { RotatingWords } from "@/components/landing/rotating-words";
 import { SiteNav } from "@/components/landing/site-nav";
 import { TimezoneDemo } from "@/components/landing/timezone-demo";
+import { JsonLd } from "@/components/landing/json-ld";
+import { pageMetadata, siteUrl } from "@/lib/seo";
+
+export const metadata = pageMetadata(
+  "/",
+  "CalBuz | Free Online Appointment Scheduling Software",
+  "Create a free booking page for your business. Let clients book appointments in their time zone, get email reminders and pay deposits on eligible plans.",
+);
 
 const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
 
@@ -113,9 +124,9 @@ const INTEGRATIONS = [
   { name: "WhatsApp", live: true },
   { name: "Email + calendar invites", live: true },
   { name: "Your website", live: true },
-  { name: "Google Calendar", live: false },
-  { name: "Outlook", live: false },
-  { name: "Zoom", live: false },
+  { name: "Google Calendar", live: missingSetup(PROVIDERS.google_calendar).length === 0, unavailable: "Setup required" },
+  { name: "Outlook", live: missingSetup(PROVIDERS.outlook_calendar).length === 0, unavailable: "Setup required" },
+  { name: "Zoom", live: missingSetup(PROVIDERS.zoom).length === 0, unavailable: "Setup required" },
   { name: "Stripe", live: false },
   { name: "PayPal", live: false },
 ];
@@ -130,7 +141,7 @@ const STATS = [
 const FAQS = [
   {
     q: "Is it really free?",
-    a: "Yes. One person can take unlimited bookings with email reminders and WhatsApp links at no cost. You pay only to remove the badge or to add staff.",
+    a: "Yes. One person can take unlimited bookings with email reminders and WhatsApp links at no cost. Connect one Google or Outlook calendar for free. Pro adds payments, packages and more calendars. Team adds staff and walk-ins.",
   },
   {
     q: "Do my clients need an account or an app?",
@@ -158,18 +169,20 @@ const FOOTER = [
   {
     h: "Product",
     l: [
-      ["How it works", "#how"],
+      ["How CalBuz works", "/help/how-calbuz-works"],
       ["Features", "#features"],
       ["Time zones", "#timezones"],
-      ["Pricing", "#pricing"],
+      ["Pricing", "/pricing"],
+      ["Scheduling guides", "/help"],
+      ["CalBuz Blog", "/blog"],
     ],
   },
   {
     h: "Who it's for",
     l: [
-      ["Salons and spas", "#who"],
+      ["Salons and spas", "/help/salon-booking-system"],
       ["Clinics and therapy", "#who"],
-      ["Tutors", "#who"],
+      ["Tutors", "/help/online-tutoring-schedule"],
       ["Coaches", "#who"],
     ],
   },
@@ -178,8 +191,10 @@ const FOOTER = [
     l: [
       ["Sign up free", "/signup"],
       ["Log in", "/login"],
-      ["Example booking page", "/glow-salon"],
+      ["Connect an AI assistant", "/help/mcp"],
       ["FAQ", "#faq"],
+      ["Support", "/support"],
+      ["Zoom guide", "/integrations/zoom"],
     ],
   },
 ];
@@ -187,16 +202,29 @@ const FOOTER = [
 export default function Home() {
   return (
     <div className="theme-light min-h-screen overflow-x-clip bg-white">
+      <JsonLd data={{
+        "@graph": [
+          { "@type": "WebSite", name: "CalBuz", url: siteUrl("/") },
+          { "@type": "Organization", name: "CalBuz", url: siteUrl("/"), logo: siteUrl("/icon.svg") },
+          {
+            "@type": "WebApplication", name: "CalBuz", url: siteUrl("/"),
+            applicationCategory: "BusinessApplication", operatingSystem: "Web",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: siteUrl("/pricing") },
+          },
+        ],
+      }} />
       <RevealOnScroll />
 
-      <a
-        href="#timezones"
-        className="group flex items-center justify-center gap-2 bg-ink px-4 py-2.5 text-center text-[13px] font-semibold text-white sm:text-sm"
-      >
-        <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-ink">New</span>
-        Clients now see your times in their own time zone
-        <ArrowRight size={15} className="shrink-0 transition-transform group-hover:translate-x-1" />
-      </a>
+      <form action={requestTrial} aria-label="Pro trial offer">
+        <button
+          type="submit"
+          className="group flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 bg-ink px-3 py-2.5 text-[13px] font-semibold text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:gap-3 sm:text-sm"
+        >
+          <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-ink">No card needed</span>
+          <span className="group-hover:underline group-hover:underline-offset-4">Try Pro free for 14 days</span>
+          <ArrowRight size={15} aria-hidden className="shrink-0 transition-transform motion-safe:group-hover:translate-x-1" />
+        </button>
+      </form>
 
       <SiteNav />
 
@@ -206,23 +234,14 @@ export default function Home() {
           <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_85%_10%,rgb(10_100_245/0.10),transparent_70%),radial-gradient(40%_40%_at_5%_90%,rgb(255_176_32/0.10),transparent_70%)]" />
           <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-20">
             <div>
-              <p className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-semibold text-ink shadow-sm">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-                  <span className="relative inline-flex size-2 rounded-full bg-success" />
-                </span>
-                Free for one person, forever
-              </p>
+              <AiBooking />
               <h1 className="mt-6 animate-fade-up text-[44px] font-bold leading-[1.02] tracking-[-0.035em] text-ink [animation-delay:80ms] sm:text-[60px] lg:text-[68px]">
-                Get booked.
+                Unlimited appointment scheduling.
                 <br />
-                <span className="text-brand">
-                  Skip the <span className="whitespace-nowrap">back-and-forth.</span>
-                </span>
+                <span className="text-brand">Free forever.</span>
               </h1>
               <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-muted [animation-delay:160ms] sm:text-xl">
-                One link where clients pick a time, answer your questions, pay a deposit and get reminded, in their
-                own time zone and language. You just show up.
+                Take unlimited solo bookings, sync one calendar and follow up on WhatsApp. Built for freelancers, coaches, salons and clinics. Add deposits and session packages with Pro.
               </p>
               <div className="mt-8 flex animate-fade-up flex-col gap-3 [animation-delay:240ms] sm:flex-row">
                 <Link
@@ -231,10 +250,14 @@ export default function Home() {
                 >
                   Sign up free <ArrowRight size={18} />
                 </Link>
-                <Link href="/glow-salon" className="btn-secondary h-13 px-7 text-[17px]">
-                  See a live booking page
-                </Link>
+                <form action={requestTrial}>
+                  <button className="btn-secondary h-13 w-full px-6 text-[17px]">Try Pro free for 14 days</button>
+                </form>
               </div>
+              <p className="mt-3 text-sm text-muted">
+                No card required. After the trial, you return to Free unless you subscribe.{" "}
+                <Link href="#how" className="font-semibold text-brand hover:underline">See how booking works →</Link>
+              </p>
               <div className="mt-8 flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:320ms]">
                 <AvatarStack names={["aisha", "james", "sophie", "nadia", "claire"]} size={40} />
                 <p className="min-w-[10rem] flex-1 text-sm leading-snug text-muted">
@@ -547,6 +570,10 @@ export default function Home() {
               <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink sm:text-[30px]">
                 Works with the tools you already use
               </h2>
+              <p className="mx-auto mt-3 max-w-xl text-muted">
+                Free includes one Google or Outlook calendar. Connect Google Calendar to generate Meet links.
+                Zoom and website embeds require Pro. <Link className="font-semibold text-brand" href="/help/calendar-sync">Calendar setup guide →</Link>
+              </p>
               <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
                 {INTEGRATIONS.map((x) => (
                   <li
@@ -559,7 +586,7 @@ export default function Home() {
                     {x.name}
                     {x.live ? null : (
                       <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                        Coming
+                        {x.unavailable ?? "Coming"}
                       </span>
                     )}
                   </li>
@@ -586,9 +613,12 @@ export default function Home() {
             <div data-reveal>
               <p className="eyebrow text-brand">FAQ</p>
               <h2 className="section-title text-ink">Questions, answered</h2>
-              <p className="mt-4 text-lg text-muted">
-                Something else? Sign up and look around. It&rsquo;s free and there&rsquo;s no card to enter.
-              </p>
+              <nav aria-label="Popular scheduling guides" className="mt-6 grid gap-3 text-base font-semibold text-brand [&_a:hover]:underline">
+                <Link href="/help/appointment-scheduling-website">Add scheduling to your website →</Link>
+                <Link href="/help/calendar-sync">Prevent double bookings →</Link>
+                <Link href="/help/appointment-reminder-messages">Get appointment reminder templates →</Link>
+                <Link href="/help">Browse all scheduling guides →</Link>
+              </nav>
             </div>
             <div data-reveal style={delay(100)} className="divide-y divide-line border-y border-line">
               {FAQS.map((f) => (
@@ -634,7 +664,7 @@ export default function Home() {
                 Create your free page <ArrowRight size={18} />
               </Link>
               <Link
-                href="/glow-salon"
+                href="#how"
                 className="btn h-13 border border-white/40 px-8 text-[17px] text-white hover:bg-white/10"
               >
                 See an example
@@ -651,6 +681,10 @@ export default function Home() {
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
               Online booking for appointment businesses, in every country, currency and time zone.
             </p>
+            <nav aria-label="Compare scheduling apps" className="mt-4 grid gap-2 text-sm text-muted">
+              <Link href="/blog/calendly-vs-calbuz" className="hover:text-brand">Calendly vs. CalBuz</Link>
+              <Link href="/blog/tidycal-vs-calbuz" className="hover:text-brand">TidyCal vs. CalBuz</Link>
+            </nav>
           </div>
           {FOOTER.map((col) => (
             <nav key={col.h} aria-label={col.h}>

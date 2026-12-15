@@ -291,6 +291,7 @@ export function pickResourceForSlot(
   input: Omit<AvailabilityInput, "fromDate" | "days">,
   startIso: string,
   preferredResourceId?: string | null,
+  roundRobin = false,
 ): SlotPick {
   const start = new Date(startIso);
   if (Number.isNaN(start.getTime())) return { ok: false };
@@ -305,7 +306,7 @@ export function pickResourceForSlot(
   }
   return {
     ok: true,
-    resourceId: pickLeastBusy(slot.resourceIds, input.bookings, date, input.business.timezone),
+    resourceId: roundRobin ? slot.resourceIds[0] : pickLeastBusy(slot.resourceIds, input.bookings, date, input.business.timezone),
   };
 }
 

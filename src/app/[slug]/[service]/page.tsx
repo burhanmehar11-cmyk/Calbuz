@@ -10,23 +10,24 @@ type Params = PageProps<"/[slug]/[service]">["params"];
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug, service: serviceSlug } = await params;
   const business = await getBusinessBySlug(slug);
-  const service = business ? await getActiveService(business.id, serviceSlug) : null;
+  const service = business ? await getActiveService(business, serviceSlug) : null;
   if (!business || !service) return { title: "Not found" };
   return { title: `${service.name} · ${business.name}`, description: `Book ${service.name} with ${business.name}.` };
 }
 
-async function ServiceBooking({ params }: { params: Params }) {
+async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[service]">) {
   const { slug, service: serviceSlug } = await params;
   const target = await resolveBookingTarget({ business: slug, service: serviceSlug });
   if (!target) notFound();
-  return <BookingPage target={target} />;
+  const { start } = await searchParams;
+  return <BookingPage target={target} requestedStart={typeof start === "string" ? start : undefined} />;
 }
 
-export default function Page({ params }: PageProps<"/[slug]/[service]">) {
+export default function Page({ params, searchParams }: PageProps<"/[slug]/[service]">) {
   return (
     <main className="mx-auto max-w-lg px-4 py-6">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
-        <ServiceBooking params={params} />
+        <ServiceBooking params={params} searchParams={searchParams} />
       </Suspense>
       <BookingThemeFooter />
     </main>

@@ -1,0 +1,32 @@
+# What Calendly and TidyCal both offer that CalBuz still lacks
+
+Reviewed 13 December 2026 against public product documentation and the CalBuz release with Free calendar sync, weekly bookings and Team rotation. Competitor plans change. The order below reflects likely usefulness to appointment businesses. It is a product recommendation, without customer usage or search-volume data.
+
+**Start with self-service rescheduling on Free.** A client should be able to move an appointment at 10 pm without waiting for a reply. Preserve their payment, remaining package sessions and confirmation history. Keep the original time reserved until the new time is secured.
+
+| Priority | Capability | Calendly | TidyCal | What a CalBuz customer can do today |
+| --- | --- | --- | --- | --- |
+| 1 | Client rescheduling | [Change a time from the confirmation email](https://calendly.com/help/scheduling-faq) | [Move a booking from an email link](https://help.tidycal.com/article/1074-how-do-i-reschedule-a-booking) | Cancel, or ask the host for another time on WhatsApp if the business has a number. No replacement slot picker. |
+| 2 | Cancellation and rescheduling rules | [Add a cancellation policy on Standard or higher](https://calendly.com/pricing) | [Paid plans can restrict when clients can move or cancel](https://help.tidycal.com/article/739-faq) | Set booking notice. There is no separate policy window for changing an existing booking. Calendly describes displaying a policy, so enforcement may differ. |
+| 3 | Meeting polls | [Free includes polls](https://calendly.com/pricing) | [Date polls on all plans](https://help.tidycal.com/article/1002-how-to-use-date-polls-in-tidycal) | Share open times, group classes or one-time links. Several invitees cannot vote before one time is chosen. |
+| 4 | Automatic Microsoft Teams links | [Teams video conferencing](https://calendly.com/pricing) | [Automatic meeting links on paid tiers](https://tidycal.com/pricing) | Sync Outlook availability and events. CalBuz generates video links for Google Meet and Zoom only. |
+| 5 | Collective scheduling | [Standard and above](https://calendly.com/pricing) | [Agency Lifetime and Pro](https://help.tidycal.com/article/739-faq) | Rotate a booking to one available host or put multiple clients in a class. A two-host consultation needs a common slot and simultaneous reservations for both hosts. |
+| 6 | Custom email reminders | [Personalized reminders and follow-ups](https://calendly.com/help/automations-notifications) | [Paid plans can change reminder timing and copy](https://tidycal.com/pricing) | Send a standard email reminder within 24 hours of the visit. The editable message templates are for WhatsApp. |
+| 7 | Redirect after booking | [Custom confirmation pages and redirects](https://calendly.com/pricing) | [Confirmation redirect on paid plans](https://tidycal.com/pricing) | Show the CalBuz confirmation and management page. Hosts cannot send bookers to a chosen onboarding page automatically. |
+| 8 | Host Google Analytics conversion tracking | [Google Analytics and Meta Pixel](https://calendly.com/pricing) | [Google Analytics and Tag Manager](https://tidycal.com/pricing) | See booking reports in CalBuz on Pro and Team. Hosts cannot attach their own GA4 property to measure visits and conversions. This is separate from SEO for calbuz.com. |
+| 9 | SMS reminders | [Automated text reminders](https://calendly.com/help/automations-notifications) | [US and Canada on Agency Lifetime and Pro](https://tidycal.com/pricing) | Use email, manual WhatsApp links or credit-based WhatsApp reminders. There is no SMS channel. |
+| 10 | Native Zapier integration | [Zapier on paid plans](https://calendly.com/pricing) | [Connect with Zapier](https://help.tidycal.com/article/739-faq) | Connect a Catch Hook or read the bookings API on Pro. There is no CalBuz app in Zapier with named triggers and actions. |
+| 11 | AI scheduling assistance | [Callie coordinates over email](https://calendly.com/pricing) | [AI booking assistant](https://tidycal.com/pricing) | Share a booking link manually. The two assistants serve different workflows, so validate customer demand before investing. |
+
+## Suggested rollout
+
+1. **Free** — allow a client to change a single visit from their private link. Recheck availability when they submit, update calendar invitations, cancel stale reminders and confirm the new time to both parties. Measure completed changes and failed attempts. Add polls next, with votes in each participant’s time zone.
+2. **Pro** — add configurable cutoffs, automated Teams links and editable reminder schedules. For marketing, start with a verified thank-you URL and consent-aware GA4 events. Never send names, phone numbers, notes, meeting URLs or private booking tokens to tracking services.
+3. **Team** — reserve all required hosts together. Pilot with a consultation requiring two specialists and handle an unavailable host without double-booking.
+4. **Validate demand** — test SMS by country, native Zapier actions and an assistant with a small set of customers before taking on vendor costs.
+
+## Where to compete today
+
+CalBuz Free supports unlimited service types, one connected calendar, group bookings and automatic Meet links with Google Calendar. Calendly Free lists one event type. TidyCal Free already includes unlimited types plus paid bookings, recurring visits, coupons and packages. Its automatic video links require a paid plan. Keep the comparison specific. Show a solo consultant offering several appointment lengths, and a five-person practice mixing online appointments with walk-ins. CalBuz Pro is $8 per month and Team is $16 per month for up to five staff.
+
+Sources for plan comparisons are [Calendly pricing](https://calendly.com/pricing), [TidyCal pricing](https://tidycal.com/pricing) and [TidyCal FAQ](https://help.tidycal.com/article/739-faq). The CalBuz checks include the public booking and management pages, availability engine, calendar adapters, email and WhatsApp workers, and owner analytics and automation settings.

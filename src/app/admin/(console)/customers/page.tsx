@@ -5,7 +5,9 @@ import { Search } from "lucide-react";
 import { PageSkeleton } from "@/components/page-header";
 import { Tabs } from "@/components/tabs";
 import { maskEmail, shortId } from "@/lib/mask";
-import { ROLE_LABELS } from "@/lib/staff-roles";
+import { onTrial } from "@/lib/access";
+import { PLAN_NAME } from "@/server/billing/paddle";
+import { roleCan, ROLE_LABELS } from "@/lib/staff-roles";
 import { decodeCursor, listUsers, listWorkspaces } from "@/server/admin/queries";
 import { requireStaff } from "@/server/staff";
 import { Empty, Mono, NextPage, Pill, td, th, utcDay, ago } from "../ui";
@@ -17,7 +19,7 @@ const FILTERS = [
   { id: "", label: "All" },
   { id: "no_service", label: "No live service" },
   { id: "no_booking", label: "No online booking" },
-  { id: "paid_plan_field", label: "Paid plan value" },
+  { id: "paid_plan_field", label: "Pro or Team" },
 ] as const;
 
 const NOTICES: Record<string, string> = {
@@ -29,7 +31,8 @@ type SP = Record<string, string | string[] | undefined>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 async function Customers({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireStaff("customers.view", "admin.customers");
+  const ctx = await requireStaff("customers.view", "admin.customers");
+  const contacts = roleCan(ctx.staff.role, "customers.reveal");
   const sp = await searchParams;
   const tab = sp.tab === "users" ? "users" : "workspaces";
   const q = str(sp.q).slice(0, 120);
@@ -44,7 +47,7 @@ async function Customers({ searchParams }: { searchParams: Promise<SP> }) {
   return (
     <>
       <h1 className="mb-1 text-[34px] font-bold tracking-[-0.02em]">Customers</h1>
-      <p className="mb-5 text-muted">Workspaces are the billing unit. Contact details are masked; revealing one needs a reason.</p>
+      <p className="mb-5 text-muted">View account details and signup sources. Plans apply to individual workspaces.</p>
       <Tabs
         label="Customer views"
         tabs={[
@@ -82,13 +85,13 @@ async function Customers({ searchParams }: { searchParams: Promise<SP> }) {
       {notice ? <p role="status" className="mb-4 rounded-[10px] bg-tint px-3.5 py-2.5 text-sm text-ink">{notice}</p> : null}
 
       <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        {tab === "workspaces" ? <Workspaces q={q} filter={filter} cursor={cursor} keep={keep} /> : <UsersTable q={q} cursor={cursor} keep={keep} />}
+        {tab === "workspaces" ? <Workspaces contacts={contacts} q={q} filter={filter} cursor={cursor} keep={keep} /> : <UsersTable contacts={contacts} q={q} cursor={cursor} keep={keep} />}
       </section>
     </>
   );
 }
 
-async function Workspaces({ q, filter, cursor, keep }: { q: string; filter: string; cursor: ReturnType<typeof decodeCursor>; keep: (e: Record<string, string>) => string }) {
+async function Workspaces({ contacts, q, filter, cursor, keep }: { contacts:boolean; q: string; filter: string; cursor: ReturnType<typeof decodeCursor>; keep: (e: Record<string, string>) => string }) {
   const { rows, next } = await listWorkspaces({ q, filter, cursor });
   if (rows.length === 0) return <Empty>No workspaces match.</Empty>;
   return (
@@ -99,8 +102,9 @@ async function Workspaces({ q, filter, cursor, keep }: { q: string; filter: stri
             <tr>
               <th className={th}>Workspace</th>
               <th className={th}>Owner</th>
+              <th className={th}>Signup source</th>
               <th className={th}>Created · UTC</th>
-              <th className={th}>Plan value</th>
+              <th className={th}>Plan</th>
               <th className={th}>Services</th>
               <th className={th}>Bookings · 30 d</th>
               <th className={th}>Last booking</th>
@@ -119,11 +123,12 @@ async function Workspaces({ q, filter, cursor, keep }: { q: string; filter: stri
                   </p>
                 </td>
                 <td className={td}>
-                  <Mono>{maskEmail(w.ownerEmail)}</Mono>
+                  <Mono>{contacts ? w.ownerEmail : maskEmail(w.ownerEmail)}</Mono>
                   <p className="text-[12px] text-muted">{w.ownerGoogle ? "Google-verified" : "Password, unverified"}</p>
                 </td>
+                <td className={td}>{w.signupSource ?? "Unknown"}</td>
                 <td className={td}><Mono>{utcDay(w.createdAt)}</Mono></td>
-                <td className={td}>{w.plan}</td>
+                <td className={td}><Link className="font-bold text-brand" href={`/admin/customers/${w.id}?tab=plan`}>{onTrial(w)?"Pro trial":PLAN_NAME[w.plan]}</Link></td>
                 <td className={td}>
                   {w.services === 0 ? <Pill tone="warn">none live</Pill> : <Mono>{w.services}</Mono>}
                 </td>
@@ -139,7 +144,7 @@ async function Workspaces({ q, filter, cursor, keep }: { q: string; filter: stri
   );
 }
 
-async function UsersTable({ q, cursor, keep }: { q: string; cursor: ReturnType<typeof decodeCursor>; keep: (e: Record<string, string>) => string }) {
+async function UsersTable({ contacts, q, cursor, keep }: { contacts:boolean; q: string; cursor: ReturnType<typeof decodeCursor>; keep: (e: Record<string, string>) => string }) {
   const { rows, next } = await listUsers({ q, cursor });
   if (rows.length === 0) return <Empty>No users match.</Empty>;
   return (
@@ -150,6 +155,7 @@ async function UsersTable({ q, cursor, keep }: { q: string; cursor: ReturnType<t
             <tr>
               <th className={th}>User</th>
               <th className={th}>Email</th>
+              <th className={th}>Signup source</th>
               <th className={th}>Verification</th>
               <th className={th}>Joined · UTC</th>
               <th className={th}>Workspaces</th>
@@ -168,7 +174,8 @@ async function UsersTable({ q, cursor, keep }: { q: string; cursor: ReturnType<t
                     {u.staffRole ? <span className="ml-1.5"><Pill tone="info">{ROLE_LABELS[u.staffRole]}</Pill></span> : null}
                   </p>
                 </td>
-                <td className={td}><Mono>{maskEmail(u.email)}</Mono></td>
+                <td className={td}><Mono>{contacts ? u.email : maskEmail(u.email)}</Mono></td>
+                <td className={td}>{u.signupSource ?? "Unknown"}</td>
                 <td className={td}>{u.google ? <Pill tone="good">Google</Pill> : <Pill tone="neutral">Password</Pill>}</td>
                 <td className={td}><Mono>{utcDay(u.createdAt)}</Mono></td>
                 <td className={td}><Mono>{u.workspaces}</Mono></td>

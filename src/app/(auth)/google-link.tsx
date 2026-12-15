@@ -18,7 +18,6 @@ function GoogleG() {
 export function GoogleLinkView({ href }: { href: string }) {
   return (
     // A full page load, not <Link>: the route redirects off-site to Google.
-    // eslint-disable-next-line @next/next/no-html-link-for-pages
     <a href={href} className="btn w-full border border-edge/70 bg-surface text-[16px] text-ink hover:bg-tint">
       <GoogleG /> Continue with Google
     </a>

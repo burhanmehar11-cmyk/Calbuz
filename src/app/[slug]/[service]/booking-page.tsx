@@ -1,35 +1,47 @@
+import { hasPro } from "@/lib/access";
 import Link from "next/link";
 import { io } from "next/cache";
 import { ArrowLeft, Clock, Link2 } from "lucide-react";
 import { db } from "@/db";
-import { BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { allTimeZones } from "@/lib/countries";
 import { formatMoney } from "@/lib/money";
 import { examplePhone } from "@/lib/phone";
-import { dateKeyInZone } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "@/server/availability";
 import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 import { policyForClients } from "@/lib/booking-policy";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target }: { target: BookingTarget }) {
+export async function BookingPage({ target, packageToken, requestedStart }: {
+  target: BookingTarget;
+  packageToken?: string;
+  requestedStart?: string;
+}) {
   const { business, service, link } = target;
   await io();
   const now = new Date();
+  // A shared time is a suggestion. Only preselect an exact, still-open UTC slot.
+  const today = dateKeyInZone(now, business.timezone);
+  const requested = requestedStart && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(requestedStart)
+    ? new Date(requestedStart) : null;
+  const date = requested && requested > now ? dateKeyInZone(requested, business.timezone) : today;
+  const first = date <= addDaysToKey(today, business.bookingWindowDays) ? date : today;
   const [people, input] = await Promise.all([
-    staffForService(db, business.id, service.id),
-    loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now),
+    staffForService(db, business, service.id),
+    loadAvailabilityInput(db, business, service, first, 14, now),
   ]);
   const initialDays = toPublicDays(computeAvailability(input));
 
+  const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart));
   return (
-    <>
+    <Brand business={business}>
       <div className="mb-5 flex items-center justify-between gap-3">
         <BusinessHeader business={business} compact />
-        {link ? null : (
+        {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
           <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
             <ArrowLeft size={16} /> Services
           </Link>
@@ -46,12 +58,25 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
           <Clock size={15} /> {service.durationMinutes} min
         </span>
         <span className="font-semibold text-ink">
-          {service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
+          {packageToken ? "Included in your package" : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
         </span>
       </p>
-      {service.description ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
+      {service.kind === "package" && !packageToken && (
+        <p className="mt-3 rounded-xl bg-tint p-4 text-sm">One price for {service.sessionsCount} sessions of {service.durationMinutes} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.</p>
+      )}
+      {service.description && !packageToken ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
       <div className="mt-6">
+        {requested && !selected && (
+          <p role="status" className="mb-4 rounded-xl bg-tint p-3 text-sm">That time is no longer available. Please choose another opening.</p>
+        )}
         <BookingFlow
+          key={selected ? requestedStart : first}
+          startsLater={first > today}
+          initialStart={selected ? requestedStart : undefined}
+          packageToken={packageToken}
+          recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}
+          discount={hasPro(business) && !!service.couponCode && !packageToken}
+          reminder={business.automaticReminders && !packageToken}
           businessSlug={business.slug}
           linkToken={link?.token ?? null}
           timezone={business.timezone}
@@ -76,7 +101,7 @@ export async function BookingPage({ target }: { target: BookingTarget }) {
           policy={policyForClients(business)}
         />
       </div>
-      <PoweredBy show={business.plan === "free"} />
-    </>
+      <PoweredBy show={!hasPro(business)} />
+    </Brand>
   );
 }

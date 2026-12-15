@@ -1,0 +1,392 @@
+export const categories = {
+  "compare-calbuz": ["Compare CalBuz", "Compare scheduling tools by the work you do, the clients you serve and the price of the features you need."],
+  scheduling: ["Scheduling", "Plan realistic appointment lengths, group sizes and breaks with examples you can adapt to your own calendar."],
+  "client-communication": ["Client communication", "Find words for the moments before and after a booking, from the first invitation to a missed visit."],
+} as const;
+
+export const topics = {
+  templates: ["Templates", "Copy and adapt booking invitations, follow-up messages and meeting agendas for your next client conversation."],
+  "small-business": ["Small business", "Practical ways to manage a service business with limited staff, shared equipment and a busy calendar."],
+  integrations: ["Integrations", "See how calendar connections, video calls and payment tools affect your scheduling workflow."],
+} as const;
+
+export const collections = { ...categories, ...topics };
+
+export type Post = {
+  slug: string;
+  category: keyof typeof categories;
+  topics: (keyof typeof topics)[];
+  title: string;
+  description: string;
+  date: string;
+  lead: string;
+  sections: {
+    heading: string;
+    paragraphs: string[];
+    table?: { columns: string[]; rows: string[][] };
+    sample?: string;
+  }[];
+  links: [label: string, href: string][];
+};
+
+export const posts: Post[] = [
+  {
+    slug: "appointment-scheduling-chatgpt-claude",
+    title: "How to find appointment times with ChatGPT or Claude",
+    description: "Use the CalBuz MCP server to check a real schedule, compare slots across time zones and send a booking link with the time already selected.",
+    category: "scheduling",
+    topics: ["integrations", "small-business"],
+    date: "2026-12-14",
+    lead: "“Can we do Thursday after school?” A parent in London sends this to a tutor in Dubai. The tutor has a 20-minute introduction and a 50-minute lesson on the same booking page. A gap that works for one might be too short for the other. Here’s how to ask an assistant for times the parent can actually book.",
+    sections: [
+      {
+        heading: "Connect your public booking page",
+        paragraphs: [
+          "Add https://www.calbuz.com/api/mcp as a remote MCP server in a compatible version of ChatGPT or Claude. Choose no authentication for public availability. You’ll find a copy button and instructions for both apps in the CalBuz MCP setup guide below.",
+          "MCP stands for Model Context Protocol. It gives the assistant a way to ask CalBuz for live data. Give it the same public page you would share with a new client. You can keep the parent’s name, phone number and private messages out of the conversation.",
+        ],
+        sample: "Use CalBuz to list the services at [paste your public booking URL]. Which one is the full 50-minute lesson, and how much does it cost?",
+      },
+      {
+        heading: "Ask for two times in the client’s time zone",
+        paragraphs: [
+          "Specify the date, the city and when the lesson must finish. A 5.30 pm start doesn’t work if the parent needs to leave at 6 pm. CalBuz checks the service duration, buffers, booking rules and connected calendar availability. The assistant can then filter the openings to fit the family’s evening.",
+          "For a London family, the difference from Dubai changes with daylight saving time. Ask for both local times and the date in each city. For late appointments, the tutor’s calendar may already be on the next day.",
+        ],
+        sample: "Find two openings for the 50-minute lesson next Thursday between 4 pm and 6 pm London time. The lesson must finish by 6. Show both London and Dubai times.",
+      },
+      {
+        heading: "Turn the chosen time into a booking link",
+        paragraphs: [
+          "Once the parent picks an option, ask for a link to that specific slot. CalBuz checks it again and opens the booking form with the time selected. The parent can change the time, answer intake questions and review any deposit before submitting.",
+          "The link itself doesn’t reserve the appointment. If another family takes the slot first, CalBuz shows the remaining options. For a service that requires approval, wait for the tutor’s confirmation before treating the lesson as booked.",
+        ],
+        sample: "Recheck the earlier slot and prepare a CalBuz booking link. Write a one-sentence message with the weekday and London time, asking the parent to confirm through the link.",
+      },
+      {
+        heading: "What can the assistant see?",
+        paragraphs: [
+          "Anyone with the public booking address can check open times. A tutor who wants to review tomorrow’s appointments can also connect a Pro or Team Bookings API key in a trusted client that supports secure Bearer authentication. Keep that key out of chat.",
+        ],
+        table: {
+          columns: ["Task", "Where it happens"],
+          rows: [
+            ["Find services and open times", "Public CalBuz MCP tools"],
+            ["Prepare a link for a chosen time", "Public CalBuz MCP tools"],
+            ["Read booking codes, times and status", "A workspace connection with a valid API key"],
+            ["Confirm a booking or make a payment", "The client’s CalBuz booking page"],
+            ["Approve or cancel an appointment", "The signed-in CalBuz dashboard"],
+          ],
+        },
+      },
+    ],
+    links: [["CalBuz MCP setup guide", "/help/mcp"], ["Connect a calendar", "/help/calendar-sync"], ["See CalBuz plans", "/pricing"]],
+  },
+  {
+    slug: "calendly-vs-calbuz",
+    title: "Calendly vs. CalBuz: Which scheduling app fits your business?",
+    description: "Compare free plans, calendar sync, payments and team pricing for a solo consultant, a sales team and a busy studio.",
+    category: "compare-calbuz",
+    topics: ["small-business", "integrations"],
+    date: "2026-12-13",
+    lead: "A consultant with one discovery call and a consultant with three public services face different limits on a free scheduling plan. The first may need a connected calendar more than anything else. The second needs every service visible at once. That difference can decide the choice before you spend a dollar.",
+    sections: [
+      {
+        heading: "Which free plan covers your week?",
+        paragraphs: [
+          "Both tools let you share a booking link so a client can pick a time. Calendly Free includes one event type and one calendar connection. If your only public offer is a 20-minute introduction and the rest of your week fills up in Google Calendar, that combination is a strong fit.",
+          "CalBuz Free lets one person publish unlimited services and take unlimited bookings. You could offer a free consultation, a 45-minute review and a 90-minute workshop with different questions. Connect one Google or Outlook calendar for free. With Google Calendar connected, you can also create Google Meet links.",
+          "Think about the last time your schedule changed. If a colleague adding a meeting could make your booking link inaccurate, treat calendar sync as a requirement.",
+        ],
+        table: {
+          columns: ["What you need", "Calendly", "CalBuz"],
+          rows: [
+            ["One public appointment type", "Free", "Free"],
+            ["Multiple active appointment types", "Standard or higher", "Free"],
+            ["External calendar connection", "One on Free", "One on Free"],
+            ["Reminders", "Automated workflows on Standard", "Email and a manual WhatsApp queue on Free"],
+            ["Team scheduling", "Teams includes round robin and routing", "Team includes staff selection and walk-ins"],
+          ],
+        },
+      },
+      {
+        heading: "What happens after someone books?",
+        paragraphs: [
+          "Imagine a new client books a coaching session. You need the meeting on your calendar, a way to collect money and a reminder the day before. Calendly Standard connects to Stripe and PayPal for payments and supports automated reminders. It also connects to HubSpot and Mailchimp, which matters if a meeting starts a sales or marketing process.",
+          "CalBuz Pro can add confirmed appointments to Google Calendar or Outlook, create Zoom meetings and track a deposit against the visit price. For a $100 appointment with a $25 deposit, the person at reception needs to know whether the $25 arrived and whether $75 remains. Try that handoff with the person who actually takes payment.",
+          "CalBuz prepares WhatsApp reminders for you to review and send. That gives a coach room to add a personal note, but someone still has to press Send. Choose a workflow you can run on your busiest day.",
+        ],
+      },
+      {
+        heading: "How much do the paid plans cost?",
+        paragraphs: [
+          "Using published US dollar prices with annual billing, Calendly Standard is $10 per seat per month, or $120 a year for one host. CalBuz Pro is $8 when paid monthly or $80 a year. The annual difference for one person is $40. Check whether each plan includes the integrations you use before comparing that difference with the time you spend on admin.",
+          "The calculation changes with four people. Calendly Teams at $16 per seat per month billed annually comes to $768 a year for four paid hosts. CalBuz Team covers up to five staff for $16 per month or $160 a year. These plans serve different kinds of teams. Sales routing and walk-in reception solve very different problems.",
+        ],
+      },
+      {
+        heading: "Which tool would we choose?",
+        paragraphs: [
+          "For a sales team that distributes leads across reps and records meetings in Salesforce, start with Calendly Teams. For a studio where clients request a particular stylist, reception adds walk-ins and staff collect balances at the counter, start with CalBuz Team.",
+          "If you work alone, recreate your busiest Tuesday in both tools. Add one appointment outside the scheduler, book two different services and cancel one from the client side. Check which times reopen, which emails arrive and how much you had to enter twice. That small exercise is more useful than comparing a long list of features you may never use.",
+        ],
+      },
+    ],
+    links: [["Calendly pricing", "https://calendly.com/pricing"], ["CalBuz pricing", "/pricing"], ["Switching from Calendly", "/help/calendly-alternative"], ["Test calendar sync", "/help/calendar-sync"]],
+  },
+  {
+    slug: "tidycal-vs-calbuz",
+    title: "TidyCal vs. CalBuz: Lifetime pricing or a monthly plan?",
+    description: "Work through a year of appointment costs, compare payment options and see where recurring classes and in-person visits differ.",
+    category: "compare-calbuz",
+    topics: ["small-business", "integrations"],
+    date: "2026-12-13",
+    lead: "A $29 lifetime deal is an easy purchase to justify if it covers your business for years. The harder question is whether the plan you buy on day one still fits after you start taking payments, selling packages or adding a second practitioner.",
+    sections: [
+      {
+        heading: "What can you offer for free?",
+        paragraphs: [
+          "Both TidyCal and CalBuz let an individual publish multiple booking types and take unlimited bookings on Free. Consider what a client buys. A language teacher might want to sell four lessons in one transaction. A massage therapist may prefer a small deposit now and a balance after the appointment.",
+          "TidyCal lists paid, package, recurring and group bookings on Free. If a package is central to your business, try it first. CalBuz Free includes email reminders, a WhatsApp reminder queue, one-time links and custom questions. CalBuz Pro and Team offer multi-session packages. Clients book the first visit and schedule remaining sessions after full payment.",
+        ],
+        table: {
+          columns: ["Decision", "TidyCal", "CalBuz"],
+          rows: [
+            ["Calendar connections", "One on Free, ten on Individual Lifetime", "One on Free, multiple on Pro and Team"],
+            ["Video links", "Automatic links on Individual Lifetime and higher", "Google Meet on Free, Zoom on Pro and Team"],
+            ["Selling a series", "Packages on Free", "Session packages on Pro and Team"],
+            ["Team workflow", "Agency Lifetime includes round robin", "Team includes round robin, staff choice and walk-ins"],
+            ["Removing branding", "Pro", "Pro and Team"],
+          ],
+        },
+      },
+      {
+        heading: "What does a year of paid bookings cost?",
+        paragraphs: [
+          "Take a photographer who processes $1,000 a month through Stripe on TidyCal. TidyCal’s pricing table lists a 1% platform fee on Stripe payments for Free and Lifetime plans. That works out to $10 a month, or $120 over a year. Stripe’s own charges are separate.",
+          "At that volume, the $29 Individual Lifetime purchase plus the first year of those platform fees totals $149. TidyCal Pro is listed at $99 annually with no platform fee. If you already own Lifetime, leave the $29 out of the next year’s calculation. The fee alone equals $99 at $9,900 of eligible annual volume.",
+          "CalBuz Pro costs $80 a year or $8 paid monthly. That figure covers the software subscription. Check your chosen payment method, local availability and processing charges separately. A deposit followed by an in-person balance also changes how much money goes through online checkout.",
+        ],
+      },
+      {
+        heading: "Which team workflow do you need?",
+        paragraphs: [
+          "Suppose a customer asks for the first available appointment. A sales team may want each new lead assigned in turn. A salon may want a regular customer to choose the same stylist every time. TidyCal Agency Lifetime lists round robin and collective meetings at a one-time $79. CalBuz Team includes up to five staff for $16 monthly, with front-desk tools and an anyone-available option.",
+          "On CalBuz Team, enable round robin to rotate online bookings among available staff when the client chooses anyone. If walk-ins are common, have your receptionist enter a walk-in and then check what another client can see online.",
+        ],
+      },
+      {
+        heading: "Run one complete payment test",
+        paragraphs: [
+          "Before switching, take one booking through the entire process. Record the agreed price, payment received, balance, cancellation deadline and what the customer sees in the confirmation. Cancel the test appointment and verify the payment record separately.",
+          "Choose TidyCal first for prepaid lesson bundles or a lifetime license with automatic meeting links. Try CalBuz first for a service desk that handles deposits, visits and personal WhatsApp follow-ups. Keep existing package records until every prepaid visit has been accounted for.",
+        ],
+      },
+    ],
+    links: [["TidyCal pricing and fees", "https://tidycal.com/pricing"], ["CalBuz pricing", "/pricing"], ["Planning a deposit workflow", "/help/tidycal-alternative"]],
+  },
+  {
+    slug: "how-to-share-a-booking-link",
+    title: "How to share a booking link without sounding pushy",
+    description: "Three messages for a first conversation, a warm introduction and a returning client, with a fallback for people who can’t find a time.",
+    category: "client-communication",
+    topics: ["templates", "small-business"],
+    date: "2026-12-13",
+    lead: "“Here’s my calendar” leaves the recipient to figure out what the meeting is for, how long it takes and whether there’s a fee. A useful invitation answers those questions before the reader taps the link.",
+    sections: [
+      {
+        heading: "After a first inquiry",
+        paragraphs: [
+          "Reply to the question they actually asked before offering a call. If someone wants a quote for a design project, tell them what information you need and what they’ll get from the conversation. Link directly to the introductory service so they don’t have to choose between a free call and a paid review.",
+          "Replace the bracketed text below with your own details. Only promise a response time you can keep.",
+        ],
+        sample: "Hi Maya, I can help with the shop redesign. A free 15-minute call should give me enough detail to estimate the work. You can pick a time here [booking link]. If email is easier, send me your site and target launch date.",
+      },
+      {
+        heading: "After someone introduces you",
+        paragraphs: [
+          "With a warm introduction, offer a specific time along with your link. Include the date and time zone. The other person can reply in one line, and a link handles the case where your suggestion falls outside their working hours.",
+          "When someone accepts your suggested time directly, reserve it yourself before another customer can take the opening. A time you mention in a message is still free on a public calendar.",
+        ],
+        sample: "Thanks for introducing us, Jo. Lina, could we talk on Thursday, 7 January at 2 pm London time for 20 minutes? If another time suits you better, here are my openings [booking link].",
+      },
+      {
+        heading: "When a regular client is ready to return",
+        paragraphs: [
+          "Name the service they usually book and mention any change in price or duration. If a client only needs a follow-up, avoid sending them through the full intake process again.",
+          "In CalBuz, open Share & embed and copy the public booking address. For a single service, open that service on your public page and check the address in a signed-out window. A private confirmation link can give access to an existing appointment, so keep it out of public messages.",
+        ],
+        sample: "Hi Alex, the next review takes 30 minutes and costs $45. Here’s the review calendar [booking link]. If none of the times work, send me two afternoons that suit you and I’ll check.",
+      },
+    ],
+    links: [["Add booking to your website", "/help/appointment-scheduling-website"], ["Reminder message templates", "/help/appointment-reminder-messages"]],
+  },
+  {
+    slug: "photography-mini-sessions",
+    title: "How many photography mini sessions fit in one morning?",
+    description: "Build a three-hour shoot schedule with time for late arrivals, equipment resets and a break before the last family.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-13",
+    lead: "A photographer rents a daylight studio from 9 am to noon. At 15 minutes per family, the booking page could advertise twelve sessions. That leaves the photographer exactly zero minutes to open the door, test the light or pack up.",
+    sections: [
+      {
+        heading: "Start with the time you can sell",
+        paragraphs: [
+          "Take 15 minutes for setup, 15 for packing and 10 for a break out of the 180-minute rental. That leaves 140 minutes. Give each family 15 minutes on camera and allow five minutes to wipe down props, reset the backdrop and welcome the next family.",
+          "Seven 20-minute blocks fit exactly. The five-minute reset after the last family is included. If you also need time to take payments or choose prints, measure it at a rehearsal and reduce capacity before you advertise.",
+        ],
+        table: { columns: ["Time", "Plan"], rows: [
+          ["9:00–9:15", "Set up, test light and take a reference shot"],
+          ["9:15–10:35", "Four starts at 9:15, 9:35, 9:55 and 10:15"],
+          ["10:35–10:45", "Break and equipment check"],
+          ["10:45–11:45", "Three starts at 10:45, 11:05 and 11:25"],
+          ["11:45–noon", "Pack up and return the key"],
+        ] },
+      },
+      {
+        heading: "Make the booking page match the studio",
+        paragraphs: [
+          "Show the client a 15-minute session. In CalBuz, use Gap after for the five-minute reset. Restrict the day to the two shooting windows. Check the actual starts offered in the public calendar before promising specific times, since slot intervals and existing appointments can reduce the number available.",
+          "Use one booking per family even when several people appear in the photo. A group booking with multiple seats would let unrelated families reserve the same starting time. Ask how many people will attend so you can plan the framing.",
+        ],
+      },
+      {
+        heading: "Decide what happens when someone is late",
+        paragraphs: [
+          "Put the arrival instructions beside the directions. Tell families where they can wait and what happens if they miss their slot. If the building has a locked entrance, assign someone to meet clients or extend the reset allowance.",
+          "At $85 per family, seven bookings earn $595 before expenses. Reserving one slot for overruns costs up to $85 in potential sales. Compare that with the studio’s overtime charge and the risk of rushing the last family.",
+        ],
+        sample: "Please arrive five minutes early and wait in the lobby. Your camera time ends 15 minutes after the booked start so the next family can begin on time. If you’re delayed, text us before you arrive.",
+      },
+    ],
+    links: [["Set up service durations and gaps", "/help/how-calbuz-works"], ["Check calendar conflicts", "/help/calendar-sync"]],
+  },
+  {
+    slug: "reduce-appointment-no-shows",
+    title: "How to reduce appointment no-shows and measure what worked",
+    description: "Track missed appointments separately from late cancellations, then test one change to your reminders over four weeks.",
+    category: "client-communication",
+    topics: ["small-business", "templates"],
+    date: "2026-12-13",
+    lead: "A missing client and a cancellation two days in advance both leave a gap on the calendar. Only one gives you a reasonable chance to fill it. Count them separately before you decide whether you need more reminders or a different policy.",
+    sections: [
+      {
+        heading: "Pick one definition for the month",
+        paragraphs: [
+          "For this example, a no-show is a client who didn’t attend and gave no notice. Count completed appointments and no-shows in the denominator. Keep cancellations and rescheduled appointments in separate columns. When an appointment moves, count the original as moved and record the outcome on the new date.",
+          "If 72 clients attended, eight missed their visits without warning and ten cancelled, the no-show rate is eight divided by 80, or 10%. Using all 90 reservations instead would produce 8.9%. Write the definition beside your numbers so you compare like with like next month.",
+        ],
+        table: { columns: ["Four-week example", "Before", "After"], rows: [
+          ["Attended", "72", "76"], ["Missed without notice", "8", "4"], ["No-show rate", "10%", "5%"], ["Late cancellations", "2", "6"],
+        ] },
+      },
+      {
+        heading: "Look for the friction behind the numbers",
+        paragraphs: [
+          "In the example, the no-show rate fell by five percentage points, but the number of missed visits plus late cancellations stayed at ten. If none of those openings were refilled, the business still lost ten slots. Track how many times you found a replacement too.",
+          "Read the last few messages from late clients. If several people asked where to park, add directions. If remote clients missed a call after the clocks changed, confirm the time zone. If clients reply too late, test an earlier reminder with a simple way to contact you.",
+        ],
+        sample: "Hi Nina, your appointment at North Studio is Friday at 11 am. The entrance is on Pine Street beside the bakery. If you need to change the time, please reply by Wednesday at 11 am so we can offer it to someone else.",
+      },
+      {
+        heading: "Change one thing at a time",
+        paragraphs: [
+          "For the next four weeks, use the new wording with the same appointment type and keep the send time fixed. Record whether the reminder was actually sent. CalBuz sends scheduled email reminders automatically, while WhatsApp messages require someone to review and send them.",
+          "Compare weeks with similar demand. A school holiday or a run of bad weather can change attendance without any change in your reminders. Treat a handful of bookings as a clue and keep tracking before making a deposit mandatory for everyone.",
+        ],
+      },
+    ],
+    links: [["More email and WhatsApp templates", "/help/appointment-reminder-messages"], ["Scheduling across time zones", "/help/online-tutoring-schedule"]],
+  },
+  {
+    slug: "discovery-call-agenda",
+    title: "A 20-minute discovery call agenda for consultants",
+    description: "Ask two questions before a call, spend the time on a real decision and leave with a next step both sides understand.",
+    category: "scheduling",
+    topics: ["templates", "integrations"],
+    date: "2026-12-13",
+    lead: "A prospect wants a website redesign by next month. Ten minutes into the call you learn that their real problem is a broken booking form. A short discovery call should uncover that distinction while there’s still time to act on it.",
+    sections: [
+      {
+        heading: "Ask for a decision and a deadline",
+        paragraphs: [
+          "Add two questions to your booking form. Ask what visitors should be able to do after the project and whether anything has to be live by a particular date. Leave space for the client to say they’re unsure. You can work through the details together.",
+          "Name the service “20-minute project fit call” and explain that you’ll agree on a sensible next step. Set the price to zero if the conversation is free. On a connected CalBuz account, choose Zoom as the location and check that a test confirmation includes the meeting link.",
+        ],
+      },
+      {
+        heading: "Give each part of the call a job",
+        paragraphs: [
+          "Open by repeating the goal in the client’s words. Ask them to walk through the last time the problem happened. A real example gives you a sequence of actions to investigate and can reveal that the original request is much larger than necessary.",
+          "If the problem needs technical investigation, stop before promising a fixed price. Explain what you would check, what access it needs and what the client would receive from a paid review.",
+        ],
+        table: { columns: ["Minutes", "Question"], rows: [
+          ["0–3", "What would make this conversation useful today?"],
+          ["3–10", "Can you show me the last time a visitor tried to book?"],
+          ["10–15", "What have you tried, and who needs to approve a change?"],
+          ["15–18", "Would a repair, a review or a redesign best address this?"],
+          ["18–20", "Who will send what, and by when?"],
+        ] },
+      },
+      {
+        heading: "Protect five minutes for a useful recap",
+        paragraphs: [
+          "Add a five-minute gap after the call. Write down the decision, the owner and the deadline while the details are clear. If you’re waiting on the client, make that explicit and give them a safe way to share an example without customer records or passwords.",
+          "Send a follow-up link only if another conversation has a clear purpose. When the next step is a written quote, giving a delivery date may be all the client needs.",
+        ],
+        sample: "Thanks, Sam. We agreed to check the mobile booking form first. Please send a screenshot with customer details hidden by Tuesday. I’ll send a repair estimate by Thursday. We can revisit the redesign after that.",
+      },
+    ],
+    links: [["Connect Zoom to CalBuz", "/integrations/zoom"], ["Set up a booking page", "/help/how-calbuz-works"]],
+  },
+  {
+    slug: "group-bookings-vs-individual-appointments",
+    title: "Group bookings or individual appointments? A capacity guide",
+    description: "Decide when a time slot needs seats, a specific staff member or a shared room. Test your setup before opening registration.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-13",
+    lead: "Eight people in a pottery class, a family of eight sitting for a portrait and eight clients getting haircuts can all arrive at 10 am. They need three different booking setups. Count the independent reservations you want to accept at that time.",
+    sections: [
+      {
+        heading: "Who can claim the next place?",
+        paragraphs: [
+          "If a stranger can join the same activity at the same time, use a group booking. A pottery teacher with eight wheels can offer up to eight places. In CalBuz, choose a group service and set Seats per time to the number of separate places you can offer.",
+          "A family portrait uses one reservation even if eight relatives attend. Choose an individual service and ask for the number of people in a booking question. The family has reserved the whole photographer’s time.",
+        ],
+        table: { columns: ["Scenario", "Unit to book", "Limit to check"], rows: [
+          ["Pottery workshop", "One seat per learner", "Wheels and supervision"],
+          ["Private family portrait", "One session per family", "Photographer and studio"],
+          ["Three stylists", "One appointment per stylist", "Available staff and chairs"],
+        ] },
+      },
+      {
+        heading: "Look for the resource that runs out first",
+        paragraphs: [
+          "A room that holds twelve people with eight wheels and one teacher comfortable supervising six beginners has a practical capacity of six. If the teacher needs a wheel for demonstrations, seven wheels remain for students. Six is still the limit.",
+          "For one-to-one appointments, assign the staff who perform each service. If two practitioners share one treatment room, stagger their hours or reserve the room separately. A staff calendar alone can miss a room conflict.",
+        ],
+      },
+      {
+        heading: "Try to book the last seat twice",
+        paragraphs: [
+          "Before advertising a new group service, create a test session with two seats. Take one confirmed reservation, then check from a second signed-out window that the time is still available. Take the second seat and refresh the public page. A third client should no longer be able to reserve that time.",
+          "Cancel just one reservation and verify that exactly one place returns. Check that the other client still has a confirmed appointment. Finally, return the service to its real capacity and remove the test bookings before publishing your link.",
+        ],
+      },
+    ],
+    links: [["Salon staff scheduling", "/help/salon-booking-system"], ["Plan online group lessons", "/help/online-tutoring-schedule"]],
+  },
+];
+
+export function postsFor(slug: string) {
+  return posts.filter((post) => post.category === slug || post.topics.some((topic) => topic === slug));
+}
+
+export function readMinutes(post: Post) {
+  const text = [post.lead, ...post.sections.flatMap((section) => [
+    section.heading, ...section.paragraphs, section.sample, section.table?.rows.flat().join(" "),
+  ])].join(" ");
+  return Math.ceil(text.trim().split(/\s+/).length / 200);
+}

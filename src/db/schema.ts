@@ -101,7 +101,21 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash"),
   /** Google's stable account id ("sub"), set on first Google sign-in. */
   googleId: text("google_id").unique(),
+  signupSource: text("signup_source"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Successful account sign-ins only. Kept separately from the append-only activity log for expiry.
+export const signInIps = pgTable("sign_in_ips", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ip: text("ip").notNull(),
+  lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.userId, t.ip] }), index("sign_in_ips_match_idx").on(t.ip, t.lastSeen), index("sign_in_ips_expiry_idx").on(t.lastSeen)]);
+
+export const consoleSettings = pgTable("console_settings", {
+  id: integer("id").primaryKey(),
+  retentionDays: integer("retention_days").notNull().default(30),
+  sharedThreshold: integer("shared_threshold").notNull().default(2),
 });
 
 export const sessions = pgTable(
@@ -118,6 +132,7 @@ export const sessions = pgTable(
     staffVerifiedAt: timestamp("staff_verified_at", { withTimezone: true }),
     /** How this session was started: "password" or "google". Admin access needs "google". */
     authMethod: text("auth_method"),
+    trialRequested: boolean("trial_requested").notNull().default(false),
     /** The address Google verified when this session started (Google sign-ins only). */
     verifiedEmail: text("verified_email"),
   },
@@ -146,6 +161,18 @@ export const businesses = pgTable("businesses", {
   contactMode: contactModeEnum("contact_mode").notNull().default("whatsapp"),
   /** free, "starter" (sold as Pro) or "business" (sold as Team). Paid plans follow the Paddle subscription. */
   plan: planEnum("plan").notNull().default("free"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  logoId: uuid("logo_id"),
+  brandColor: text("brand_color"),
+  brandHeadline: text("brand_headline"),
+  customDomain: text("custom_domain").unique(),
+  domainChallenge: uuid("domain_challenge").defaultRandom(),
+  roundRobin: boolean("round_robin").notNull().default(false),
+  automaticReminders: boolean("automatic_reminders").notNull().default(false),
+  reminderCredits: integer("reminder_credits").notNull().default(0),
+  apiKeyHash: text("api_key_hash").unique(),
+  webhookUrl: text("webhook_url"),
+  webhookSecret: text("webhook_secret"),
   // CalBuz plan billing through Paddle (see src/server/billing)
   paddleCustomerId: text("paddle_customer_id"),
   paddleSubscriptionId: text("paddle_subscription_id"),
@@ -185,6 +212,13 @@ export const businesses = pgTable("businesses", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Keep image bytes out of workspace queries. Replacing the logo rotates its public URL.
+export const businessLogos = pgTable("business_logos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  businessId: uuid("business_id").notNull().unique().references(() => businesses.id, { onDelete: "cascade" }),
+  image: bytea("image").notNull(),
+});
+
 export const staff = pgTable(
   "staff",
   {
@@ -194,6 +228,8 @@ export const staff = pgTable(
       .references(() => businesses.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     phone: text("phone"),
+    portalTokenHash: text("portal_token_hash").unique(),
+    portalRole: text("portal_role"),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
   },
@@ -273,6 +309,9 @@ export const services = pgTable(
     capacity: integer("capacity").notNull().default(1),
     /** Package: number of sessions included. */
     sessionsCount: integer("sessions_count"),
+    allowRecurring: boolean("allow_recurring").notNull().default(false),
+    couponCode: text("coupon_code"),
+    couponPercent: integer("coupon_percent"),
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
     bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
     maxPerDay: integer("max_per_day"),
@@ -351,6 +390,12 @@ export const bookings = pgTable(
     attendance: attendanceEnum("attendance").notNull().default("unknown"),
     source: bookingSourceEnum("source").notNull().default("online"),
     paymentStatus: paymentStatusEnum("payment_status").notNull().default("none"),
+    /** Purchased session count on the first booking. Later sessions reference it. */
+    packageSize: integer("package_size"),
+    packageRootId: uuid("package_root_id"),
+    seriesId: uuid("series_id"),
+    discountedTotal: integer("discounted_total"),
+    reminderConsent: boolean("reminder_consent").notNull().default(false),
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
     answers: jsonb("answers").$type<Record<string, string>>(),
@@ -395,6 +440,7 @@ export const bookings = pgTable(
   (t) => [
     index("bookings_business_start_idx").on(t.businessId, t.startAt),
     index("bookings_queue_idx").on(t.businessId, t.queueDate),
+    index("bookings_package_idx").on(t.packageRootId),
     index("bookings_client_idx").on(t.clientId),
     uniqueIndex("bookings_business_code_idx").on(t.businessId, t.code),
   ],
@@ -560,7 +606,7 @@ export const clinicQueues = pgTable(
   (t) => [uniqueIndex("clinic_queues_key_idx").on(t.businessId, t.resourceKey, t.date)],
 );
 
-export const messageJobKindEnum = pgEnum("message_job_kind", ["queue_ticket", "turn_alert", "follow_up"]);
+export const messageJobKindEnum = pgEnum("message_job_kind", ["queue_ticket", "turn_alert", "follow_up", "appointment_reminder"]);
 export const messageJobStatusEnum = pgEnum("message_job_status", ["pending", "sending", "sent", "failed", "skipped"]);
 
 /**

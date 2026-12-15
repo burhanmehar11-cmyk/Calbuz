@@ -1,3 +1,5 @@
+import { hasTeam } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -19,6 +21,7 @@ export const metadata: Metadata = { title: "Clinic queue" };
 
 async function Desk() {
   const { business } = await requireBusiness();
+  if (!hasTeam(business)) return <PlanLock feature="Clinic queue" team />;
   if (!business.clinicQueueEnabled) {
     return (
       <div className="card p-6 text-center">

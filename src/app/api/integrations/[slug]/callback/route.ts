@@ -1,3 +1,4 @@
+import { hasPro, upgradeUrl } from "@/lib/access";
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -18,6 +19,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   const provider = providerBySlug(slug);
   if (!provider) return new Response("Not found", { status: 404 });
   const { business } = await requireBusiness();
+  if (!hasPro(business) && provider.kind !== "calendar") redirect(upgradeUrl());
   const params = new URL(request.url).searchParams;
   const store = await cookies();
   const raw = store.get(INTEGRATION_COOKIE)?.value;
@@ -48,7 +50,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   } catch (err) {
     console.error(`[integrations] ${provider.name} connect failed:`, err instanceof Error ? err.message : err);
     const reason = err instanceof IntegrationError ? err.code : "failed";
-    destination = `/app/integrations?error=failed&provider=${slug}&code=${encodeURIComponent(reason)}`;
+    destination = reason === "calendar_limit" ? "/app/integrations?error=calendar_limit" : `/app/integrations?error=failed&provider=${slug}&code=${encodeURIComponent(reason)}`;
   }
   redirect(destination);
 }

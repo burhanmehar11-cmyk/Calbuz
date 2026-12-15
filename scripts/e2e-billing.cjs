@@ -81,10 +81,11 @@ function webhook(event, secret = SECRET) {
 
   /* ---------- Upgrading from the pricing section never asks a signed-in owner to log in ---------- */
   await o.goto(`${BASE}/#pricing`);
-  await o.getByRole("link", { name: "Try Pro" }).click();
-  await o.waitForURL("**/app/settings/billing?plan=pro**");
-  check(await seen(o.getByTestId("plan-pro")), "signed in: Try Pro opens Plan & billing, not sign up");
-  check(/ring-2/.test((await o.getByTestId("plan-pro").getAttribute("class")) || ""), "the chosen plan is highlighted");
+  // Pro's button starts the free trial; Team's goes to Plan & billing.
+  await o.getByRole("link", { name: "Try Team" }).click();
+  await o.waitForURL("**/app/settings/billing?plan=team**");
+  check(await seen(o.getByTestId("plan-team")), "signed in: Try Team opens Plan & billing, not sign up");
+  check(/ring-2/.test((await o.getByTestId("plan-team").getAttribute("class")) || ""), "the chosen plan is highlighted");
   // The redirect is streamed, so it lands just after the page loads.
   await o.goto(`${BASE}/login`);
   check(await until(() => new URL(o.url()).pathname === "/app"), "signed in: the login page goes on to the dashboard");

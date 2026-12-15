@@ -3,11 +3,16 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarClock, CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
-import { BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
-import { getBookingByToken, hasEnded } from "@/server/bookings";
+import { BookingPage } from "@/app/[slug]/[service]/booking-page";
+import { resolveBookingTarget } from "@/server/public";
+import { bookings } from "@/db/schema";
+import { and, asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { getBookingById, packageBalance, getBookingByToken, hasEnded } from "@/server/bookings";
 import { blockedMessage, clientChange, policyForClients, policyOf } from "@/lib/booking-policy";
 import { payOptions } from "@/server/payments";
 import { manualPayState } from "@/server/payments/manual";
@@ -25,10 +30,20 @@ export const metadata: Metadata = { title: "Your booking", robots: { index: fals
 
 async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const { token } = await params;
-  const { new: isNew, pay, moved } = await searchParams;
+  const { new: isNew, pay, next, moved } = await searchParams;
   const data = await getBookingByToken(token);
   if (!data) notFound();
   const { booking, business, service, client, staff } = data;
+  const root = booking.packageSize ? booking : booking.packageRootId ? (await getBookingById(booking.packageRootId))?.booking : null;
+  if (next === "1" && root) {
+    const target = await resolveBookingTarget({ pack: root.manageToken });
+    if (target) return <BookingPage target={target} packageToken={root.manageToken} />;
+  }
+  const series = booking.seriesId ? await db.query.bookings.findMany({
+    where: and(eq(bookings.seriesId, booking.seriesId), eq(bookings.businessId, business.id), eq(bookings.clientId, booking.clientId)),
+    columns: { manageToken: true, startAt: true, status: true }, orderBy: asc(bookings.startAt),
+  }) : [];
+  const pack = root ? await packageBalance(db, root) : null;
   // Show times where the client is; the business's zone is noted when it differs.
   const tz = booking.inviteeTimezone ?? business.timezone;
   const otherZone = tz !== business.timezone;
@@ -36,7 +51,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const pending = booking.status === "pending_approval";
   const past = hasEnded(booking);
 
-  const saved = await loadTemplates(business.id);
+  const saved = await loadTemplates(business);
   const vars = bookingVars(business, service, booking, client);
   const lang = business.defaultLanguage;
   const messageBusiness = business.whatsappNumber
@@ -51,7 +66,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const canCancel = clientChange("cancel", rules, booking);
   const policy = policyForClients(business);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const isDeposit = booking.amountDueMinor < service.priceMinor;
+  const isDeposit = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor;
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {
@@ -69,7 +84,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const showWhatsapp = inQueue && !!client.phone && !cancelled && !past;
 
   return (
-    <>
+    <Brand business={business}>
       <BusinessHeader business={business} compact />
       <div className="mt-6 text-center">
         {cancelled ? (
@@ -95,6 +110,30 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           </p>
         ) : null}
       </div>
+
+      {series.length > 0 && <section className="card mt-6 space-y-3 p-5">
+        <h2 className="font-bold">Your weekly appointments</h2>
+        <p className="text-sm text-muted">Open a visit to manage it separately. Keep these links private.</p>
+        {series.map((s) => <Link key={s.manageToken} href={`/b/${s.manageToken}`} className="block text-sm font-semibold text-brand">
+          {formatDate(s.startAt,tz)} · {formatTime(s.startAt,tz)} {s.status === "cancelled" ? "· Cancelled" : s.status === "pending_approval" ? "· Requested" : ""} {s.manageToken === token ? "· This visit" : "→"}
+        </Link>)}
+      </section>}
+      {root && pack && (
+        <section className="card mt-6 space-y-3 p-5">
+          <h2 className="font-bold">Your package · {pack.remaining} of {root.packageSize} sessions left</h2>
+          <p className="text-sm text-muted">Save this private link to manage all sessions. Cancelling before a session starts returns the credit.</p>
+          {pack.sessions.map((s) => (
+            <Link key={s.manageToken} href={`/b/${s.manageToken}`} className="block text-sm font-semibold text-brand">
+              {formatDate(s.startAt, tz)} · {formatTime(s.startAt, tz)} {s.status === "pending_approval" ? "(requested)" : ""} {s.manageToken === token ? "· This session" : "→"}
+            </Link>
+          ))}
+          {pack.canBook ? (
+            <Link className="btn-primary" href={`/b/${root.manageToken}?next=1`}>Book next session</Link>
+          ) : pack.remaining > 0 && (!cancelled || pack.paid) ? (
+            <p className="text-sm font-semibold">{pack.paid ? "Waiting for your first booking to be approved." : "Remaining sessions unlock when full payment is confirmed."}</p>
+          ) : null}
+        </section>
+      )}
 
       {queue ? (
         <LiveQueue
@@ -295,7 +334,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                   <CalendarClock size={18} /> Change time
                 </Link>
               ) : null}
-              {canCancel.ok ? (
+              {canCancel.ok && (!pack || (booking.startAt > new Date() && booking.attendance === "unknown")) ? (
                 <CancelButton token={booking.manageToken} note={business.policyText?.trim() || null} />
               ) : null}
               {!canMove.ok || !canCancel.ok ? (
@@ -331,7 +370,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           Book another time
         </Link>
       )}
-    </>
+    </Brand>
   );
 }
 

@@ -14,7 +14,8 @@ import { hasLiveSubscription, syncAfterCheckout } from "@/server/billing";
 import { billingMissingSetup, checkoutOrigin, clientConfig, describePriceProblem, PLAN_NAME, planPrices, type PlanPrice } from "@/server/billing/paddle";
 import { adminEmails } from "@/server/staff";
 import { PLANS } from "@/lib/plans";
-import { openBillingPortal } from "./actions";
+import { onTrial } from "@/lib/access";
+import { openBillingPortal, startTrial } from "./actions";
 import { PlanPicker } from "./plan-picker";
 
 export const metadata: Metadata = { title: "Plan & billing" };
@@ -81,7 +82,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted">Your plan</p>
           <p className="text-xl font-bold">
-            {PLAN_NAME[business.plan]}
+            {onTrial(business) ? "Pro trial" : PLAN_NAME[business.plan]}
             {live && interval ? <span className="text-base font-semibold text-muted"> · {interval === "year" ? "yearly" : "monthly"}</span> : null}
           </p>
           {business.subscriptionStatus === "past_due" ? (
@@ -92,7 +93,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
             <p className="mt-1 text-sm text-muted">Cancelled. You keep {PLAN_NAME[business.plan]} until {formatLongDate(ends, tz)}, then move to Free.</p>
           ) : live && business.currentPeriodEnd ? (
             <p className="mt-1 text-sm text-muted">Renews on {formatLongDate(business.currentPeriodEnd, tz)}.</p>
-          ) : business.plan === "free" ? (
+          ) : business.plan === "free" && !onTrial(business) ? (
             <p className="mt-1 text-sm text-muted">Free forever. Upgrade to remove the CalBuz badge and more.</p>
           ) : null}
         </div>
@@ -105,6 +106,19 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         ) : null}
       </section>
 
+      {business.plan === "free" && !business.paddleSubscriptionId && (
+        <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
+          {onTrial(business) ? (
+            <p role="status">Pro trial active through {formatLongDate(business.trialEndsAt!, tz)}. You’ll return to Free automatically unless you subscribe.</p>
+          ) : business.trialEndsAt ? (
+            <p>Your Pro trial has ended. Your saved Pro settings will be available when you upgrade.</p>
+          ) : <>
+            <div><h2 className="font-bold">Try Pro for 14 days</h2>
+              <p className="text-sm text-muted">No credit card or automatic charge. Return to Free when the trial ends.</p></div>
+            <form action={startTrial}><button className="btn-primary btn-sm">Start free trial</button></form>
+          </>}
+        </section>
+      )}
       {problem && isAdmin ? (
         <p role="status" className="rounded-[12px] border border-alert/40 bg-alert/5 p-3 text-sm" data-testid="billing-admin-note">
           <span className="font-semibold">Only CalBuz admins see this:</span> {problem.replace(/\.?$/, ".")} Details in Admin → Billing.

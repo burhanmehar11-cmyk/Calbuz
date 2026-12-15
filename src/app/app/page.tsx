@@ -1,3 +1,4 @@
+import { hasPro, upgradeUrl } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -21,7 +22,7 @@ async function GettingStarted({ businessId, hasWhatsapp, totalBookings, paidBook
   businessId: string;
   hasWhatsapp: boolean;
   totalBookings: number;
-  paidBookings: number;
+  paidBookings: number | null;
 }) {
   if (totalBookings >= 10) return null;
   const [svc] = await db
@@ -33,7 +34,7 @@ async function GettingStarted({ businessId, hasWhatsapp, totalBookings, paidBook
     { done: hasWhatsapp, label: "Add your WhatsApp number", href: "/app/settings" },
     { done: true, label: "Check your hours and holidays", href: "/app/settings/hours" },
     { done: totalBookings > 0, label: "Get your first booking", href: null },
-    { done: paidBookings > 0, label: "Get your first paid booking", href: null },
+    ...(paidBookings === null ? [] : [{ done: paidBookings > 0, label: "Get your first paid booking", href: null }]),
   ];
   const doneCount = steps.filter((s) => s.done).length;
   return (
@@ -86,7 +87,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
     agendaBetween(business.id, start, end),
     pendingApprovals(business.id, now),
     bookingCounts(business.id),
-    loadTemplates(business.id),
+    loadTemplates(business),
     agendaBetween(business.id, tomorrow.start, tomorrow.end),
     pendingClaimCount(business.id),
   ]);
@@ -98,7 +99,11 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
   const lang = business.defaultLanguage;
 
   const expected = agenda.reduce(
-    (sum, a) => sum + (a.service.priceMinor - Math.min(a.booking.amountPaidMinor, a.service.priceMinor)),
+    (sum, { booking, service }) => {
+      if (booking.paymentStatus === "none") return sum;
+      const price = booking.packageSize || booking.discountedTotal ? booking.amountDueMinor : service.priceMinor;
+      return sum + Math.max(0, price - booking.amountPaidMinor);
+    },
     0,
   );
   const shareLink = messageLink("share_page", { business: business.name, link: bookingPageUrl(business) }, null, templates, lang);
@@ -160,7 +165,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
         businessId={business.id}
         hasWhatsapp={!!business.whatsappNumber}
         totalBookings={counts.total}
-        paidBookings={counts.paid}
+        paidBookings={hasPro(business) ? counts.paid : null}
       />
 
       {claims > 0 ? (
@@ -202,9 +207,9 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
           },
           {
             label: "Still to collect",
-            value: formatMoney(expected, business.currency),
-            note: isToday ? "From today's bookings" : "From this day's bookings",
-            href: null,
+            value: hasPro(business) ? formatMoney(expected, business.currency) : "Pro",
+            note: !hasPro(business) ? "Unlock payment tracking" : isToday ? "From today's bookings" : "From this day's bookings",
+            href: hasPro(business) ? null : upgradeUrl(),
             icon: Wallet,
           },
         ].map((t) => {

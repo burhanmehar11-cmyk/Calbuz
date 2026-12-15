@@ -1,8 +1,10 @@
 "use server";
 
+import { meetHosts } from "@/server/availability";
+import { hasPro, hasTeam, canOffer, STAFF_LIMIT, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { NOTICE_CHOICES } from "@/lib/booking-policy";
@@ -66,20 +68,20 @@ export async function setAttendance(bookingId: string, attendance: "unknown" | "
 export async function recordPayment(bookingId: string, kind: "deposit" | "full") {
   const { business, booking } = await ownedBooking(bookingId);
   const service = await db.query.services.findFirst({ where: eq(services.id, booking.serviceId) });
-  if (!service) return;
+  if (!service || !hasPro(business) || booking.packageRootId || booking.paymentStatus === "none") return;
   if (kind === "deposit") {
     await db
       .update(bookings)
       // A booking that asked for the full price up front is paid, not "deposit paid".
       .set({
-        paymentStatus: booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
+        paymentStatus: booking.packageSize || booking.discountedTotal || booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
         amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor),
       })
       .where(eq(bookings.id, booking.id));
   } else {
     await db
       .update(bookings)
-      .set({ paymentStatus: "paid", amountPaidMinor: Math.max(service.priceMinor, booking.amountDueMinor) })
+      .set({ paymentStatus: "paid", amountPaidMinor: booking.packageSize || booking.discountedTotal ? booking.amountDueMinor : Math.max(service.priceMinor, booking.amountDueMinor) })
       .where(eq(bookings.id, booking.id));
   }
   // Money the host received from their client: host revenue, never CalBuz revenue.
@@ -166,6 +168,7 @@ const walkInSchema = z.object({
 
 export async function createWalkIn(_: ActionState, fd: FormData): Promise<ActionState> {
   const { business } = await requireBusiness();
+  if (!hasTeam(business)) return { error: "Front desk bookings require Team." };
   const parsed = walkInSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const data = parsed.data;
@@ -214,7 +217,8 @@ const serviceSchema = z.object({
   id: z.union([z.literal(""), z.uuid()]).optional(),
   name: z.string().trim().min(2, "Please name the service.").max(80),
   description: z.string().trim().max(1000).optional(),
-  kind: z.enum(["one_on_one", "group"]),
+  kind: z.enum(["one_on_one", "group", "package"]),
+  sessionsCount: z.coerce.number().int().min(2).max(PACKAGE_LIMIT).optional(),
   durationMinutes: z.coerce.number().int().min(5, "Length must be at least 5 minutes.").max(720),
   price: z.string().optional(),
   deposit: z.string().optional(),
@@ -287,9 +291,30 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   const priceMinor = parseMoneyToMinor(d.price ?? "", business.currency);
   const depositMinor = parseMoneyToMinor(d.deposit ?? "", business.currency);
   if (priceMinor === null || depositMinor === null) return { error: "Please enter prices as numbers, like 25 or 1500." };
+  if (!canOffer(business, { ...d, depositMinor })) return { error: "Packages, deposits and Zoom require Pro." };
+  if (d.kind === "package" && (!d.sessionsCount || priceMinor <= 0 || depositMinor !== 0)) {
+    return { error: "Set the number of sessions and a total package price. Packages use a single full payment." };
+  }
+  if (d.locationKind === "google_meet") {
+    if (d.locationDetail && !/^https:\/\/meet\.google\.com\/[a-zA-Z0-9_-]+[\/?#]?\S*$/.test(d.locationDetail)) {
+      return {error:"Enter a meet.google.com link or leave location details blank for automatic Meet links."};
+    }
+    if (!d.locationDetail && !(await meetHosts(db, business)).size) {
+      return {error:"Connect Google Calendar with adding bookings enabled, or paste a Google Meet link in Location details."};
+    }
+  }
+  const recurring = fd.get("allowRecurring") === "on";
+  const couponCode = String(fd.get("couponCode") ?? "").trim().toUpperCase();
+  const couponPercent = Number(fd.get("couponPercent"));
+  if (!hasPro(business) && (recurring || couponCode)) return { error: "Weekly bookings and discount codes require Pro." };
+  if (recurring && d.kind === "package") return { error: "Packages use individual session credits." };
+  if (couponCode && (!/^[A-Z0-9_-]{3,30}$/.test(couponCode) || !Number.isInteger(couponPercent) || couponPercent < 1 || couponPercent > 99 || !priceMinor || depositMinor)) {
+    return { error: "Use a 3–30 character code, a 1–99% discount and a price without a deposit." };
+  }
   const questions = parseQuestions(d.questions);
   if (typeof questions === "string") return { error: questions };
   if (depositMinor > priceMinor) return { error: "The deposit can't be more than the price." };
+  if (!hasTeam(business) && d.followUp !== undefined) return { error: "Clinic follow-ups require Team." };
   const followUpDays = parseFollowUp(d.followUp, d.followUpCustom);
   if (typeof followUpDays === "string") return { error: followUpDays };
   const maxPerDay = d.maxPerDay ? Number(d.maxPerDay) : null;
@@ -301,6 +326,8 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     name: d.name,
     description: d.description || null,
     kind: d.kind,
+    ...(hasPro(business) ? { allowRecurring: recurring, couponCode: couponCode || null, couponPercent: couponCode ? couponPercent : null } : {}),
+    sessionsCount: d.kind === "package" ? d.sessionsCount : null,
     durationMinutes: d.durationMinutes,
     priceMinor,
     depositMinor,
@@ -318,8 +345,11 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   };
 
   const staffIds = fd.getAll("staffIds").map(String);
-  const ownStaff = await db.select({ id: staff.id }).from(staff).where(eq(staff.businessId, business.id));
-  const validStaff = staffIds.filter((id) => ownStaff.some((s) => s.id === id));
+  if (staffIds.length && !hasTeam(business)) return { error: "Staff assignments require Team." };
+  const ownStaff = hasTeam(business)
+    ? await db.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, business.id), eq(staff.active, true)))
+    : [];
+  const validStaff = [...new Set(staffIds)].filter((id) => ownStaff.some((s) => s.id === id));
 
   let serviceId: string;
   if (d.id) {
@@ -327,6 +357,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
       where: and(eq(services.id, d.id), eq(services.businessId, business.id)),
     });
     if (!existing) return { error: "Service not found." };
+    if (!canOffer(business, existing)) return { error: "Restore Pro to edit this service." };
     await db.update(services).set(values).where(eq(services.id, existing.id));
     serviceId = existing.id;
   } else {
@@ -345,7 +376,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     serviceId = row.id;
   }
 
-  await db.delete(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));
+  if (hasTeam(business)) await db.delete(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));
   if (validStaff.length > 0 && validStaff.length < ownStaff.length) {
     await db.insert(serviceStaff).values(validStaff.map((staffId) => ({ serviceId, staffId })));
   }
@@ -364,6 +395,10 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
 
 export async function toggleService(serviceId: string, active: boolean) {
   const { business } = await requireBusiness();
+  if (active) {
+    const service = await db.query.services.findFirst({ where: and(eq(services.id, serviceId), eq(services.businessId, business.id)) });
+    if (!service || !canOffer(business, service)) redirect(upgradeUrl());
+  }
   await db
     .update(services)
     .set({ active })
@@ -387,6 +422,7 @@ export async function duplicateService(serviceId: string) {
     where: and(eq(services.id, serviceId), eq(services.businessId, business.id)),
   });
   if (!original) throw new Error("Service not found");
+  if (!canOffer(business, original)) redirect(upgradeUrl());
   const taken = new Set(
     (await db.select({ slug: services.slug }).from(services).where(eq(services.businessId, business.id))).map(
       (r) => r.slug,
@@ -402,7 +438,7 @@ export async function duplicateService(serviceId: string) {
     .values({ ...rest, name: `${original.name} (copy)`.slice(0, 80), slug, sortOrder: taken.size })
     .returning();
   const staffRows = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, original.id));
-  if (staffRows.length > 0) {
+  if (hasTeam(business) && staffRows.length > 0) {
     await db.insert(serviceStaff).values(staffRows.map((r) => ({ serviceId: copy.id, staffId: r.staffId })));
   }
   redirect(`/app/services/${copy.id}`);
@@ -435,6 +471,8 @@ const profileSchema = z.object({
 
 export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionState> {
   const { business } = await requireBusiness();
+  if (!hasPro(business) && (fd.has("paymentInstructions") || fd.has("allowPayAtVisit"))) return { error: "Payments require Pro." };
+  if (!hasTeam(business) && fd.has("clinicQueueEnabled")) return { error: "Clinic queues require Team." };
   const parsed = profileSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -459,7 +497,7 @@ export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionS
       whatsappNumber,
       address: d.address || null,
       mapsUrl: d.mapsUrl || null,
-      paymentInstructions: d.paymentInstructions || null,
+      paymentInstructions: hasPro(business) ? d.paymentInstructions || null : undefined,
       defaultLanguage: d.defaultLanguage,
       country: country.code,
       timezone: d.timezone,
@@ -468,11 +506,11 @@ export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionS
       minNoticeMinutes: Math.round(d.minNoticeHours * 60),
       bookingWindowDays: d.bookingWindowDays,
       slotIncrementMinutes: d.slotIncrementMinutes,
-      allowPayAtVisit: fd.get("allowPayAtVisit") === "on",
+      allowPayAtVisit: hasPro(business) ? fd.get("allowPayAtVisit") === "on" : undefined,
       fridayBreakEnabled: fd.get("fridayBreakEnabled") === "on",
       fridayBreakStart: breakStart,
       fridayBreakEnd: breakEnd,
-      clinicQueueEnabled: fd.get("clinicQueueEnabled") === "on",
+      clinicQueueEnabled: hasTeam(business) ? fd.get("clinicQueueEnabled") === "on" : undefined,
       ...(fd.has("cancelNoticeMinutes")
         ? {
             clientCanCancel: fd.get("clientCanCancel") === "on",
@@ -581,15 +619,28 @@ export async function addStaff(_: ActionState, fd: FormData): Promise<ActionStat
   const phoneRaw = String(fd.get("phone") ?? "").trim();
   const phone = phoneRaw ? normalizePhone(phoneRaw, business.country) : null;
   if (phoneRaw && !phone) return { error: "Please enter a valid number, or leave it empty." };
-  const existing = await db.select({ id: staff.id }).from(staff).where(eq(staff.businessId, business.id));
-  await db.insert(staff).values({ businessId: business.id, name: name.slice(0, 60), phone, sortOrder: existing.length });
+  if (!hasTeam(business)) return { error: "Staff require Team." };
+  const added = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
+    const existing = await tx.select({ active: staff.active }).from(staff).where(eq(staff.businessId, business.id));
+    if (existing.filter((s) => s.active).length >= STAFF_LIMIT) return false;
+    await tx.insert(staff).values({ businessId: business.id, name: name.slice(0, 60), phone, sortOrder: existing.length });
+    return true;
+  });
+  if (!added) return { error: "Pause a staff member first. Team includes five active staff." };
   refresh();
   return { ok: `${name} added.` };
 }
 
 export async function setStaffActive(staffId: string, active: boolean) {
   const { business } = await requireBusiness();
-  await db.update(staff).set({ active }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
+  if (!hasTeam(business)) redirect(upgradeUrl("team"));
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
+    const members = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, business.id), eq(staff.active, true)));
+    if (active && members.length >= STAFF_LIMIT) return;
+    await tx.update(staff).set({ active, ...(!active ? { portalTokenHash: null, portalRole: null } : {}) }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
+  });
   refresh();
 }
 
@@ -603,6 +654,7 @@ const templateSchema = z.object({
 
 export async function saveTemplate(_: ActionState, fd: FormData): Promise<ActionState> {
   const { business } = await requireBusiness();
+  if (!hasPro(business)) return { error: "Custom messages require Pro." };
   const parsed = templateSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: "Please check the message." };
   const { key, language, body } = parsed.data;
@@ -636,6 +688,7 @@ export async function createSingleUseLink(serviceId: string, label: string) {
     where: and(eq(services.id, serviceId), eq(services.businessId, business.id)),
   });
   if (!service) throw new Error("Service not found");
+  if (!canOffer(business, service)) redirect(upgradeUrl());
   const token = randomBytes(9).toString("base64url");
   await db.insert(singleUseLinks).values({
     businessId: business.id,

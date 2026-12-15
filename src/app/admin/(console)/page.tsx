@@ -9,7 +9,7 @@ import { roleCan } from "@/lib/staff-roles";
 import { attentionQueue, growthFunnel, listEvents, overviewNumbers } from "@/server/admin/queries";
 import { requireStaff } from "@/server/staff";
 import { ActivityTable } from "./activity-table";
-import { Freshness, NotConnected, Panel, Pill, RangeChips, Stat } from "./ui";
+import { Freshness, Panel, Pill, RangeChips, Stat } from "./ui";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -59,17 +59,17 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Active MRR"
+          label="Pro trials"
           icon={TrendingUp}
-          value="—"
-          sub="Not connected: no billing provider yet"
-          href={roleCan(ctx.staff.role, "billing.view") ? "/admin/billing" : undefined}
+          value={nums.activeTrials}
+          sub="Active now"
+          href={roleCan(ctx.staff.role, "plans.edit") ? "/admin/plans?filter=trial" : undefined}
         />
         <Stat
-          label="Paid subscriptions"
+          label="Active subscriptions"
           icon={CreditCard}
-          value="—"
-          sub={`Not connected · ${nums.workspacesOnPaidPlanField} on a paid plan value`}
+          value={nums.subscribers}
+          sub="Current Paddle subscriptions"
           href={roleCan(ctx.staff.role, "billing.view") ? "/admin/billing" : undefined}
         />
         <Stat
@@ -138,8 +138,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
                 </li>
               ))}
               <li className="px-5 py-3 text-[13px] text-muted">
-                Snapshot now, not filtered by date. Paid-but-locked accounts and calendar failures appear here once billing and
-                calendar sync are connected.
+                This list shows current issues across all dates.
               </li>
             </ul>
           </Panel>
@@ -195,11 +194,11 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
               </Link>
             }
           >
-            <ActivityTable rows={latest.rows} />
+            <ActivityTable contacts={roleCan(ctx.staff.role,"customers.reveal")} rows={latest.rows} />
           </Panel>
         ) : (
-          <Panel title="Revenue">
-            <NotConnected what="Billing provider" why="Revenue numbers appear once a billing provider is chosen and connected." />
+          <Panel title="Reports">
+            <Link className="font-bold text-brand" href={`/admin/reports?${rangeQuery(range)}`}>View signup sources and daily totals →</Link>
           </Panel>
         )}
       </div>

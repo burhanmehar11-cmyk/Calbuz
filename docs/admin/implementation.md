@@ -1,5 +1,16 @@
 # Platform admin: implementation record
 
+## Current admin controls
+
+- **Plans & access** lets platform owners filter workspaces and change Free, Pro and Team access. Saving ends any active trial and records a reason in support notes. Paddle manages linked subscriptions until cancellation. Manual changes have no billing effect.
+- **Customers and Activity** show full account emails to owners and support. Signup source comes from the first valid campaign, referral tag or referring hostname observed before signup. Older records show Unknown.
+- **Shared IPs** groups successful sign-ins by address for platform owners. A match alone does not establish abuse. The daily reminders job purges expired addresses. Production trusts the Vercel proxy header. CALBUZ_TEST_IP is for local tests only.
+- **Reports** gives staff daily totals, signup sources, workspace creation and online booking counts. Each CSV export is recorded in staff audit.
+- **Settings** lets owners manage non-owner staff roles on Google-linked accounts and set the shared IP threshold and retention period. Platform owners remain controlled through ADMIN_EMAILS.
+- Run `npm run test:e2e:trial-admin` only with a disposable local seed and CALBUZ_TEST_IP=1 on the server. It changes test staff roles, network settings, trial access and logos.
+
+## Original implementation history
+
 Brief: `CalBuz-Admin-Claude.md` v1.0 (11 Dec 2026) and `CalBuz-Admin-Screens.pdf`.
 This file records what exists, what is missing, the plan, the task checklist and test evidence.
 

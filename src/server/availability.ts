@@ -1,8 +1,10 @@
+import { enabledConnections, hasTeam, STAFF_LIMIT } from "@/lib/access";
 import "server-only";
 import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
 import type { DbLike as Db } from "@/db/create";
 import {
   bookings,
+  integrationConnections,
   dateOverrides,
   holidays,
   serviceStaff,
@@ -16,11 +18,24 @@ import type { AvailabilityInput, ResourceInput } from "@/lib/availability";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 import { externalBusy } from "./integrations/sync";
 
+/** Only hosts with an active, writable Google Calendar can create Meet links. */
+export async function meetHosts(db: Db, business: Business) {
+  const connections = await db.query.integrationConnections.findMany({
+    where: eq(integrationConnections.businessId, business.id),
+    columns: { id: true, provider: true, createdAt: true, staffId: true, settings: true, status: true },
+  });
+  return new Set(enabledConnections(business, connections)
+    .filter(c => c.provider === "google_calendar" && c.status === "active" && c.settings.addEvents !== false)
+    .map(c => c.staffId));
+}
+
 /** Active staff who can perform a service (empty list = business has no staff). */
-export async function staffForService(db: Db, businessId: string, serviceId: string) {
+export async function staffForService(db: Db, business: Business, serviceId: string) {
+  if (!hasTeam(business)) return [];
+  const businessId = business.id;
   const all = await db.query.staff.findMany({
     where: and(eq(staff.businessId, businessId), eq(staff.active, true)),
-    orderBy: [asc(staff.sortOrder), asc(staff.name)],
+    orderBy: [asc(staff.sortOrder), asc(staff.name), asc(staff.id)], limit: STAFF_LIMIT,
   });
   if (all.length === 0) return [];
   const links = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));
@@ -54,7 +69,7 @@ export async function loadAvailabilityInput(
   const rangeStart = zonedToUtc(addDaysToKey(fromDate, -1), 0, tz);
   const rangeEnd = zonedToUtc(addDaysToKey(toDate, 1), 0, tz);
 
-  const allPeople = await staffForService(db, business.id, service.id);
+  const allPeople = await staffForService(db, business, service.id);
   const people = onlyStaffId ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
 
   const [hours, overrides, closed, existing, busy] = await Promise.all([
@@ -100,7 +115,7 @@ export async function loadAvailabilityInput(
           gte(bookings.endAt, rangeStart),
         ),
       ),
-    opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business.id, rangeStart, rangeEnd),
+    opts.calendarBusy === false ? Promise.resolve([]) : externalBusy(business, rangeStart, rangeEnd),
   ]);
   const ex = opts.exclude;
   // The moved booking's own calendar event shows as busy at exactly its time.
@@ -108,7 +123,7 @@ export async function loadAvailabilityInput(
     ? busy.filter((b) => !(b.start.getTime() === ex.start.getTime() && b.end.getTime() === ex.end.getTime()))
     : busy;
 
-  const resources: ResourceInput[] =
+  let resources: ResourceInput[] =
     allPeople.length === 0
       ? onlyStaffId
         ? []
@@ -118,6 +133,13 @@ export async function loadAvailabilityInput(
           hours: hours.filter((h) => h.staffId === p.id),
           overrides: overrides.filter((o) => o.staffId === p.id),
         }));
+
+  if (service.locationKind === "google_meet" && !service.locationDetail) {
+    const hosts = await meetHosts(db, business);
+    if (!hosts.has(null)) {
+      resources = resources.filter(resource => hosts.has(resource.id));
+    }
+  }
 
   return {
     business: {
@@ -141,8 +163,8 @@ export async function loadAvailabilityInput(
     businessOverrides: overrides.filter((o) => o.staffId === null),
     closedDates: closed.map((c) => c.date),
     resources,
-    bookings: existing,
-    busy: busyBlocks,
+    bookings: hasTeam(business) ? existing : existing.map((b) => ({ ...b, staffId: null })),
+    busy: hasTeam(business) ? busyBlocks : busyBlocks.filter((b) => !b.staffId),
     now,
     fromDate,
     days,

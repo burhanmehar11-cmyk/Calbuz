@@ -20,9 +20,10 @@ import { waDigits } from "@/lib/phone";
  * as a JSON line, for end-to-end tests.
  */
 
-export type TemplateKind = "queue_ticket" | "turn_alert" | "follow_up";
+export type TemplateKind = "appointment_reminder" | "queue_ticket" | "turn_alert" | "follow_up";
 
 export const TEMPLATE_DEFAULTS: Record<TemplateKind, { env: string; name: string }> = {
+  appointment_reminder: { env: "WHATSAPP_TEMPLATE_REMINDER", name: "calbuz_appointment_reminder" },
   queue_ticket: { env: "WHATSAPP_TEMPLATE_TICKET", name: "calbuz_queue_ticket" },
   turn_alert: { env: "WHATSAPP_TEMPLATE_TURN", name: "calbuz_turn_alert" },
   follow_up: { env: "WHATSAPP_TEMPLATE_FOLLOW_UP", name: "calbuz_follow_up" },

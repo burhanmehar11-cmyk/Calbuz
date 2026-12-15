@@ -1,3 +1,4 @@
+import { hasPro, upgradeUrl } from "@/lib/access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireBusiness } from "@/server/auth";
@@ -11,6 +12,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/integrations
   const provider = providerBySlug(slug);
   if (!provider) return new Response("Not found", { status: 404 });
   const { business } = await requireBusiness();
+  if (!hasPro(business) && provider.kind !== "calendar") redirect(upgradeUrl());
   if (missingSetup(provider).length) redirect(`/app/integrations?error=setup&provider=${provider.slug}`);
   const origin = appOrigin(request.url);
   const { url, pending } = startConnect(origin, provider, business.id);

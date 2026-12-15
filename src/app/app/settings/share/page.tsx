@@ -1,3 +1,5 @@
+import { hasPro } from "@/lib/access";
+import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { asc, eq } from "drizzle-orm";
@@ -57,6 +59,7 @@ async function Share() {
           Put it in your Instagram bio, WhatsApp Business profile, Google Business listing and email signature.
         </p>
       </section>
+      {hasPro(business) ? <>
       <Snippet
         title="Show booking on your website"
         hint="Paste where the booking page should appear. Works with WordPress, Wix, Squarespace and Shopify (use an HTML or Embed block)."
@@ -69,6 +72,7 @@ async function Share() {
           code={inline.replace(page, servicePage)}
         />
       ) : null}
+      </> : <PlanLock feature="Website embeds" />}
       <Snippet title="Book now button" hint="A button that opens your booking page in a new tab." code={button} />
       <Snippet title="Email signature link" hint="Add to Gmail or Outlook signatures." code={signature} />
     </div>

@@ -29,7 +29,15 @@ function targetHref(row: EventRow): string | null {
 }
 
 /** Event rows: time (UTC), action, workspace, actor, category, result, link to the record. */
-export function ActivityTable({ rows, showWorkspace = true }: { rows: EventRow[]; showWorkspace?: boolean }) {
+export function ActivityTable({
+  rows,
+  showWorkspace = true,
+  contacts = false,
+}: {
+  rows: EventRow[];
+  showWorkspace?: boolean;
+  contacts?: boolean;
+}) {
   if (rows.length === 0) return <Empty>No events recorded for this view yet.</Empty>;
   return (
     <div className="relative overflow-x-auto">
@@ -58,7 +66,9 @@ export function ActivityTable({ rows, showWorkspace = true }: { rows: EventRow[]
                 </td>
                 <td className={`${td} font-bold`}>
                   {eventLabel(e.key, e.result)}
-                  {e.reasonCode ? <span className="ml-1.5 font-mono text-[12px] font-normal text-muted">{e.reasonCode}</span> : null}
+                  {e.reasonCode ? (
+                    <span className="ml-1.5 font-mono text-[12px] font-normal text-muted">{e.reasonCode}</span>
+                  ) : null}
                 </td>
                 {showWorkspace ? (
                   <td className={td}>
@@ -71,14 +81,27 @@ export function ActivityTable({ rows, showWorkspace = true }: { rows: EventRow[]
                     )}
                   </td>
                 ) : null}
-                <td className={`${td} text-muted`}>{actorLabel(row)}</td>
+                <td className={`${td} text-muted`}>
+                  {contacts && e.actorType === "user" && row.actorEmail ? (
+                    <Link className="font-medium text-brand" href={`/admin/customers/users/${e.actorId}`}>
+                      {row.actorEmail}
+                      <span className="block text-xs text-muted">{row.signupSource ?? "Unknown source"}</span>
+                    </Link>
+                  ) : (
+                    actorLabel(row)
+                  )}
+                </td>
                 <td className={`${td} text-muted`}>{CATEGORY_LABELS[e.category] ?? e.category}</td>
                 <td className={td}>
                   <Pill tone={resultTone(e.result)}>{e.result}</Pill>
                 </td>
                 <td className={`${td} text-right`}>
                   {href ? (
-                    <Link href={href} className="text-sm font-bold text-brand" aria-label={`Open ${eventLabel(e.key)} record`}>
+                    <Link
+                      href={href}
+                      className="text-sm font-bold text-brand"
+                      aria-label={`Open ${eventLabel(e.key)} record`}
+                    >
                       Open
                     </Link>
                   ) : null}

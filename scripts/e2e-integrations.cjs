@@ -76,8 +76,8 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   const [user] = await sql`insert into users (email, name) values (${email}, 'Owner Cal') returning id`;
   const slug = `e2e-cal-${stamp}`;
   const [biz] = await sql`
-    insert into businesses (owner_id, slug, name, timezone, country, currency, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days)
-    values (${user.id}, ${slug}, 'Calendar Studio', 'UTC', 'GB', 'GBP', 0, 30, false, 30) returning id`;
+    insert into businesses (plan, owner_id, slug, name, timezone, country, currency, min_notice_minutes, slot_increment_minutes, friday_break_enabled, booking_window_days)
+    values ('business', ${user.id}, ${slug}, 'Calendar Studio', 'UTC', 'GB', 'GBP', 0, 30, false, 30) returning id`;
   for (let d = 0; d < 7; d++) await sql`insert into weekly_hours (business_id, weekday, start_minute, end_minute) values (${biz.id}, ${d}, 480, 1080)`;
   const [ana] = await sql`insert into staff (business_id, name) values (${biz.id}, 'Ana') returning id`;
   const [ben] = await sql`insert into staff (business_id, name) values (${biz.id}, 'Ben') returning id`;

@@ -1,5 +1,7 @@
 "use server";
 
+import { hasPro } from "@/lib/access";
+import { discountedPrice } from "@/lib/booking-options";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
@@ -16,10 +18,13 @@ const schema = z.object({
   business: z.string().optional(),
   service: z.string().optional(),
   link: z.string().optional(),
+  pack: z.string().min(8).max(100).optional(),
+  count: z.coerce.number().int().min(1).max(4).default(1),
+  coupon: z.string().trim().max(30).optional(),
   start: z.iso.datetime(),
   staffId: z.string().optional(),
   inviteeTimezone: z.string().optional(),
-  name: z.string().trim().min(2, "Please enter your name.").max(80),
+  name: z.string().trim().min(2, "Please enter your name.").max(80).optional(),
   phone: z.string().trim().optional(),
   email: z.union([z.literal(""), z.email("Please check your email address.")]).optional(),
   notes: z.string().trim().max(500).optional(),
@@ -30,8 +35,10 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const data = parsed.data;
 
-  const target = await resolveBookingTarget({ business: data.business, service: data.service, link: data.link });
+  if (!data.pack && !data.name) return { error: "Please enter your name." };
+  const target = await resolveBookingTarget({ business: data.business, service: data.service, link: data.link, pack: data.pack });
   if (!target) {
+    if (data.pack) return { error: "No sessions available. Return to your package to check the balance." };
     return { error: data.link ? "This link has already been used." : "This service is no longer available." };
   }
   const { business, service, link } = target;
@@ -43,8 +50,8 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     return { error: `Please enter a valid mobile number${ex ? `, like ${ex}` : ""}, or start with + and your country code.` };
   }
   const email = data.email?.toLowerCase() || null;
-  if (business.contactMode !== "email" && !phone) return { error: "Please enter your WhatsApp number." };
-  if (business.contactMode !== "whatsapp" && !email) return { error: "Please enter your email address." };
+  if (!data.pack && business.contactMode !== "email" && !phone) return { error: "Please enter your WhatsApp number." };
+  if (!data.pack && business.contactMode !== "whatsapp" && !email) return { error: "Please enter your email address." };
 
   // The service's own questions.
   const answers: Record<string, string> = {};
@@ -58,30 +65,40 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
 
   let token: string;
   try {
-    const booking = await createOnlineBooking({
+    if (fd.has("reminderConsent") && !phone) return { error: "Add your WhatsApp number for reminders." };
+    const visits = await createOnlineBooking({
+      count: data.count, coupon: data.coupon, reminderConsent: fd.get("reminderConsent") === "on",
       business,
       service,
       startIso: data.start,
       staffId: data.staffId || null,
-      client: { name: data.name, phone, email },
+      packageToken: data.pack,
+      client: { name: data.name ?? "", phone, email },
       answers: Object.keys(answers).length ? answers : undefined,
       inviteeTimezone: data.inviteeTimezone && isTimeZone(data.inviteeTimezone) ? data.inviteeTimezone : null,
       singleUseLinkId: link?.id ?? null,
       whatsappOptIn: business.clinicQueueEnabled && fd.get("whatsappOptIn") === "on",
     });
-    token = booking.manageToken;
+    token = visits[0].manageToken;
     // Sent after the response; the reminders job retries any that don't go out.
-    after(() => afterBookingSaved(booking.id));
-    if (booking.queueTicket && booking.whatsappOptIn) {
-      // Ticket message now; the turn alert is queued for later.
-      after(async () => {
-        await scheduleForConfirmed(booking.id);
-        await kickDispatch(booking.businessId, true);
-      });
-    }
+    after(async () => {
+      for (const booking of visits) {
+        await afterBookingSaved(booking.id);
+        if (booking.queueTicket && booking.whatsappOptIn) {
+          await scheduleForConfirmed(booking.id);
+          await kickDispatch(booking.businessId, true);
+        }
+      }
+    });
   } catch (err) {
     if (err instanceof BookingError) return { error: err.message, slotTaken: err.code === "slot_taken" };
     throw err;
   }
   redirect(`/b/${token}?new=1`);
+}
+
+export async function checkCoupon(slug: string, service: string, link: string | null, code: string) {
+  if (typeof code !== "string" || code.length > 30) return null;
+  const target = await resolveBookingTarget({ business: slug, service, link });
+  return target && hasPro(target.business) ? discountedPrice(target.service, code) : null;
 }

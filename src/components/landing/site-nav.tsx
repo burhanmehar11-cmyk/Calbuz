@@ -23,21 +23,21 @@ const MENUS = [
   {
     label: "Product",
     items: [
-      { icon: CalendarClock, title: "Scheduling", body: "Booking pages, hours, buffers, time zones", href: "#how" },
-      { icon: BellRing, title: "Reminders", body: "Email and WhatsApp, before every visit", href: "#how" },
-      { icon: Wallet, title: "Payments", body: "Deposits and pay at visit, any currency", href: "#features" },
-      { icon: Store, title: "Front desk", body: "Walk-ins, check-in and no-shows", href: "#features" },
-      { icon: Code2, title: "Website embed", body: "Booking on your own site", href: "#features" },
+      { icon: CalendarClock, title: "Scheduling", body: "Booking pages, hours, buffers, time zones", href: "/help/how-calbuz-works" },
+      { icon: BellRing, title: "Reminders", body: "Email and WhatsApp, before every visit", href: "/help/appointment-reminder-messages" },
+      { icon: Wallet, title: "Payments", body: "Deposits and pay at visit, any currency", href: "/#features" },
+      { icon: Store, title: "Front desk", body: "Walk-ins, check-in and no-shows", href: "/#features" },
+      { icon: Code2, title: "Website embed", body: "Booking on your own site", href: "/help/appointment-scheduling-website" },
     ],
   },
   {
     label: "Solutions",
     items: [
-      { icon: Scissors, title: "Salons and spas", body: "Staff, services and deposits", href: "#who" },
-      { icon: HeartPulse, title: "Clinics and therapy", body: "Intake questions and reminders", href: "#who" },
-      { icon: GraduationCap, title: "Tutors and teachers", body: "Classes and students abroad", href: "#who" },
-      { icon: Briefcase, title: "Coaches and consultants", body: "Paid calls and one-time links", href: "#who" },
-      { icon: Dumbbell, title: "Fitness studios", body: "Group sessions with seats", href: "#who" },
+      { icon: Scissors, title: "Salons and spas", body: "Staff, services and deposits", href: "/help/salon-booking-system" },
+      { icon: HeartPulse, title: "Clinics and therapy", body: "Intake questions and reminders", href: "/#who" },
+      { icon: GraduationCap, title: "Tutors and teachers", body: "Classes and students abroad", href: "/help/online-tutoring-schedule" },
+      { icon: Briefcase, title: "Coaches and consultants", body: "Paid calls and one-time links", href: "/#who" },
+      { icon: Dumbbell, title: "Fitness studios", body: "Group sessions with seats", href: "/#who" },
     ],
   },
 ] as const;
@@ -97,7 +97,7 @@ export function SiteNav() {
                 <div className="absolute left-1/2 top-full w-[560px] -translate-x-1/2 pt-3">
                   <div className="grid animate-pop grid-cols-2 gap-1 rounded-[20px] border border-line bg-white p-3 shadow-[0_24px_60px_rgb(14_15_23/0.16)]">
                     {m.items.map(({ icon: Icon, title, body, href }) => (
-                      <a
+                      <Link
                         key={title}
                         href={href}
                         onClick={() => setOpen(null)}
@@ -110,19 +110,21 @@ export function SiteNav() {
                           <span className="block font-semibold text-ink">{title}</span>
                           <span className="block text-sm text-muted">{body}</span>
                         </span>
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 </div>
               ) : null}
             </div>
           ))}
-          <a href="#pricing" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">
+          <Link href="/pricing" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">
             Pricing
-          </a>
-          <a href="#faq" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">
+          </Link>
+          <Link href="/help" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">Guides</Link>
+          <Link href="/blog" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">Blog</Link>
+          <Link href="/#faq" className="rounded-full px-4 py-2 text-[15px] font-semibold text-ink hover:bg-tint">
             FAQ
-          </a>
+          </Link>
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
@@ -151,15 +153,17 @@ export function SiteNav() {
             <div key={m.label} className="border-b border-line py-4">
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">{m.label}</p>
               {m.items.map(({ icon: Icon, title, href }) => (
-                <a key={title} href={href} onClick={() => setMobile(false)} className="flex items-center gap-3 py-2 font-semibold text-ink">
+                <Link key={title} href={href} onClick={() => setMobile(false)} className="flex items-center gap-3 py-2 font-semibold text-ink">
                   <Icon size={18} className="text-brand" /> {title}
-                </a>
+                </Link>
               ))}
             </div>
           ))}
-          <a href="#pricing" onClick={() => setMobile(false)} className="block border-b border-line py-4 font-semibold text-ink">
+          <Link href="/pricing" onClick={() => setMobile(false)} className="block border-b border-line py-4 font-semibold text-ink">
             Pricing
-          </a>
+          </Link>
+          <Link href="/help" onClick={() => setMobile(false)} className="block border-b border-line py-4 font-semibold text-ink">Scheduling guides</Link>
+          <Link href="/blog" onClick={() => setMobile(false)} className="block border-b border-line py-4 font-semibold text-ink">Blog</Link>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Link href="/login" className="btn-secondary">Log in</Link>
             <Link href="/signup" className="btn-primary">Get started</Link>

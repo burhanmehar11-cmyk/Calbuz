@@ -1,15 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Globe, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
+import { weeklyStarts } from "@/lib/booking-options";
 import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, dateKeyParts, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
-import { bookSlot } from "./actions";
+import { checkCoupon, bookSlot } from "./actions";
 import { rescheduleBooking } from "@/app/b/[token]/actions";
 
 export interface FlowService {
@@ -27,6 +29,10 @@ interface Props {
   businessSlug: string;
   /** Set when booking through a single-use link. */
   linkToken: string | null;
+  packageToken?: string;
+  recurring: boolean;
+  discount: boolean;
+  reminder: boolean;
   timezone: string;
   zones: string[];
   currency: string;
@@ -42,6 +48,8 @@ interface Props {
   policy?: { lines: string[]; text: string | null } | null;
   /** Moving an existing booking instead of making one. */
   reschedule?: { token: string; currentStart: string; staffId: string | null } | null;
+  initialStart?: string;
+  startsLater?: boolean;
 }
 
 const PAGE_DAYS = 14;
@@ -63,7 +71,7 @@ function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[]
 }
 
 export function BookingFlow(props: Props) {
-  const { businessSlug, linkToken, timezone: businessTz, currency, service, staff, contactMode } = props;
+  const { businessSlug, linkToken, packageToken, timezone: businessTz, currency, service, staff, contactMode } = props;
   // Times show in the visitor's own zone once the browser tells us; the server renders the business zone.
   const [viewTz, setViewTz] = useState(businessTz);
   const [hour12, setHour12] = useState(true);
@@ -74,9 +82,13 @@ export function BookingFlow(props: Props) {
   const [selectedDate, setSelectedDate] = useState<string | null>(
     () => props.initialDays.find((d) => d.slots.length > 0)?.date ?? null,
   );
-  const [selectedStart, setSelectedStart] = useState<string | null>(null);
-  const [step, setStep] = useState<"time" | "details">("time");
-  const [bookState, bookAction] = useActionState(bookSlot, undefined);
+  const [selectedStart, setSelectedStart] = useState<string | null>(props.initialStart ?? null);
+  const [step, setStep] = useState<"time" | "details">(props.initialStart ? "details" : "time");
+  const [coupon, setCoupon] = useState("");
+  const [quote, setQuote] = useState<{code:string; price:number|null}>();
+  const [visits, setVisits] = useState(1);
+  const discount = coupon && quote?.code === coupon ? quote.price : undefined;
+  const [bookState, action] = useActionState(bookSlot, undefined);
   const [moveState, moveAction] = useActionState(rescheduleBooking, undefined);
   const state = moving ? moveState : bookState;
 
@@ -96,9 +108,11 @@ export function BookingFlow(props: Props) {
         const q = new URLSearchParams(
           moving
             ? { reschedule: moving.token, days: String(PAGE_DAYS) }
-            : linkToken
-              ? { link: linkToken, days: String(PAGE_DAYS) }
-              : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
+            : packageToken
+              ? { pack: packageToken, days: String(PAGE_DAYS) }
+              : linkToken
+                ? { link: linkToken, days: String(PAGE_DAYS) }
+                : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
         );
         if (from) q.set("from", from);
         if (staff) q.set("staff", staff);
@@ -114,7 +128,7 @@ export function BookingFlow(props: Props) {
         setLoading(false);
       }
     },
-    [businessSlug, linkToken, service.slug, viewTz, businessTz, moving],
+    [businessSlug, linkToken, packageToken, service.slug, viewTz, businessTz, moving],
   );
 
   // A slot was taken while the client typed: refresh times and go back.
@@ -194,6 +208,7 @@ export function BookingFlow(props: Props) {
 
   if (step === "details" && selectedStart) {
     const start = new Date(selectedStart);
+    const dates = weeklyStarts(start, visits, businessTz);
     return (
       <div>
         <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
@@ -211,7 +226,7 @@ export function BookingFlow(props: Props) {
           </p>
         </div>
 
-        <form action={bookAction} className="mt-5 space-y-4">
+        <form action={action} className="mt-5 space-y-4">
           <FormError message={state?.error} />
           {linkToken ? (
             <input type="hidden" name="link" value={linkToken} />
@@ -224,6 +239,12 @@ export function BookingFlow(props: Props) {
           <input type="hidden" name="inviteeTimezone" value={viewTz} />
           <input type="hidden" name="start" value={selectedStart} />
           <input type="hidden" name="staffId" value={staffId} />
+          {packageToken ? (
+            <>
+              <input type="hidden" name="pack" value={packageToken} />
+              <p className="rounded-xl bg-tint p-4 text-sm">This booking will use one session from your package. No additional payment is needed.</p>
+            </>
+          ) : <>
           <div>
             <label className="label" htmlFor="name">Your name</label>
             <input className="field" id="name" name="name" autoComplete="name" required />
@@ -239,6 +260,7 @@ export function BookingFlow(props: Props) {
               <EmailField required={contactMode === "both"} />
             </>
           )}
+          </>}
           {service.questions.map((q) => (
             <QuestionField key={q.id} question={q} />
           ))}
@@ -261,15 +283,38 @@ export function BookingFlow(props: Props) {
             <textarea className="field min-h-20" id="notes" name="notes" maxLength={500} />
           </div>
 
+          {props.reminder && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderConsent" className="size-5 accent-brand" /> Send a WhatsApp reminder for each visit. Reply STOP to opt out.</label>}
+          {props.recurring && <label className="label">Repeat weekly
+            <select className="field" name="count" value={visits} onChange={(e) => setVisits(Number(e.target.value))}>
+              {[1,2,3,4].map((n) => <option key={n} value={n}>{n === 1 ? "Just this visit" : `${n} visits · weekly`}</option>)}
+            </select>
+            {visits > 1 && <span className="hint">Same time each week in {businessTz}. Each visit is billed separately. All dates must be available.</span>}
+          </label>}
+          {visits > 1 && (dates ? (
+            <ol className="rounded-xl bg-tint p-3 text-sm" aria-label="Your visit dates">
+              {dates.map(date => (
+                <li key={date.toISOString()}>{formatDateKey(dateKeyInZone(date, viewTz))} · {time(date.toISOString())} {zoneLabel(date, viewTz)}</li>
+              ))}
+            </ol>
+          ) : <p role="alert" className="text-alert">The clock changes during this series. Choose another time or fewer visits.</p>)}
+          {props.discount && <div>
+            <label className="label" htmlFor="coupon">Discount code</label>
+            <div className="flex gap-2">
+              <input className="field" id="coupon" name="coupon" maxLength={30} value={coupon} onChange={(e) => setCoupon(e.target.value.trim())} />
+              <button type="button" className="btn-secondary" disabled={!coupon} onClick={async () => setQuote({code: coupon, price: await checkCoupon(businessSlug,service.slug,linkToken,coupon)})}>Apply</button>
+            </div>
+            {discount === null && <p role="alert" className="text-alert">Invalid discount code</p>}
+            {discount && <p role="status" className="text-success">Discount applied</p>}
+          </div>}
           {service.priceMinor > 0 ? (
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
               <div className="flex justify-between">
-                <span>Price</span>
-                <span className="font-semibold">{formatMoney(service.priceMinor, currency)}</span>
+                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : "Price"}</span>
+                <span className="font-semibold">{formatMoney((discount ?? service.priceMinor) * visits, currency)}</span>
               </div>
               {dueNow > 0 ? (
                 <p className="mt-2 text-sm text-muted">
-                  A {formatMoney(dueNow, currency)} deposit holds your booking. Payment details are on the next page.
+                  A {formatMoney(dueNow, currency)} deposit is due {visits > 1 ? "for each visit" : "for this booking"}. Payment details are on the next page.
                 </p>
               ) : props.allowPayAtVisit ? (
                 <p className="mt-2 text-sm text-muted">Pay at your visit.</p>
@@ -278,9 +323,9 @@ export function BookingFlow(props: Props) {
           ) : null}
 
           {policyBox}
-          <SubmitButton pendingText="Booking…">
+          {dates && <SubmitButton pendingText="Booking…">
             {service.requiresApproval ? "Request booking" : "Confirm booking"}
-          </SubmitButton>
+          </SubmitButton>}
           {service.requiresApproval ? (
             <p className="text-center text-sm text-muted">The business confirms each request and lets you know.</p>
           ) : null}
@@ -316,6 +361,11 @@ export function BookingFlow(props: Props) {
       ) : null}
 
       <h2 className="mb-3 text-2xl font-bold tracking-[-0.03em]">{moving ? "Pick a new time." : "Pick a time."}</h2>
+      {props.startsLater && (
+        <Link href={`/${businessSlug}/${service.slug}`} className="btn-ghost btn-sm -ml-3 mb-2">
+          <ArrowLeft size={16} /> See dates from today
+        </Link>
+      )}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="listbox" aria-label="Dates">
         {shownDays.map((d) => {
           const parts = dateKeyParts(d.date);

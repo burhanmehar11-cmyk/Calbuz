@@ -1,3 +1,4 @@
+import { hasPro, upgradeUrl } from "@/lib/access";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -15,6 +16,7 @@ import { createAccount, onboardingLink, stripeMissingSetup } from "@/server/paym
  */
 export async function GET(request: Request) {
   const { user, business } = await requireBusiness();
+  if (!hasPro(business)) redirect(upgradeUrl());
   if (stripeMissingSetup().length) redirect("/app/integrations?error=setup&provider=stripe");
   const origin = appOrigin(request.url);
   let destination: string;

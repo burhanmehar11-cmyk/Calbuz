@@ -50,7 +50,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
     );
   }
 
-  const people = await staffForService(db, business.id, service.id);
+  const people = await staffForService(db, business, service.id);
   // Start with the same person if they still take this service.
   const sameStaff = booking.staffId && people.some((p) => p.id === booking.staffId) ? booking.staffId : null;
   const input = await loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now, sameStaff, {
@@ -89,6 +89,9 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
           initialDays={toPublicDays(computeAvailability(input))}
           policy={policyForClients(business)}
           reschedule={{ token, currentStart: booking.startAt.toISOString(), staffId: sameStaff }}
+          recurring={false}
+          discount={false}
+          reminder={false}
         />
       </div>
     </>

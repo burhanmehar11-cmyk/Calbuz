@@ -1,8 +1,9 @@
+import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
 import "server-only";
 import { recordEventSafe } from "./activity";
-import { and, eq, isNull, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import type { Tx } from "@/db/create";
+import type { DbLike, Tx } from "@/db/create";
 import {
   bookings,
   clients,
@@ -12,6 +13,8 @@ import {
   type Business,
   type Service,
 } from "@/db/schema";
+import { randomUUID } from "node:crypto";
+import { discountedPrice, rotateAfter, weeklyStarts } from "@/lib/booking-options";
 import { pickResourceForSlot } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
@@ -59,9 +62,15 @@ export interface NewBookingClient {
   email?: string | null;
 }
 
+function fixedMeet(service: Service) {
+  return service.locationKind === "google_meet" && service.locationDetail?.startsWith("https://meet.google.com/")
+    ? { meetingUrl: service.locationDetail, meetingProvider: "google_meet" }
+    : {};
+}
+
 /** How much the client owes and in what state, before any payment. */
 export function initialPayment(service: Service, business: Business) {
-  if (service.priceMinor === 0) return { paymentStatus: "none" as const, amountDueMinor: 0 };
+  if (!hasPro(business) || service.priceMinor === 0) return { paymentStatus: "none" as const, amountDueMinor: 0 };
   if (service.depositMinor > 0) {
     return { paymentStatus: "due" as const, amountDueMinor: service.depositMinor };
   }
@@ -117,6 +126,22 @@ async function nextCode(tx: Tx, businessId: string) {
   return (row?.value ?? 1000) + 1;
 }
 
+/** The first booking holds the purchase. Pending and missed sessions also consume credit. */
+export async function packageBalance(conn: DbLike, root: Booking) {
+  const sessions = await conn.query.bookings.findMany({
+    where: and(
+      eq(bookings.businessId, root.businessId),
+      or(eq(bookings.id, root.id), eq(bookings.packageRootId, root.id)),
+      ne(bookings.status, "cancelled"),
+    ),
+    columns: { startAt: true, manageToken: true, status: true },
+    orderBy: (b, { asc }) => asc(b.startAt),
+  });
+  const remaining = Math.max(0, (root.packageSize ?? 0) - sessions.length);
+  const paid = root.paymentStatus === "paid" && root.amountPaidMinor >= root.amountDueMinor;
+  return { sessions, remaining, paid, canBook: paid && root.status !== "pending_approval" && remaining > 0 };
+}
+
 /** A client books online. Re-checks the slot inside the lock. */
 export async function createOnlineBooking(args: {
   business: Business;
@@ -128,12 +153,37 @@ export async function createOnlineBooking(args: {
   inviteeTimezone?: string | null;
   /** Books through a single-use link; it is spent with this booking. */
   singleUseLinkId?: string | null;
+  packageToken?: string;
+  count: number;
+  coupon?: string;
+  reminderConsent: boolean;
   /** Clinic queue: the patient ticked "send me WhatsApp updates". */
   whatsappOptIn?: boolean;
-}): Promise<Booking> {
+}): Promise<Booking[]> {
   const { business, service } = args;
+  if (!Number.isInteger(args.count) || args.count < 1 || args.count > 4 ||
+      (args.count > 1 && (!hasPro(business) || !service.allowRecurring || args.packageToken || args.singleUseLinkId || service.kind === "package"))) {
+    throw new BookingError("invalid", "Weekly appointments are unavailable for this link.");
+  }
+  const total = args.coupon && hasPro(business) && !args.packageToken ? discountedPrice(service, args.coupon) : null;
+  if (args.coupon && total === null) throw new BookingError("invalid", "That discount code is unavailable.");
+  const starts = weeklyStarts(new Date(args.startIso), args.count, business.timezone);
+  if (!starts) throw new BookingError("invalid", "The clock changes at this time. Please choose another time.");
+  const seriesId = starts.length > 1 ? randomUUID() : null;
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
+    // Recount under the same lock as slot selection, even if two different times were requested.
+    let root: Booking | undefined;
+    if (args.packageToken) {
+      root = await tx.query.bookings.findFirst({
+        where: and(eq(bookings.manageToken, args.packageToken), eq(bookings.businessId, business.id), eq(bookings.serviceId, service.id)),
+      });
+      if (args.singleUseLinkId || !root?.packageSize || !(await packageBalance(tx, root)).canBook) {
+        throw new BookingError("invalid", "No paid sessions are available. Check your package.");
+      }
+    } else if (!canOffer(business, service) || (service.kind === "package" && !service.sessionsCount)) {
+      throw new BookingError("invalid", "This service is unavailable.");
+    }
     if (args.singleUseLinkId) {
       const link = await tx.query.singleUseLinks.findFirst({
         where: and(eq(singleUseLinks.id, args.singleUseLinkId), isNull(singleUseLinks.usedAt)),
@@ -141,52 +191,69 @@ export async function createOnlineBooking(args: {
       if (!link) throw new BookingError("invalid", "This link has already been used.");
     }
     const now = new Date();
-    const start = new Date(args.startIso);
-    const input = await loadAvailabilityInput(
-      tx,
-      business,
-      service,
-      dateKeyInZone(start, business.timezone),
-      1,
-      now,
-    );
-    const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);
-    if (!pick.ok) throw new BookingError("slot_taken", "Someone just took that time. Please choose another.");
+    const clientId = root?.clientId ?? (await upsertClient(tx, business.id, args.client)).id;
+    const visits: Booking[] = [];
+    for (const start of starts) {
+      const input = await loadAvailabilityInput(
+        tx,
+        business,
+        service,
+        dateKeyInZone(start, business.timezone),
+        1,
+        now,
+      );
+      const rotation = business.roundRobin && !args.staffId && input.resources.length > 1;
+      if (rotation) {
+        const last = await tx.query.bookings.findFirst({
+          where: and(eq(bookings.businessId, business.id), eq(bookings.serviceId, service.id), eq(bookings.source, "online")),
+          orderBy: desc(bookings.code), columns: { staffId: true },
+        });
+        input.resources = rotateAfter(input.resources, last?.staffId ?? null);
+      }
+      const pick = pickResourceForSlot(input, start.toISOString(), args.staffId ?? null, rotation);
+      if (!pick.ok) throw new BookingError("slot_taken", seriesId ? `The visit on ${dateKeyInZone(start, business.timezone)} is unavailable. No visits were booked.` : "Someone just took that time. Please choose another.");
 
-    const client = await upsertClient(tx, business.id, args.client);
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        businessId: business.id,
-        serviceId: service.id,
-        staffId: pick.resourceId,
-        clientId: client.id,
-        code: await nextCode(tx, business.id),
-        manageToken: randomToken(),
-        startAt: start,
-        endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
-        status: service.requiresApproval ? "pending_approval" : "confirmed",
-        source: "online",
-        answers: args.answers ?? null,
-        inviteeTimezone: args.inviteeTimezone ?? null,
-        whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
-        ...initialPayment(service, business),
-      })
-      .returning();
+      const [booking] = await tx
+        .insert(bookings)
+        .values({
+          businessId: business.id,
+          serviceId: service.id,
+          ...fixedMeet(service),
+          staffId: pick.resourceId,
+          clientId, seriesId, discountedTotal: total,
+          reminderConsent: args.reminderConsent && !!args.client.phone && business.automaticReminders,
+          packageRootId: root?.id,
+          packageSize: !root && service.kind === "package" ? service.sessionsCount : null,
+          code: await nextCode(tx, business.id),
+          manageToken: randomToken(),
+          startAt: start,
+          endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
+          status: service.requiresApproval ? "pending_approval" : "confirmed",
+          source: "online",
+          answers: args.answers ?? null,
+          inviteeTimezone: args.inviteeTimezone ?? null,
+          whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
+          ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total ? { ...service, priceMinor: total } : service, business)),
+        })
+        .returning();
+      visits.push(await issueTicket(tx, booking, business, service));
+    }
     if (args.singleUseLinkId) {
       await tx
         .update(singleUseLinks)
-        .set({ usedAt: new Date(), bookingId: booking.id })
+        .set({ usedAt: new Date(), bookingId: visits[0].id })
         .where(eq(singleUseLinks.id, args.singleUseLinkId));
     }
-    return issueTicket(tx, booking, business, service);
+    return visits;
   });
-  await recordBookingEvent(created, "booking.created", { type: "client", id: created.clientId }, {
-    service_kind: service.kind,
-    one_time_link: !!args.singleUseLinkId,
-    needs_approval: service.requiresApproval,
-  });
-  if (created.queueTicket) await recordQueueEvent(created, "queue.ticket_issued", null, { ticket: created.queueTicket, source: "online" });
+  for (const visit of created) {
+    await recordBookingEvent(visit, "booking.created", { type: "client", id: visit.clientId }, {
+      service_kind: service.kind,
+      one_time_link: !!args.singleUseLinkId,
+      needs_approval: service.requiresApproval,
+    });
+    if (visit.queueTicket) await recordQueueEvent(visit, "queue.ticket_issued", null, { ticket: visit.queueTicket, source: "online" });
+  }
   return created;
 }
 
@@ -206,10 +273,12 @@ export async function createFrontDeskBooking(args: {
   whatsappOptIn?: boolean;
 }): Promise<Booking> {
   const { business, service, start } = args;
+  if (!hasTeam(business)) throw new BookingError("invalid", "Front desk bookings require Team.");
   const end = new Date(start.getTime() + service.durationMinutes * 60_000);
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
-    const people = await staffForService(tx, business.id, service.id);
+    const people = await staffForService(tx, business, service.id);
+    if (args.staffId && !people.some((p) => p.id === args.staffId)) throw new BookingError("invalid", "Choose a staff member who offers this service.");
     const candidates: (string | null)[] = args.staffId
       ? [args.staffId]
       : people.length > 0
@@ -257,6 +326,8 @@ export async function createFrontDeskBooking(args: {
         businessId: business.id,
         serviceId: service.id,
         staffId: free,
+        ...fixedMeet(service),
+        packageSize: service.kind === "package" ? service.sessionsCount : null,
         clientId: client.id,
         code: await nextCode(tx, business.id),
         manageToken: randomToken(),
@@ -310,7 +381,7 @@ async function withRelations(booking: Booking) {
       : Promise.resolve(null),
   ]);
   if (!business || !service || !client) return null;
-  return { booking, business, service, client, staff: staffMember ?? null };
+  return { booking, business: effectiveBusiness(business), service, client, staff: staffMember ?? null };
 }
 
 export type ClientChangeResult = { ok: true; booking: Booking } | { ok: false; error: string; slotTaken?: boolean };
@@ -330,9 +401,16 @@ export async function cancelByClient(token: string, reason?: string | null, now 
     const [row] = await tx
       .update(bookings)
       .set({ status: "cancelled", cancelledAt: now, cancelReason: cleanReason(reason) })
-      .where(and(eq(bookings.id, booking.id), ne(bookings.status, "cancelled")))
+      .where(
+        and(
+          eq(bookings.id, booking.id),
+          ne(bookings.status, "cancelled"),
+          // A package or series session can be cancelled only before it happens and before it's marked.
+          or(and(isNull(bookings.packageSize), isNull(bookings.packageRootId)), and(gt(bookings.startAt, now), eq(bookings.attendance, "unknown"))),
+        ),
+      )
       .returning();
-    return row ? { ok: true, booking: row } : { ok: false, error: "This booking is cancelled." };
+    return row ? { ok: true, booking: row } : { ok: false, error: `This booking can’t be cancelled online. Please contact ${business.name}.` };
   });
   if (result.ok) {
     const row = result.booking;
