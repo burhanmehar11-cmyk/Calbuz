@@ -41,6 +41,7 @@ MICROSOFT_CLIENT_SECRET=     # the secret's Value (not its ID)
 # Zoom
 ZOOM_CLIENT_ID=
 ZOOM_CLIENT_SECRET=
+ZOOM_WEBHOOK_SECRET_TOKEN=   # Zoom app → Features → Access → Secret Token
 ```
 
 `APP_URL` must be the public address, for example `https://calbuz.vercel.app`. Each redirect URI below is built from it. The **Connect** button for a provider stays hidden until that provider's settings are present. Its card says which variable is missing, and **Admin → Health** lists the providers that aren't set up.
@@ -89,7 +90,13 @@ ZOOM_CLIENT_SECRET=
    - `meeting:write:meeting` (create meetings)
    - `meeting:delete:meeting` (delete meetings on cancellation)
    - `user:read:user` (shows which account is connected)
-5. Until the app is published on the Marketplace, only users in your own Zoom account can connect it. To let any business connect, submit the app for review. Zoom also asks published apps for a deauthorization endpoint; tell me before you submit and I'll add it.
+5. Removal (deauthorization) endpoint, which Zoom requires for published apps:
+   - In the Zoom app, open **Features → Access** and copy the **Secret Token** into `ZOOM_WEBHOOK_SECRET_TOKEN` in Vercel, then redeploy.
+   - Open **Features → General Features → Event Subscriptions**, add a subscription, and set the endpoint URL to
+     `https://www.calbuz.com/api/zoom/events` (your `APP_URL` + `/api/zoom/events`).
+   - Add the event **App Deauthorized** (under "App"), click **Validate**, and save.
+   - When someone removes CalBuz from their Zoom account, CalBuz deletes their Zoom connection and its tokens straight away. Bookings already made keep their meeting links.
+6. Until the app is published on the Marketplace, only users in your own Zoom account can connect it. Submit it for review to let any business connect.
 
 ## Testing without real accounts
 
