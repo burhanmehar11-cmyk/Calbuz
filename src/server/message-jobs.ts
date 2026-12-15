@@ -20,7 +20,8 @@ import { dateKeyInZone, formatDate, formatTime } from "@/lib/time";
 import { recordEventSafe } from "./activity";
 import { recordBookingEvent } from "./bookings";
 import { loadLine, loadQueueRow, resourceKeyOf } from "./queue";
-import { senderStatus, sendTemplate, type TemplateMessage } from "./whatsapp";
+import { senderStatus, sendTemplate, templateName, type TemplateMessage } from "./whatsapp";
+import { businessSender, type OwnSender } from "./whatsapp-connect";
 
 /**
  * WhatsApp automation for the clinic queue, on a persistent job table.
@@ -253,6 +254,7 @@ export async function dispatchDueJobs(opts: { now?: Date; businessId?: string; l
     .orderBy(messageJobs.dueAt)
     .limit(opts.limit ?? 100);
 
+  const owners = new Map<string, OwnSender | null>();
   for (const candidate of due) {
     const [job] = await db
       .update(messageJobs)
@@ -289,14 +291,20 @@ export async function dispatchDueJobs(opts: { now?: Date; businessId?: string; l
       result.skipped++;
       continue;
     }
-    if (senderStatus().mode === "missing") {
+    // The business's own connected number sends when there is one; else the platform's.
+    if (!owners.has(job.businessId)) owners.set(job.businessId, await businessSender(job.businessId));
+    // A template still in Meta's review can't be sent from the business's number yet.
+    const ownAccount = owners.get(job.businessId) ?? null;
+    const own = ownAccount?.approved.has(templateName(outcome.send.kind)) ? ownAccount : null;
+    if (!own && senderStatus().mode === "missing") {
       // Nothing to send with yet: leave it queued and say so on the dashboards.
       await release({ status: "pending", attempts: job.attempts - 1, reason: "sender_not_configured" });
       result.setupRequired = true;
-      break;
+      continue;
     }
 
-    const metered = job.kind === "appointment_reminder";
+    // Reminder credits pay for the platform number; Meta bills a business's own number directly.
+    const metered = job.kind === "appointment_reminder" && !own;
     if (metered) {
       const [reserved] = await db.update(businesses).set({ reminderCredits: sql`${businesses.reminderCredits} - 1` })
         .where(and(eq(businesses.id, job.businessId), sql`${businesses.reminderCredits} > 0`)).returning({ id: businesses.id });
@@ -306,7 +314,7 @@ export async function dispatchDueJobs(opts: { now?: Date; businessId?: string; l
         continue;
       }
     }
-    const sent = await sendTemplate(outcome.send);
+    const sent = await sendTemplate(outcome.send, own);
     if (metered && !sent.ok) await db.update(businesses).set({ reminderCredits: sql`${businesses.reminderCredits} + 1` }).where(eq(businesses.id, job.businessId));
     if (sent.ok) {
       await release({ status: "sent", sentAt: now, provider: sent.provider, providerMessageId: sent.id, reason: null });

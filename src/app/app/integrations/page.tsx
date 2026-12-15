@@ -19,6 +19,9 @@ import { paypalMissingSetup } from "@/server/payments";
 import { PlanLock } from "@/components/plan-lock";
 import { disconnect, removePaymentMethod } from "./actions";
 import { AddPaymentMethod } from "./payment-methods";
+import { signupSetup } from "@/server/whatsapp-connect";
+import { WhatsAppConnect } from "./whatsapp-connect";
+import { refreshWhatsApp } from "./actions";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -34,6 +37,8 @@ type App = {
   provider?: OAuthProvider;
   /** Connected through Stripe's onboarding. */
   stripe?: boolean;
+  /** The business's own number, connected with Meta's Embedded Signup. */
+  whatsappOwn?: boolean;
   /** Why it can't be used, shown under the description. */
   note?: string;
 };
@@ -61,7 +66,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
     if (mine.length) return "on";
     return missingSetup(PROVIDERS[p]).length ? "unavailable" : "setup";
   };
-  const names: Record<string, string> = { stripe: "Stripe" };
+  const names: Record<string, string> = { stripe: "Stripe", whatsapp: "WhatsApp Business" };
   for (const p of Object.values(PROVIDERS)) names[p.slug] = p.name;
   const flashSlug = [sp.connected, sp.provider, sp.pending].find((v): v is string => typeof v === "string" && v in names);
   const flashProvider = flashSlug ? { name: names[flashSlug] } : undefined;
@@ -75,6 +80,9 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
     : stripeMissingSetup().length
       ? "coming"
       : "setup";
+  const waConn = conns.find((c) => c.provider === "whatsapp");
+  const waSetup = signupSetup();
+  const waStatus: App["status"] = waConn ? (waConn.status === "active" ? "on" : "broken") : waSetup.missing.length ? "unavailable" : "setup";
   const paypalCurrencyOk = PAYPAL_CURRENCIES.has(business.currency.toUpperCase());
   // Checkout inside CalBuz needs platform keys; until they're set the cards say "Coming soon".
   const paypalComing = paypalMissingSetup().length > 0 && !conns.some((c) => c.provider === "paypal");
@@ -92,6 +100,15 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
           status: business.whatsappNumber ? "on" : "setup",
           href: "/app/settings",
           action: business.whatsappNumber ? "Settings" : "Add your number",
+        },
+        {
+          name: "WhatsApp Business app",
+          body: "Automatic queue tickets, turn alerts, follow-ups and reminders sent from your own number. Connect by scanning a QR code with the WhatsApp Business app. You keep chatting in the app as usual.",
+          icon: "whatsapp",
+          tint: "bg-whatsapp/15 text-[#128C4A]",
+          status: hasPro(business) ? waStatus : "unavailable",
+          whatsappOwn: hasPro(business),
+          note: hasPro(business) ? undefined : "Available on Pro and Team.",
         },
         {
           name: "Email",
@@ -225,7 +242,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                   ) : a.status === "broken" ? (
                     <span className="badge bg-alert/10 text-alert">Needs attention</span>
                   ) : a.status === "setup" ? (
-                    <span className="badge bg-accent/20 text-ink">{a.provider ? "Not connected" : "Needs setup"}</span>
+                    <span className="badge bg-accent/20 text-ink">{a.provider || a.whatsappOwn ? "Not connected" : "Needs setup"}</span>
                   ) : a.status === "pending" ? (
                     <span className="badge bg-accent/20 text-ink">Finish setup</span>
                   ) : a.status === "unavailable" ? (
@@ -247,6 +264,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
                 ) : null}
                 {a.provider ? <ProviderControls limited={limited} provider={a.provider} conns={conns} team={team} /> : null}
                 {a.stripe ? <StripeControls conn={stripeConn} /> : null}
+                {a.whatsappOwn ? <WhatsAppControls conn={waConn} setup={waSetup} /> : null}
               </li>
             ))}
           </ul>
@@ -366,6 +384,61 @@ function ProviderControls({
           {mine.length ? `Connect another ${p.name}` : `Connect ${p.name}`}
         </a>
       ) : null}
+    </div>
+  );
+}
+
+function WhatsAppControls({
+  conn,
+  setup,
+}: {
+  conn: Awaited<ReturnType<typeof connectionsFor>>[number] | undefined;
+  setup: ReturnType<typeof signupSetup>;
+}) {
+  const connect = (label: string) => (
+    <WhatsAppConnect appId={setup.appId} configId={setup.configId} version={setup.version} mock={setup.mock} label={label} />
+  );
+  if (!conn) {
+    return setup.missing.length ? (
+      <p className="mt-3 text-xs text-muted">This connection is not configured yet.</p>
+    ) : (
+      <>
+        {connect("Connect WhatsApp")}
+        <p className="mt-2 text-xs text-muted">
+          Needs WhatsApp Business app 2.24.17 or later. Meta charges its own per-message fees to your WhatsApp account.
+        </p>
+      </>
+    );
+  }
+  const templates = Object.entries(conn.settings.templates ?? {});
+  const approved = templates.filter(([, s]) => s === "APPROVED" || s === "EXISTS").length;
+  return (
+    <div className="mt-4 space-y-3 text-sm" data-testid="wa-own">
+      <p className="font-semibold text-ink">{conn.accountLabel}</p>
+      {conn.status !== "active" ? (
+        <>
+          <p className="text-alert">Disconnected in WhatsApp. Messages go from CalBuz&apos;s number until you reconnect.</p>
+          {setup.missing.length ? null : connect("Reconnect WhatsApp")}
+        </>
+      ) : (
+        <p className="text-muted">
+          {conn.settings.onBizApp ? "Linked to your WhatsApp Business app. " : ""}
+          Templates approved: {approved} of {templates.length}.
+          {approved < templates.length ? " Messages start once Meta approves them, usually within minutes." : ""}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {conn.status === "active" && approved < templates.length ? (
+          <form action={refreshWhatsApp}>
+            <button className="btn-secondary btn-sm">Check approval</button>
+          </form>
+        ) : null}
+        <form action={disconnect.bind(null, conn.id)}>
+          <ConfirmButton message="Disconnect your WhatsApp number? Automatic messages go from CalBuz's number again." className="btn-ghost btn-sm text-muted hover:text-alert">
+            Disconnect
+          </ConfirmButton>
+        </form>
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { hasPro } from "@/lib/access";
 import { requireBusiness } from "@/server/auth";
 import { PlanLock } from "@/components/plan-lock";
 import { senderStatus } from "@/server/whatsapp";
+import { businessSender } from "@/server/whatsapp-connect";
 import { ToolForm } from "./form";
 import { COLORS } from "./colors";
 
@@ -27,7 +28,7 @@ async function Tools() {
         {b.customDomain && <ToolForm tool="remove-domain" label="Remove domain" />}
       </div>
     );
-  const ready = senderStatus().mode !== "missing" && b.reminderCredits > 0;
+  const ready = !!(await businessSender(b.id)) || (senderStatus().mode !== "missing" && b.reminderCredits > 0);
   return (
     <div className="space-y-5 [&_h2]:font-bold [&_p]:text-sm [&_p]:text-muted">
       <section className="card space-y-3 p-5">
@@ -113,7 +114,7 @@ async function Tools() {
           One credit per sent reminder. Only clients who opt in receive a message, usually a day before the visit.{" "}
           {b.reminderCredits} credits remaining.
         </p>
-        {!ready && <p>Contact support for sender setup and credits. Manual WhatsApp links stay free.</p>}
+        {!ready && <p>Connect your WhatsApp Business number in Integrations, or contact support for credits. Manual WhatsApp links stay free.</p>}
         <ToolForm tool="reminders">
           <label className="flex gap-2">
             <input

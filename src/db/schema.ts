@@ -695,6 +695,7 @@ export const integrationProviderEnum = pgEnum("integration_provider", [
   "zoom",
   "stripe",
   "paypal",
+  "whatsapp",
 ]);
 
 /**
@@ -738,6 +739,14 @@ export interface IntegrationSettings {
   checkConflicts?: boolean;
   /** Calendars: confirmed bookings are added as events (default on). */
   addEvents?: boolean;
+  /** WhatsApp: the business's Messaging account (WABA); external_account_id is the phone number id. */
+  wabaId?: string;
+  /** WhatsApp: the number as Meta displays it, e.g. "+92 300 1234567". */
+  displayPhone?: string;
+  /** WhatsApp: the number also stays in the WhatsApp Business app (coexistence). */
+  onBizApp?: boolean;
+  /** WhatsApp: CalBuz template name → review status on the business's account. */
+  templates?: Record<string, string>;
 }
 
 export const pollStatusEnum = pgEnum("poll_status", ["open", "booked", "closed"]);

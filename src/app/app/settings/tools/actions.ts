@@ -10,6 +10,7 @@ import { sha256, randomToken } from "@/lib/password";
 import { requireBusiness } from "@/server/auth";
 import { seal, sealingConfigured } from "@/server/integrations/seal";
 import { senderStatus } from "@/server/whatsapp";
+import { businessSender } from "@/server/whatsapp-connect";
 import { webhookTarget } from "@/server/automation";
 import { COLORS } from "./colors";
 import { normalizeGaId } from "@/lib/after-booking";
@@ -37,8 +38,8 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
       break;
     }
     case "reminders": {
-      if (fd.has("enabled") && (senderStatus().mode === "missing" || business.reminderCredits < 1))
-        return { error: "A configured sender and reminder credits are needed." };
+      if (fd.has("enabled") && !(await businessSender(business.id)) && (senderStatus().mode === "missing" || business.reminderCredits < 1))
+        return { error: "Connect your WhatsApp number in Integrations, or get reminder credits." };
       await save({ automaticReminders: fd.has("enabled") });
       break;
     }

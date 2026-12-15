@@ -15,6 +15,7 @@ import { requireBusiness } from "@/server/auth";
 import { kickDispatch, schedulerStatus } from "@/server/message-jobs";
 import { deskLines } from "@/server/queue";
 import { senderStatus } from "@/server/whatsapp";
+import { whatsappConnection } from "@/server/whatsapp-connect";
 import { AutoRefresh, DeskButton } from "./desk-controls";
 
 export const metadata: Metadata = { title: "Clinic queue" };
@@ -45,6 +46,7 @@ async function Desk() {
       .where(and(eq(bookings.businessId, business.id), eq(bookings.status, "pending_approval"))),
   ]);
   const sender = senderStatus();
+  const own = await whatsappConnection(business.id);
   // An open desk keeps due WhatsApp messages moving (throttled per business).
   after(() => kickDispatch(business.id));
 
@@ -53,9 +55,15 @@ async function Desk() {
       <AutoRefresh />
       <p className="-mt-4 mb-5 text-muted">{formatDateKey(today)}</p>
 
-      {sender.mode === "missing" ? (
+      {own?.status === "active" ? null : own ? (
+        <Banner tone="warn" title="WhatsApp disconnected">
+          Your WhatsApp number was disconnected in the WhatsApp Business app.{" "}
+          <Link href="/app/integrations" className="font-semibold underline">Reconnect it in Integrations</Link>.
+        </Banner>
+      ) : sender.mode === "missing" ? (
         <Banner tone="warn" title="Setup required: WhatsApp sender">
-          Messages wait in the queue until {sender.missing.join(" and ")} {sender.missing.length > 1 ? "are" : "is"} set. The queue itself works.
+          Messages wait in the queue until a sender is set up.{" "}
+          <Link href="/app/integrations" className="font-semibold underline">Connect your WhatsApp Business number</Link> by scanning a QR code. The queue itself works.
         </Banner>
       ) : sender.mode === "mock" ? (
         <Banner tone="info" title="Test mode: WhatsApp messages are simulated">

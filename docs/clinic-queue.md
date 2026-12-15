@@ -63,6 +63,8 @@ send failures.
 
 ## Settings for real sends
 
+Each clinic can instead connect its own WhatsApp Business app number by QR code: see [whatsapp-connect.md](whatsapp-connect.md).
+
 ### 1. WhatsApp Business Platform (Meta)
 
 1. In Meta Business Manager, create (or use) a WhatsApp Business Account and

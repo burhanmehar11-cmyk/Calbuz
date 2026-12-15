@@ -169,6 +169,13 @@
       "when": 1797333333123,
       "tag": "0023_notifications_support",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797336558636,
+      "tag": "0024_whatsapp_connect",
+      "breakpoints": true
     }
   ]
 }

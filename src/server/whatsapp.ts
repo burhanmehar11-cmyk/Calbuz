@@ -55,30 +55,40 @@ export interface TemplateMessage {
   buttonUrlSuffix?: string;
 }
 
+/** A business's own connected number (see whatsapp-connect.ts); without it the platform number sends. */
+export interface Sender {
+  phoneNumberId: string;
+  token: string;
+}
+
 export type SendResult =
-  | { ok: true; provider: "cloud" | "mock"; id: string }
+  | { ok: true; provider: "cloud" | "own" | "mock"; id: string }
   | { ok: false; retryable: boolean; code: string };
 
 /** Messages the mock sender accepted, newest last (development and tests only). */
-export const mockOutbox: { at: Date; kind: TemplateKind; to: string; body: string[]; buttonUrlSuffix?: string }[] = [];
+export const mockOutbox: { at: Date; kind: TemplateKind; to: string; body: string[]; buttonUrlSuffix?: string; from?: string }[] = [];
 
-export async function sendTemplate(msg: TemplateMessage): Promise<SendResult> {
+export async function sendTemplate(msg: TemplateMessage, own?: Sender | null): Promise<SendResult> {
   const status = senderStatus();
-  if (status.mode === "missing") return { ok: false, retryable: true, code: "sender_not_configured" };
-  if (status.mode === "mock") {
-    mockOutbox.push({ at: new Date(), ...msg });
+  // The mock wins even over a connected number, so tests never reach Meta.
+  if (status.mode === "mock" || (own && own.token.startsWith("mock-token-"))) {
+    const from = own ? own.phoneNumberId : "platform";
+    mockOutbox.push({ at: new Date(), ...msg, from });
     if (mockOutbox.length > 500) mockOutbox.shift();
     console.log(`[whatsapp:mock] ${templateName(msg.kind)} → •••${waDigits(msg.to).slice(-3)}`);
     const id = `mock_${randomUUID()}`;
     const file = process.env.WHATSAPP_MOCK_OUTBOX?.trim();
     if (file) {
-      appendFileSync(file, JSON.stringify({ id, at: new Date().toISOString(), template: templateName(msg.kind), ...msg }) + "\n");
+      appendFileSync(file, JSON.stringify({ id, at: new Date().toISOString(), template: templateName(msg.kind), from, ...msg }) + "\n");
     }
     return { ok: true, provider: "mock", id };
   }
+  if (!own && status.mode === "missing") return { ok: false, retryable: true, code: "sender_not_configured" };
 
   const version = process.env.WHATSAPP_API_VERSION?.trim() || "v23.0";
-  const url = `https://graph.facebook.com/${version}/${process.env.WHATSAPP_PHONE_NUMBER_ID!.trim()}/messages`;
+  const phoneNumberId = own ? own.phoneNumberId : process.env.WHATSAPP_PHONE_NUMBER_ID!.trim();
+  const token = own ? own.token : process.env.WHATSAPP_TOKEN!.trim();
+  const url = `https://graph.facebook.com/${version}/${phoneNumberId}/messages`;
   const components: unknown[] = [];
   if (msg.body.length) components.push({ type: "body", parameters: msg.body.map((text) => ({ type: "text", text })) });
   if (msg.buttonUrlSuffix) {
@@ -88,7 +98,7 @@ export async function sendTemplate(msg: TemplateMessage): Promise<SendResult> {
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN!.trim()}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         messaging_product: "whatsapp",
         to: waDigits(msg.to),
@@ -105,7 +115,7 @@ export async function sendTemplate(msg: TemplateMessage): Promise<SendResult> {
     return { ok: false, retryable: true, code: "network" };
   }
   const json = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { code?: number } } | null;
-  if (res.ok && json?.messages?.[0]?.id) return { ok: true, provider: "cloud", id: json.messages[0].id };
+  if (res.ok && json?.messages?.[0]?.id) return { ok: true, provider: own ? "own" : "cloud", id: json.messages[0].id };
   const code = json?.error?.code ? `wa_${json.error.code}` : `http_${res.status}`;
   // Rate limits and server errors are worth retrying; template or number problems are not.
   const retryable = res.status === 429 || res.status >= 500 || json?.error?.code === 130429 || json?.error?.code === 131016;

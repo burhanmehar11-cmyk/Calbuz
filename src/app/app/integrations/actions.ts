@@ -10,6 +10,7 @@ import { recordEventSafe } from "@/server/activity";
 import { requireBusiness } from "@/server/auth";
 import { revoke } from "@/server/integrations/oauth";
 import { addMethod, removeMethod } from "@/server/payments/manual";
+import { completeSignup, refreshTemplateStatus, unsubscribeWhatsApp } from "@/server/whatsapp-connect";
 
 const settingsSchema = z.object({
   id: z.uuid(),
@@ -52,6 +53,7 @@ export async function disconnect(id: string): Promise<void> {
   });
   if (!conn) return;
   await revoke(conn);
+  if (conn.provider === "whatsapp") await unsubscribeWhatsApp(conn);
   await db.delete(integrationConnections).where(eq(integrationConnections.id, conn.id));
   await recordEventSafe({
     key: "integration.disconnected",
@@ -91,5 +93,25 @@ export async function removePaymentMethod(id: string): Promise<void> {
   const { business } = await requireBusiness();
   if (!z.uuid().safeParse(id).success) return;
   await removeMethod(business.id, id);
+  refresh();
+}
+
+/* ---------- The business's own WhatsApp number (Embedded Signup) ---------- */
+
+const waSchema = z.object({ code: z.string().min(1).max(2000), wabaId: z.string().regex(/^\d{5,25}$/), phoneNumberId: z.string().regex(/^\d{5,25}$/) });
+
+export async function connectWhatsApp(input: { code: string; wabaId: string; phoneNumberId: string }): Promise<{ error?: string; ok?: string }> {
+  const { business } = await requireBusiness();
+  if (!hasPro(business)) return { error: "Automatic WhatsApp messages from your own number need Pro or Team." };
+  const parsed = waSchema.safeParse(input);
+  if (!parsed.success) return { error: "Meta didn't send back the account details. Please try again." };
+  const result = await completeSignup(business, parsed.data);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function refreshWhatsApp(): Promise<void> {
+  const { business } = await requireBusiness();
+  await refreshTemplateStatus(business.id);
   refresh();
 }

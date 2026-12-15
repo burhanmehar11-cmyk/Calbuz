@@ -29,7 +29,8 @@
     "test:e2e:email-reminders": "node scripts/e2e-email-reminders.cjs",
     "test:e2e:collective": "node scripts/e2e-collective.cjs",
     "test:e2e:polls": "node scripts/e2e-polls.cjs",
-    "test:e2e:support": "node scripts/e2e-support.cjs"
+    "test:e2e:support": "node scripts/e2e-support.cjs",
+    "test:e2e:whatsapp-connect": "node scripts/e2e-whatsapp-connect.cjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
