@@ -6,7 +6,7 @@ import { recordEventSafe } from "./activity";
 import { sendMail } from "./email";
 import { appUrl } from "./messages";
 import { notify } from "./notifications";
-import { helloAddress, helloFrom, letter, supportInbox } from "./platform-email";
+import { adminAlertRecipients, helloAddress, helloFrom, letter, supportInbox } from "./platform-email";
 
 /**
  * Help requests from account holders to the CalBuz team. Both sides write in
@@ -43,9 +43,11 @@ async function mail(to: string, subject: string, body: ReturnType<typeof letter>
 }
 
 async function announceToTeam(ticket: SupportTicket, user: { name: string; email: string }, body: string, isNew: boolean) {
+  // The support inbox and the admins' own addresses, each once.
+  const to = [...new Set([supportInbox(), ...adminAlertRecipients()].map((a) => a.toLowerCase()))].join(", ");
   await mail(
-    supportInbox(),
-    `${isNew ? "New support request" : "Reply"}: ${ticketLabel(ticket)}`,
+    to,
+    `${isNew ? "You have a new support request" : "New reply on support request"}: ${ticketLabel(ticket)}`,
     letter(
       isNew ? `New request from ${user.name}` : `${user.name} replied`,
       [`${categoryLabel(ticket.category)} · ${user.email}`, body],

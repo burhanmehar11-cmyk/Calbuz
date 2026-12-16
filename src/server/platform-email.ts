@@ -13,7 +13,8 @@ import { emailShell, type ShellInput } from "@/lib/email-shell";
  *
  *   HELLO_FROM      sender, default "CalBuz <hello@calbuz.com>"
  *   SUPPORT_INBOX   where new support requests are announced, default hello@calbuz.com
- *   SIGNUP_ALERT_TO where each new sign-up is announced (comma-separated), default the ADMIN_EMAILS addresses
+ *   SIGNUP_ALERT_TO where new sign-ups and support requests are announced (comma-separated),
+ *                   default the ADMIN_EMAILS addresses; support requests also go to SUPPORT_INBOX
  */
 export const helloFrom = () => process.env.HELLO_FROM?.trim() || "CalBuz <hello@calbuz.com>";
 export const helloAddress = () => helloFrom().match(/<([^>]+)>/)?.[1] ?? helloFrom();
@@ -72,8 +73,8 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
   }
 }
 
-/** Who hears about each new account: SIGNUP_ALERT_TO, else the platform owners in ADMIN_EMAILS. */
-export function signupAlertRecipients(): string[] {
+/** The CalBuz team's alert addresses (new accounts, support): SIGNUP_ALERT_TO, else the platform owners in ADMIN_EMAILS. */
+export function adminAlertRecipients(): string[] {
   const raw = process.env.SIGNUP_ALERT_TO?.trim() || process.env.ADMIN_EMAILS || "";
   return [...new Set(raw.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter((s) => s.includes("@")))];
 }
@@ -81,7 +82,7 @@ export function signupAlertRecipients(): string[] {
 /** Tells the CalBuz team about a new account, right after sign-up. Never blocks sign-up. */
 export async function sendSignupAlert(userId: string, method: "password" | "google"): Promise<void> {
   try {
-    const to = signupAlertRecipients();
+    const to = adminAlertRecipients();
     if (!to.length) return;
     const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
     if (!user) return;

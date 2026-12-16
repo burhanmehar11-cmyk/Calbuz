@@ -140,7 +140,7 @@ async function googleContext(browser, email) {
   const ticketUrl = p.url().split("?")[0];
   const ticketId = ticketUrl.split("/").pop();
   check(await seen(p.getByText("Waiting for CalBuz")), "request opened");
-  check(await logged(/to=hello@calbuz\.com subject="New support request: #\d+ Saturday times missing"/), "team inbox emailed");
+  check(await logged(/to=hello@calbuz\.com, demo@calbuz\.com subject="You have a new support request: #\d+ Saturday times missing"/), "team inbox and admins emailed");
   check(await logged(new RegExp(`to=${email.replace(/[.+]/g, "\\$&")} subject="We got your message`)), "customer gets a copy");
   await p.screenshot({ path: SHOTS + "/04-ticket.png", fullPage: true });
 
