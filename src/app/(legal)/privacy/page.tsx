@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <article>
       <h1>Privacy policy</h1>
-      <p className="text-muted">Last updated 13 December 2026</p>
+      <p className="text-muted">Last updated 16 December 2026</p>
 
       <p>
         CalBuz is an online booking service. Businesses (&ldquo;owners&rdquo;) use it to publish a booking page, and
@@ -128,6 +128,36 @@ export default function PrivacyPage() {
           Google Account settings
         </a>
         .
+      </p>
+      <p>
+        The use of raw or derived user data received from Google Workspace APIs will adhere to the Google User Data
+        Policy, including the Limited Use requirements.
+      </p>
+      <h3>Google Calendar scopes</h3>
+      <ul>
+        <li>
+          <code>calendar.readonly</code>: used only to read the start and end times of events (free/busy) so that
+          times when you are busy are not offered on your booking page. We do not read or store event titles,
+          descriptions, attendees or locations.
+        </li>
+        <li>
+          <code>calendar.events</code>: used only to add an event (with a Google Meet link, if you choose) for each
+          booking made in CalBuz, and to change or remove that event when the booking is rescheduled or cancelled.
+          The only Google data we store is the ID of the events CalBuz created.
+        </li>
+      </ul>
+      <h3>Artificial intelligence and machine learning</h3>
+      <p>
+        CalBuz does not use artificial intelligence or machine learning models to process Google user data. We do
+        not send data received from Google APIs to any third-party AI or machine learning provider, and we do not use
+        it, raw or derived, to develop, improve or train generalized or non-personalized AI or machine learning
+        models, whether our own or anyone else&rsquo;s.
+      </p>
+      <p>
+        A business can optionally connect its own AI assistant to CalBuz (through our MCP connection). That
+        connection can only see the business&rsquo;s services, the open booking times that are already shown
+        publicly on its booking page, and its CalBuz bookings. It never receives Google Calendar events, their
+        times or details, or any other data received from Google APIs.
       </p>
 
       <h2>Who we share it with</h2>
