@@ -4,13 +4,45 @@ export type Announcement = {
   subject: string;
   heading: string;
   paragraphs: string[];
-  button: { label: string; path: string };
+  /** The main button under the paragraphs. Leave out when every section has its own. */
+  button?: { label: string; path: string };
+  /** Numbered tips under the paragraphs, each with its own button. */
+  sections?: { title: string; body: string; button: { label: string; path: string } }[];
+  /** The pill above the heading. Defaults to "Product update". */
+  badge?: string;
   notification: { title: string; body: string; href: string };
   /** Shown to staff above the Send button. */
   note?: string;
 };
 
 export const ANNOUNCEMENTS: Announcement[] = [
+  {
+    key: "2026-12-make-it-yours",
+    badge: "Tips",
+    subject: "Make your booking page look like you",
+    heading: "Make your booking page look like you",
+    paragraphs: [
+      "People decide whether to book you in a few seconds. A page with your logo, a short description and your colours looks like a business. A blank default looks like a test.",
+      "Two quick upgrades:",
+    ],
+    sections: [
+      {
+        title: "Make the page yours.",
+        body: "Add your logo and a one-line description in Business settings, on every plan. On Pro, choose a template and your own colours, fonts and cover photo.",
+        button: { label: "Customise my page", path: "/app/settings" },
+      },
+      {
+        title: "Charging for your time? Get paid when they book.",
+        body: "Connect Stripe or PayPal and clients pay a deposit or the full price up front. No chasing payments, and fewer no-shows. Payments are on Pro, free to try for 14 days.",
+        button: { label: "Connect payments", path: "/app/integrations" },
+      },
+    ],
+    notification: {
+      title: "Make your booking page look like you",
+      body: "Add your logo, a short description and your colours, and get paid when clients book.",
+      href: "/app/settings",
+    },
+  },
   {
     key: "2026-12-new-features",
     subject: "New in CalBuz: WhatsApp reminders, routing forms, booking page templates and more",

@@ -17,10 +17,11 @@ export function announcementEmail(a: Announcement, name: string, token: string) 
   return emailShell({
     origin: appUrl(),
     preheader: a.paragraphs[0]?.slice(0, 140),
-    badge: { label: "Product update", tone: "info" },
+    badge: { label: a.badge ?? "Product update", tone: "info" },
     heading: `${a.heading}, ${first}`,
     paragraphs: a.paragraphs,
-    button: { label: a.button.label, url: appUrl(a.button.path) },
+    sections: a.sections?.map((s) => ({ title: s.title, body: s.body, button: { label: s.button.label, url: appUrl(s.button.path) } })),
+    button: a.button ? { label: a.button.label, url: appUrl(a.button.path) } : null,
     footer: "You're getting this because you have a CalBuz account. Booking and account emails aren't affected by unsubscribing.",
     unsubscribeUrl: unsubscribeUrl(token),
   });

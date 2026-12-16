@@ -19,6 +19,8 @@ export interface ShellInput {
   /** Paragraphs; a line starting with "• " becomes a bullet. */
   paragraphs?: string[];
   rows?: [string, string][];
+  /** Numbered tips: a bold lead-in, a sentence or two and a light button of their own. */
+  sections?: { title: string; body: string; button: { label: string; url: string } }[];
   button?: { label: string; url: string } | null;
   /** Small print under the button. */
   note?: string | null;
@@ -35,6 +37,7 @@ const C = {
   muted: "#56596D",
   line: "#E4E5F0",
   panel: "#F6F7FC",
+  tint: "#ECEBFF",
   page: "#EEF0FA",
 };
 
@@ -95,6 +98,15 @@ ${i.rows
   .join("\n")}
 </table></td></tr>`
     : "";
+  const sections = i.sections?.length
+    ? `<tr><td style="padding:4px 32px 0">${i.sections
+        .map(
+          (s, n) =>
+            `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${C.ink}"><strong>${n + 1}. ${esc(s.title)}</strong> ${esc(s.body)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr><td bgcolor="${C.tint}" style="border-radius:12px;background:${C.tint}"><a href="${esc(s.button.url)}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:bold;color:${C.brand};text-decoration:none;border-radius:12px">${esc(s.button.label)} &rarr;</a></td></tr></table>`,
+        )
+        .join("")}</td></tr>`
+    : "";
   const button = i.button
     ? `<tr><td style="padding:16px 32px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.brand}" style="border-radius:14px;background:${C.brand};box-shadow:0 8px 20px rgba(59,53,225,0.28)"><a href="${esc(i.button.url)}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:14px">${esc(i.button.label)} &rarr;</a></td></tr></table></td></tr>`
     : "";
@@ -115,6 +127,7 @@ ${badge}
 <tr><td style="padding:12px 32px 10px"><h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:bold;letter-spacing:-0.01em;color:${C.ink}">${esc(i.heading)}</h1></td></tr>
 ${i.paragraphs?.length ? `<tr><td style="padding:4px 32px 0">${i.paragraphs.map(paragraph).join("")}</td></tr>` : ""}
 ${rows}
+${sections}
 ${button}
 ${note}
 <tr><td style="height:30px;line-height:30px;font-size:0">&nbsp;</td></tr>
@@ -136,6 +149,7 @@ ${note}
     ...(i.paragraphs ?? []).flatMap((p) => [p, ""]),
     ...(i.rows ?? []).map(([k, v]) => `${k}: ${v}`),
     i.rows?.length ? "" : null,
+    ...(i.sections ?? []).flatMap((s, n) => [`${n + 1}. ${s.title} ${s.body}`, `${s.button.label}: ${s.button.url}`, ""]),
     i.button ? `${i.button.label}: ${i.button.url}` : null,
     i.note ? `\n${i.note}` : null,
     "",
