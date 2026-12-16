@@ -32,14 +32,14 @@ export const ANNOUNCEMENTS: Announcement[] = [
         button: { label: "Customise my page", path: "/app/settings" },
       },
       {
-        title: "Charging for your time? Get paid when they book.",
-        body: "Connect Stripe or PayPal and clients pay a deposit or the full price up front. No chasing payments, and fewer no-shows. Payments are on Pro, free to try for 14 days.",
-        button: { label: "Connect payments", path: "/app/integrations" },
+        title: "Never get double-booked.",
+        body: "Connect Google Calendar or Outlook, on every plan. Times you're already busy disappear from your booking page, and every new booking lands in your calendar, with a Google Meet link if you want one.",
+        button: { label: "Connect my calendar", path: "/app/integrations" },
       },
     ],
     notification: {
       title: "Make your booking page look like you",
-      body: "Add your logo, a short description and your colours, and get paid when clients book.",
+      body: "Add your logo, a short description and your colours, and connect your calendar so you're never double-booked.",
       href: "/app/settings",
     },
   },
