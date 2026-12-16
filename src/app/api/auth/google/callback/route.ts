@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { sendWelcomeEmail } from "@/server/platform-email";
+import { sendSignupAlert, sendWelcomeEmail } from "@/server/platform-email";
 import { recordEventSafe } from "@/server/activity";
 import { TRIAL_NEXT, trialAuthPath } from "@/lib/trial";
 import { beginTrial } from "@/server/trial";
@@ -57,7 +57,10 @@ export async function GET(request: Request) {
       result: "ok",
       metadata: { method: "google" },
     });
-    if (created) after(() => sendWelcomeEmail(user.id));
+    if (created) {
+      after(() => sendWelcomeEmail(user.id));
+      after(() => sendSignupAlert(user.id, "google"));
+    }
     // Staff heading to /admin go straight there, even on a first sign-in.
     destination =
       pending.next === TRIAL_NEXT

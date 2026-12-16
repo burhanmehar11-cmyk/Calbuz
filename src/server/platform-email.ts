@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { recordEventSafe } from "./activity";
@@ -13,6 +13,7 @@ import { emailShell, type ShellInput } from "@/lib/email-shell";
  *
  *   HELLO_FROM      sender, default "CalBuz <hello@calbuz.com>"
  *   SUPPORT_INBOX   where new support requests are announced, default hello@calbuz.com
+ *   SIGNUP_ALERT_TO where each new sign-up is announced (comma-separated), default the ADMIN_EMAILS addresses
  */
 export const helloFrom = () => process.env.HELLO_FROM?.trim() || "CalBuz <hello@calbuz.com>";
 export const helloAddress = () => helloFrom().match(/<([^>]+)>/)?.[1] ?? helloFrom();
@@ -68,5 +69,41 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
     });
   } catch (err) {
     console.error("[email] welcome failed", userId, err);
+  }
+}
+
+/** Who hears about each new account: SIGNUP_ALERT_TO, else the platform owners in ADMIN_EMAILS. */
+export function signupAlertRecipients(): string[] {
+  const raw = process.env.SIGNUP_ALERT_TO?.trim() || process.env.ADMIN_EMAILS || "";
+  return [...new Set(raw.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter((s) => s.includes("@")))];
+}
+
+/** Tells the CalBuz team about a new account, right after sign-up. Never blocks sign-up. */
+export async function sendSignupAlert(userId: string, method: "password" | "google"): Promise<void> {
+  try {
+    const to = signupAlertRecipients();
+    if (!to.length) return;
+    const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+    if (!user) return;
+    const [{ n }] = await db.select({ n: count() }).from(users);
+    const { html, text } = emailShell({
+      origin: appUrl(),
+      preheader: `${user.name} (${user.email}) just created a CalBuz account.`,
+      badge: { label: "New sign-up", tone: "good" },
+      heading: `${user.name} just signed up`,
+      rows: [
+        ["Name", user.name],
+        ["Email", user.email],
+        ["Signed up with", method === "google" ? "Google" : "Email and password"],
+        ["Came from", user.signupSource || "Direct or unknown"],
+        ["Time", new Date().toUTCString()],
+        ["Accounts now", String(n)],
+      ],
+      button: { label: "Open in admin", url: appUrl(`/admin/customers/users/${user.id}`) },
+      footer: "You're getting this because your address is set to receive CalBuz sign-up alerts.",
+    });
+    await sendMail({ from: helloFrom(), replyTo: user.email, to: to.join(", "), subject: `New CalBuz sign-up: ${user.name} (${user.email})`, html, text });
+  } catch (err) {
+    console.error("[email] sign-up alert failed", userId, err);
   }
 }
