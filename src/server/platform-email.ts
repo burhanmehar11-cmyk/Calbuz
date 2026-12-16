@@ -13,8 +13,7 @@ import { emailShell, type ShellInput } from "@/lib/email-shell";
  *
  *   HELLO_FROM      sender, default "CalBuz <hello@calbuz.com>"
  *   SUPPORT_INBOX   where new support requests are announced, default hello@calbuz.com
- *   SIGNUP_ALERT_TO where new sign-ups and support requests are announced (comma-separated),
- *                   default the ADMIN_EMAILS addresses; support requests also go to SUPPORT_INBOX
+ *   New sign-ups and support requests are also announced to the ADMIN_EMAILS addresses.
  */
 export const helloFrom = () => process.env.HELLO_FROM?.trim() || "CalBuz <hello@calbuz.com>";
 export const helloAddress = () => helloFrom().match(/<([^>]+)>/)?.[1] ?? helloFrom();
@@ -73,9 +72,9 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
   }
 }
 
-/** The CalBuz team's alert addresses (new accounts, support): SIGNUP_ALERT_TO, else the platform owners in ADMIN_EMAILS. */
+/** The CalBuz team's alert addresses (new accounts, support): the platform owners in ADMIN_EMAILS. */
 export function adminAlertRecipients(): string[] {
-  const raw = process.env.SIGNUP_ALERT_TO?.trim() || process.env.ADMIN_EMAILS || "";
+  const raw = process.env.ADMIN_EMAILS ?? "";
   return [...new Set(raw.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter((s) => s.includes("@")))];
 }
 
