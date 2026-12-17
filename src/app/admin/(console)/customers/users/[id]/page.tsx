@@ -8,6 +8,7 @@ import { ROLE_LABELS, roleCan } from "@/lib/staff-roles";
 import { listEvents, userDetail } from "@/server/admin/queries";
 import { requireStaff } from "@/server/staff";
 import { ActivityTable } from "../../../activity-table";
+import { CustomerEmailForm } from "../../email-form";
 import { KV, Mono, Panel, Pill, utc, utcDay } from "../../../ui";
 
 
@@ -57,6 +58,16 @@ async function UserPage({ params }: { params: Params }) {
           </ul>
         </Panel>
       </div>
+      {roleCan(ctx.staff.role, "support.reply") ? (
+        <div className="mt-4">
+          <Panel title="Email this customer">
+            <CustomerEmailForm
+              userId={user.id}
+              to={roleCan(ctx.staff.role, "customers.reveal") ? user.email : maskEmail(user.email)}
+            />
+          </Panel>
+        </div>
+      ) : null}
       {events ? (
         <div className="mt-4">
           <Panel title="Activity by or about this user" pad={false}>

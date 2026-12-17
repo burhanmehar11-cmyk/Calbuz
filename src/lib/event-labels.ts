@@ -63,6 +63,7 @@ const LABELS: Record<string, string> = {
   "staff.reveal": "Contact detail revealed",
   "staff.slot_check": "Slot check run",
   "support.note_added": "Support note added",
+  "staff.customer_email": "Email sent to customer",
 };
 
 export function eventLabel(key: string, result?: string): string {
