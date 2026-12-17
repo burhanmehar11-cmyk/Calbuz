@@ -323,11 +323,11 @@ export async function dispatchDueJobs(opts: { now?: Date; businessId?: string; l
     } else if (sent.retryable && job.attempts < MAX_ATTEMPTS) {
       const backoff = Math.min(60, 2 ** job.attempts) * 60_000;
       await release({ status: "pending", reason: sent.code, dueAt: new Date(now.getTime() + backoff) });
-      await event("failed", sent.code, { will_retry: "yes" });
+      await event("failed", sent.code, { will_retry: "yes", sender: own ? "own" : "platform", ...(sent.detail ? { meta_error: sent.detail } : {}) });
       result.failed++;
     } else {
       await release({ status: "failed", reason: sent.code });
-      await event("failed", sent.code);
+      await event("failed", sent.code, { sender: own ? "own" : "platform", ...(sent.detail ? { meta_error: sent.detail } : {}) });
       result.failed++;
     }
   }

@@ -63,7 +63,7 @@ export interface Sender {
 
 export type SendResult =
   | { ok: true; provider: "cloud" | "own" | "mock"; id: string }
-  | { ok: false; retryable: boolean; code: string };
+  | { ok: false; retryable: boolean; code: string; detail?: string };
 
 /** Messages the mock sender accepted, newest last (development and tests only). */
 export const mockOutbox: { at: Date; kind: TemplateKind; to: string; body: string[]; buttonUrlSuffix?: string; from?: string }[] = [];
@@ -125,5 +125,7 @@ export async function sendTemplate(msg: TemplateMessage, own?: Sender | null): P
   console.warn(`[whatsapp] ${templateName(msg.kind)} rejected: ${code} ${err?.message ?? ""} ${err?.error_data?.details ?? ""}`.trim());
   // Rate limits and server errors are worth retrying; template or number problems are not.
   const retryable = res.status === 429 || res.status >= 500 || json?.error?.code === 130429 || json?.error?.code === 131016;
-  return { ok: false, retryable, code };
+  // Meta's explanation, kept for staff. Never includes the recipient's number.
+  const detail = [err?.message, err?.error_data?.details].filter(Boolean).join(" · ").replace(/\+?\d{8,}/g, "[number]").slice(0, 200) || undefined;
+  return { ok: false, retryable, code, detail };
 }
