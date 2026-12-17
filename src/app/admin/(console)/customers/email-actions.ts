@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { emailShell } from "@/lib/email-shell";
 import { recordEvent } from "@/server/activity";
-import { sendMail } from "@/server/email";
+import { describeMailError, sendMail } from "@/server/email";
 import { appUrl } from "@/server/messages";
 import { helloAddress, helloFrom } from "@/server/platform-email";
 import { requireStaffAction } from "@/server/staff";
@@ -51,11 +51,13 @@ export async function emailCustomer(input: CustomerEmailInput): Promise<Customer
     footer: "You're getting this because you have a CalBuz account. Just reply to this email to reach the CalBuz team.",
   });
   let result: "ok" | "failed" = "ok";
+  let failure: ReturnType<typeof describeMailError> | null = null;
   try {
     await sendMail({ from: helloFrom(), replyTo: helloAddress(), to: user.email, subject, html, text });
   } catch (err) {
     console.error("[admin] customer email failed", userId, err);
     result = "failed";
+    failure = describeMailError(err);
   }
   await recordEvent({
     key: "staff.customer_email",
@@ -64,7 +66,10 @@ export async function emailCustomer(input: CustomerEmailInput): Promise<Customer
     target: { type: "user", id: userId },
     channel: "web",
     result,
-    metadata: { subject: subject.slice(0, 160), length: parsed.data.body.length },
+    reasonCode: failure ? failure.code.slice(0, 40) : null,
+    metadata: { subject: subject.slice(0, 160), length: parsed.data.body.length, ...(failure ? { smtp_error: failure.detail } : {}) },
   });
-  return result === "ok" ? { ok: `Email sent: “${subject}”.` } : { error: "The email couldn't be sent. Check the email settings in Health and try again." };
+  return result === "ok"
+    ? { ok: `Email sent: “${subject}”.` }
+    : { error: `The email couldn't be sent. The mail server said: ${failure!.code}: ${failure!.detail}` };
 }

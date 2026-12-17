@@ -578,3 +578,19 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
   });
   return { reminders, followUps, confirmations };
 }
+
+/**
+ * A short, safe description of a failed send, for staff: the SMTP error code and
+ * the mail server's reply (e.g. "EAUTH 535 Authentication failed"), with any email
+ * addresses taken out.
+ */
+export function describeMailError(err: unknown): { code: string; detail: string } {
+  const e = (err ?? {}) as { code?: string; responseCode?: number; response?: string; message?: string };
+  const code = [e.code, e.responseCode].filter(Boolean).join(" ") || "error";
+  const detail = String(e.response || e.message || err)
+    .replace(/[^\s<>"']+@[^\s<>"']+/g, "[address]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+  return { code, detail };
+}
