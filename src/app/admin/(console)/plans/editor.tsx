@@ -1,18 +1,19 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormStatus } from "@/components/form-status";
 import { SubmitButton } from "@/components/submit-button";
 import { setPlan } from "./actions";
 
 export function PlanEditor({ id, previous }: { id: string; previous: string }) {
   const [state, action] = useActionState(setPlan, undefined);
+  const [choice, setChoice] = useState("");
   return (
     <form action={action} className="mt-3 space-y-3">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="previous" value={previous} />
       <label className="label">
         New plan
-        <select name="plan" className="field" required defaultValue="" key={previous}>
+        <select name="plan" className="field" required defaultValue="" key={previous} onChange={(e) => setChoice(e.target.value)}>
           <option value="" disabled>
             Select a plan
           </option>
@@ -25,8 +26,20 @@ export function PlanEditor({ id, previous }: { id: string; previous: string }) {
           <option value="business" disabled={previous === "business"}>
             Team
           </option>
+          <option value="pro_days" disabled={previous === "business"}>
+            Pro, free for a set time, then Free
+          </option>
         </select>
       </label>
+      {choice === "pro_days" ? (
+        <label className="label">
+          Days of free Pro
+          <input name="days" type="number" className="field" min={1} max={365} defaultValue={30} required />
+          <span className="mt-1 block text-sm font-normal text-muted">
+            Returns to Free automatically after this, unless they subscribe and pay. Their billing page shows the end date.
+          </span>
+        </label>
+      ) : null}
       <label className="label">
         Reason for change
         <input
