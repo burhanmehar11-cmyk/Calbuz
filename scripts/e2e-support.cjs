@@ -132,6 +132,14 @@ async function googleContext(browser, email) {
   // ---------- Support: customer side ----------
   await p.getByRole("link", { name: "Help & support" }).click();
   await p.waitForURL("**/app/support");
+  check(await seen(p.getByTestId("instant-answers").getByText("How do reminders work?")), "instant answers shown");
+  await p.getByLabel("Search instant answers").fill("google calendar");
+  check(await seen(p.getByText("How do I connect Google Calendar or Outlook?")) && !(await p.getByText("How do I add staff?").isVisible()), "search filters the answers");
+  await p.getByLabel("Search instant answers").fill("zzzz nothing");
+  check(await seen(p.getByText(/No instant answer for/)), "no-match message");
+  check((await p.getByRole("link", { name: /Email hello@calbuz\.com/ }).getAttribute("href")) === "mailto:hello@calbuz.com", "email link");
+  check(!(await p.getByLabel("Subject").count()), "form stays closed until asked");
+  await p.getByRole("button", { name: "Contact support" }).click();
   await p.getByLabel("What’s it about?").selectOption("problem");
   await p.getByLabel("Subject").fill("Saturday times missing");
   await p.getByLabel("Message").fill("Clients can't see Saturday times on my page.");

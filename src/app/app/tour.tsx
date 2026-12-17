@@ -20,7 +20,7 @@ const STEPS = (name: string): Step[] => [
   { target: "booking-page", title: "Your booking page", body: "This is what clients see. Share its link on WhatsApp, Instagram or your website." },
   { target: "nav:/app/integrations", title: "Integrations", body: "Connect Google or Outlook Calendar, Zoom, and how clients pay you." },
   { target: "notifications", title: "Notifications", body: "New bookings, cancellations, payments and replies from our team show up here." },
-  { target: "nav:/app/support", title: "Help is close by", body: "Questions? Open Help & support to message the CalBuz team. A real person answers." },
+  { target: "nav:/app/support", title: "Help is close by", body: "Questions? Help & support has instant answers, and a real person answers if you message the CalBuz team." },
 ];
 
 type Box = { top: number; left: number; width: number; height: number };
