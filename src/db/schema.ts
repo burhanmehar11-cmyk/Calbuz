@@ -191,6 +191,8 @@ export const businesses = pgTable("businesses", {
   /** free, "starter" (sold as Pro) or "business" (sold as Team). Paid plans follow the Paddle subscription. */
   plan: planEnum("plan").notNull().default("free"),
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  /** The trialEndsAt that the "free Pro ends soon" email went out for; a new or extended end date sends again. */
+  trialEndingEmailFor: timestamp("trial_ending_email_for", { withTimezone: true }),
   logoId: uuid("logo_id"),
   brandColor: text("brand_color"),
   brandHeadline: text("brand_headline"),

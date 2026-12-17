@@ -55,6 +55,7 @@ const LABELS: Record<string, string> = {
   "staff.mfa_check": "Authenticator code",
   "staff.access_denied": "Admin access denied",
   "billing.trial_started": "Pro trial started",
+  "billing.trial_ending_email": "Free Pro ending email",
   "staff.plan_changed": "Workspace plan changed",
   "staff.network_settings": "Shared IP settings changed",
   "staff.access_updated": "Staff access updated",

@@ -1,8 +1,13 @@
 import "server-only";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { businesses, sessions } from "@/db/schema";
-import { recordEvent } from "./activity";
+import { businesses, sessions, users } from "@/db/schema";
+import { formatLongDate } from "@/lib/time";
+import { recordEvent, recordEventSafe } from "./activity";
+import { sendMail } from "./email";
+import { appUrl } from "./messages";
+import { notify } from "./notifications";
+import { helloAddress, helloFrom, letter } from "./platform-email";
 
 export const trialExpiry = sql`now() + interval '336 hours'`;
 
@@ -48,4 +53,83 @@ export async function beginTrial(userId: string, sessionId: string) {
       );
     return "/app/settings/billing";
   });
+}
+
+const DAY = 86_400_000;
+
+/**
+ * "Your free Pro ends soon": once per end date, to workspaces on free Pro (the 14-day
+ * trial or days given by staff) that end within the next 3 days. The daily cron runs
+ * this, so the email lands 2–3 days before the end. Paying ends the free Pro, so
+ * paid workspaces never match.
+ */
+export async function sendTrialEndingEmails(now = new Date()): Promise<number> {
+  const due = await db
+    .select({ id: businesses.id, name: businesses.name, timezone: businesses.timezone, trialEndsAt: businesses.trialEndsAt, ownerId: businesses.ownerId })
+    .from(businesses)
+    .where(
+      and(
+        eq(businesses.plan, "free"),
+        isNull(businesses.paddleSubscriptionId),
+        gt(businesses.trialEndsAt, now),
+        lte(businesses.trialEndsAt, new Date(now.getTime() + 3 * DAY)),
+        sql`${businesses.trialEndingEmailFor} is distinct from ${businesses.trialEndsAt}`,
+      ),
+    )
+    .limit(200);
+  let sent = 0;
+  for (const b of due) {
+    // Claim first, so overlapping runs never send twice.
+    const [claimed] = await db
+      .update(businesses)
+      // Copy the column itself: Postgres keeps microseconds that a JS Date would drop.
+      .set({ trialEndingEmailFor: sql`${businesses.trialEndsAt}` })
+      .where(and(eq(businesses.id, b.id), sql`${businesses.trialEndingEmailFor} is distinct from ${businesses.trialEndsAt}`))
+      .returning({ id: businesses.id });
+    if (!claimed) continue;
+    const owner = await db.query.users.findFirst({ where: eq(users.id, b.ownerId) });
+    if (!owner) continue;
+    const ends = b.trialEndsAt!;
+    const days = Math.max(1, Math.ceil((ends.getTime() - now.getTime()) / DAY));
+    const date = formatLongDate(ends, b.timezone);
+    const first = owner.name.split(/\s+/)[0] || owner.name;
+    const { html, text } = letter(
+      `Your free Pro ends in ${days} day${days === 1 ? "" : "s"}, ${first}`,
+      [
+        `Your free Pro on CalBuz ends on ${date}. After that, ${b.name} moves to the Free plan automatically. There's no charge, and none of your bookings, clients or services are deleted.`,
+        "On Free, these switch off:\n• Premium booking page templates, your colours and fonts (and the CalBuz badge comes back)\n• Automatic WhatsApp reminders\n• Extra calendars and Zoom\n• Routing forms, Slack, HubSpot and Mailchimp\n• Deposits, packages and analytics",
+        "Your Pro settings are saved, so they come straight back whenever you upgrade. Questions? Just reply to this email.",
+      ],
+      { label: "Keep Pro", url: appUrl("/app/settings/billing?plan=pro") },
+      "You're getting this because your CalBuz workspace is on free Pro.",
+      { label: "Free Pro ending soon", tone: "warn" },
+    );
+    try {
+      await sendMail({ from: helloFrom(), replyTo: helloAddress(), to: owner.email, subject: `Your free Pro ends on ${date}`, html, text });
+      sent++;
+    } catch (err) {
+      // Let the next run try again.
+      await db.update(businesses).set({ trialEndingEmailFor: null }).where(eq(businesses.id, b.id));
+      console.error("[trial] ending email failed", b.id, err);
+      continue;
+    }
+    await notify({
+      businessId: b.id,
+      kind: "billing.trial_ending",
+      title: `Your free Pro ends on ${date}`,
+      body: "You'll move to Free automatically. Upgrade to keep Pro features.",
+      href: "/app/settings/billing?plan=pro",
+    });
+    await recordEventSafe({
+      key: "billing.trial_ending_email",
+      category: "billing",
+      businessId: b.id,
+      actor: { type: "system" },
+      target: { type: "workspace", id: b.id },
+      channel: "job",
+      result: "ok",
+      metadata: { endsAt: ends.toISOString() },
+    });
+  }
+  return sent;
 }

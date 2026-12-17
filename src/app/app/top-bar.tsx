@@ -43,6 +43,7 @@ const ICON: Record<string, LucideIcon> = {
   "poll.vote": Vote,
   "support.reply": MessageSquareReply,
   announcement: Sparkles,
+  "billing.trial_ending": Sparkles,
 };
 
 function ago(iso: string, now: number) {

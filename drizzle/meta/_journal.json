@@ -211,6 +211,13 @@
       "when": 1797349396024,
       "tag": "0029_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797491454239,
+      "tag": "0030_trial_ending_email",
+      "breakpoints": true
     }
   ]
 }
