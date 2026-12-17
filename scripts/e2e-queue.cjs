@@ -81,6 +81,18 @@ const mails = () =>
     : [];
 const mailsTo = (to, re) => mails().filter((m) => m.to === to && (!re || re.test(m.subject)));
 const parseClock = (t) => t.trim().split(":").map(Number).reduce((a, n) => a * 60 + n, 0);
+/** The wait figure in seconds: a "14:00" countdown, a held "12 min", or "Any moment". */
+const waitSeconds = (t) => (/^Any moment$/.test(t.trim()) ? 0 : /^\d+ min$/.test(t.trim()) ? parseInt(t, 10) * 60 : parseClock(t));
+/** Samples the wait for a while: it must never jump back up (the old countdown looped on every poll). */
+async function neverGoesUp(page, ms) {
+  const samples = [];
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    samples.push(waitSeconds(await page.getByTestId("wait").innerText()));
+    await sleep(400);
+  }
+  return { ok: samples.every((v, i) => i === 0 || v <= samples[i - 1]), samples };
+}
 
 /** A real zone whose local time is now between 10:00 and 10:59, so the clinic day has room on both sides. */
 function clinicZone() {
@@ -240,6 +252,9 @@ async function webhook(body) {
   check(b14.queue_ticket === 14 && b14.whatsapp_opt_in === true, "online patient got ticket #14 with consent stored");
   check((await p.getByTestId("your-ticket").innerText()).trim() === "#14", "phone shows Your ticket #14");
   check((await p.getByTestId("ahead").innerText()).trim() === "2 people", "phone shows 2 people ahead (#12, #13)");
+  // Nobody is being seen yet: the wait must stay steady across polls, not count down and loop back up.
+  const idle = await neverGoesUp(p, 7500);
+  check(idle.ok, `wait never jumps back up while nobody is being seen (${[...new Set(idle.samples)].join(", ")} s)`);
 
   const ticketMsg = await until(() => sentTo(PHONE14, "queue_ticket")[0], 10000);
   check(!!ticketMsg && ticketMsg.body[2] === "14" && ticketMsg.buttonUrlSuffix === `b/${token14}`, "WhatsApp confirmation carries ticket #14 and the live queue link");
@@ -259,6 +274,8 @@ async function webhook(body) {
   await sleep(2100);
   const w1b = parseClock(await p.getByTestId("wait").innerText());
   check(w1b <= w1 - 1 && w1b >= w1 - 4, "countdown ticks every second");
+  const serving12 = await neverGoesUp(p, 7500);
+  check(serving12.ok, "countdown keeps going down across polls while #12 is seen");
   await p.screenshot({ path: SHOTS + "/patient-waiting-light.png", fullPage: true });
   await o.screenshot({ path: SHOTS + "/desk-light.png", fullPage: true });
 

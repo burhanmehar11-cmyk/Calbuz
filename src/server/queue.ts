@@ -153,6 +153,8 @@ export interface PatientQueueState {
   ahead: number;
   /** ISO time the patient should expect to be called. */
   estimatedStart: string | null;
+  /** Set when the wait can't count down by itself (see Position.hold): show it steady. */
+  estimateHold: "idle" | "overrun" | null;
   delayMinutes: number;
   version: number;
   serverNow: string;
@@ -168,6 +170,7 @@ export async function patientQueueState(booking: Booking, business: Business, no
     nowServing: null,
     ahead: 0,
     estimatedStart: null,
+    estimateHold: null,
     delayMinutes: 0,
     version: 0,
     serverNow: now.toISOString(),
@@ -192,6 +195,7 @@ export async function patientQueueState(booking: Booking, business: Business, no
     nowServing: view.serving?.ticket ?? null,
     ahead: pos.ahead,
     estimatedStart: pos.estimatedStart?.toISOString() ?? null,
+    estimateHold: pos.hold,
     delayMinutes: delay,
     version: row?.version ?? 0,
   };

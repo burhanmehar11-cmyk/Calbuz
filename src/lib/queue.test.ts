@@ -70,6 +70,35 @@ describe("clinic queue position", () => {
     const v = buildView([entry(1, -60, "serving", -30), entry(2, -50)]);
     expect(positionOf(v, "b2", at(0), 0).estimatedStart?.toISOString()).toBe(at(0).toISOString());
   });
+
+  it("counts down while a visit is in progress: the estimate stays put as time passes", () => {
+    const v = buildView(line);
+    const a = positionOf(v, "b14", at(4), 0);
+    const b = positionOf(v, "b14", at(7), 0);
+    expect(a.hold).toBeNull();
+    expect(b.estimatedStart?.toISOString()).toBe(a.estimatedStart?.toISOString());
+  });
+
+  it("holds the estimate when nobody is being seen, since it moves with the clock", () => {
+    const v = buildView([entry(1, -30, "completed"), entry(2, -20), entry(3, -10)]);
+    const a = positionOf(v, "b3", at(0), 0);
+    const b = positionOf(v, "b3", at(3), 0);
+    expect(a.hold).toBe("idle");
+    // The same 10-minute wait 3 minutes later: a countdown would loop back up.
+    expect(b.estimatedStart!.getTime() - at(3).getTime()).toBe(a.estimatedStart!.getTime() - at(0).getTime());
+  });
+
+  it("holds the estimate while the current visit runs over", () => {
+    const v = buildView([entry(1, -60, "serving", -30), entry(2, -50), entry(3, -40)]);
+    expect(positionOf(v, "b3", at(0), 0).hold).toBe("overrun");
+  });
+
+  it("doesn't hold when the booked slot decides the time", () => {
+    const v = buildView([entry(1, 0, "completed"), entry(2, 60)]);
+    const pos = positionOf(v, "b2", at(1), 0);
+    expect(pos.hold).toBeNull();
+    expect(pos.estimatedStart?.toISOString()).toBe(at(60).toISOString());
+  });
 });
 
 describe("turn alert timing", () => {

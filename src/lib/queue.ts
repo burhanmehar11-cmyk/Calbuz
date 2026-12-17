@@ -72,23 +72,33 @@ export interface Position {
   ahead: number;
   /** When this patient should expect to be called (null unless waiting). */
   estimatedStart: Date | null;
+  /**
+   * Why the estimate isn't counting down on its own: "idle" when nobody is
+   * being seen, "overrun" when the current visit has gone past its length.
+   * Then the estimate moves with the clock, so a countdown would just loop.
+   */
+  hold: "idle" | "overrun" | null;
 }
 
 export function positionOf(view: QueueView, id: string, now: Date, delayMinutes: number): Position {
-  if (view.serving?.id === id) return { status: "called", ahead: 0, estimatedStart: null };
-  if (view.completed.some((e) => e.id === id)) return { status: "completed", ahead: 0, estimatedStart: null };
-  if (view.noShows.some((e) => e.id === id)) return { status: "no_show", ahead: 0, estimatedStart: null };
+  if (view.serving?.id === id) return { status: "called", ahead: 0, estimatedStart: null, hold: null };
+  if (view.completed.some((e) => e.id === id)) return { status: "completed", ahead: 0, estimatedStart: null, hold: null };
+  if (view.noShows.some((e) => e.id === id)) return { status: "no_show", ahead: 0, estimatedStart: null, hold: null };
   const index = view.waiting.findIndex((e) => e.id === id);
-  if (index < 0) return { status: "not_in_line", ahead: 0, estimatedStart: null };
+  if (index < 0) return { status: "not_in_line", ahead: 0, estimatedStart: null, hold: null };
 
   const before = view.waiting.slice(0, index);
   const me = view.waiting[index];
-  const queueBased = now.getTime() + remainingCurrentMs(view, now) + before.reduce((sum, e) => sum + visitMs(e), 0);
+  const remaining = remainingCurrentMs(view, now);
+  const queueBased = now.getTime() + remaining + before.reduce((sum, e) => sum + visitMs(e), 0);
   const estimate = Math.max(queueBased, me.startAt.getTime()) + Math.max(0, delayMinutes) * MINUTE;
+  // Pinned to "now" only when the line decides it and no visit is counting down.
+  const floating = queueBased > me.startAt.getTime() && remaining === 0;
   return {
     status: "waiting",
     ahead: before.length + (view.serving ? 1 : 0),
     estimatedStart: new Date(estimate),
+    hold: floating ? (view.serving ? "overrun" : "idle") : null,
   };
 }
 

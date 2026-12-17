@@ -77,7 +77,13 @@ export function LiveQueue({ token, initial, dateLabel }: { token: string; initia
     );
   }
 
-  const remaining = state.estimatedStart ? new Date(state.estimatedStart).getTime() - now : 0;
+  // A held estimate moves with the clock, so it's shown as of the last update
+  // instead of counting down and jumping back up on every poll.
+  const held = state.estimateHold !== null && state.estimateHold !== undefined;
+  const remaining = state.estimatedStart
+    ? new Date(state.estimatedStart).getTime() - (held ? new Date(state.serverNow).getTime() : now)
+    : 0;
+  const waitLabel = !held ? formatCountdown(remaining) : remaining < 60_000 ? "Any moment" : `${Math.ceil(remaining / 60_000)} min`;
   const called = state.status === "called";
   const next = state.status === "waiting" && state.ahead === 0;
 
@@ -118,7 +124,7 @@ export function LiveQueue({ token, initial, dateLabel }: { token: string; initia
             <Figure
               icon={<Clock size={16} aria-hidden />}
               label="Estimated wait"
-              value={formatCountdown(remaining)}
+              value={waitLabel}
               called={called}
               strong
               testId="wait"
@@ -127,6 +133,13 @@ export function LiveQueue({ token, initial, dateLabel }: { token: string; initia
         ) : null}
       </dl>
 
+      {state.status === "waiting" && held && !next ? (
+        <p className="border-t border-line px-5 py-3 text-center text-sm" data-testid="hold">
+          {state.estimateHold === "overrun"
+            ? "The current visit is taking longer than planned. Your wait will count down again when it ends."
+            : "Waiting for the doctor to call the next patient. Your wait will count down once they do."}
+        </p>
+      ) : null}
       {state.status === "waiting" && state.delayMinutes > 0 ? (
         <p className="border-t border-line px-5 py-3 text-center text-sm" data-testid="delay">
           The doctor is running about {state.delayMinutes} min late. Your wait includes this.
