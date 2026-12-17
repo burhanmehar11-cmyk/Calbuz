@@ -44,6 +44,8 @@ const LABELS: Record<string, string> = {
   "messaging.whatsapp_queue_ticket": "WhatsApp ticket message",
   "messaging.whatsapp_turn_alert": "WhatsApp turn alert",
   "messaging.whatsapp_follow_up": "WhatsApp follow-up",
+  "messaging.whatsapp_appointment_reminder": "WhatsApp reminder",
+  "messaging.whatsapp_reminder_staff": "WhatsApp reminder sent by CalBuz staff",
   "messaging.whatsapp_opted_out": "WhatsApp updates turned off",
   "messaging.whatsapp_opted_in": "WhatsApp updates turned on",
   "messaging.whatsapp_stop": "WhatsApp STOP reply",

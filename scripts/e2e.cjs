@@ -100,7 +100,7 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   await o.screenshot({ path: SHOTS + "/6-reminders.png", fullPage: true });
   const sendHref = await o.getByRole("link", { name: /Send/ }).first().getAttribute("href");
   const res = await o.request.get(BASE + sendHref, { maxRedirects: 0 });
-  check(res.status() === 302 && res.headers()["location"].startsWith("https://wa.me/92"), "reminder link redirects to wa.me");
+  check(res.status() === 302 && /^https:\/\/wa\.me\/\d{8,15}\?text=/.test(res.headers()["location"] || ""), "reminder link redirects to wa.me");
   console.log("  reminder:", decodeURIComponent(res.headers()["location"].split("text=")[1]));
   await o.reload();
   check(await seen(o.locator(".badge", { hasText: "Opened" })), "reminder marked Opened");

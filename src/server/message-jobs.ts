@@ -465,3 +465,74 @@ export async function scheduleAppointmentReminder(bookingId: string) {
   const lead = b.startAt.getTime() > Date.now() + 86400_000 ? 86400_000 : 3600_000;
   await enqueue(b, "appointment_reminder", new Date(b.startAt.getTime() - lead));
 }
+
+export type ManualReminderResult =
+  | { ok: true; provider: string }
+  | { ok: false; reason: string; detail?: string };
+
+const MANUAL_GAP_MS = 10 * 60_000;
+
+/**
+ * Sends the appointment reminder template right now, for a CalBuz staff member.
+ * Still needs the client's WhatsApp consent and no STOP; doesn't use the
+ * business's reminder credits. Refuses a second send within 10 minutes.
+ */
+export async function sendReminderNow(bookingId: string, staffUserId: string, now = new Date()): Promise<ManualReminderResult> {
+  const booking = await db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
+  if (!booking) return { ok: false, reason: "booking_missing" };
+  const [business, client] = await Promise.all([
+    db.query.businesses.findFirst({ where: eq(businesses.id, booking.businessId) }),
+    db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
+  ]);
+  if (!business || !client) return { ok: false, reason: "booking_missing" };
+  const actor = { type: "staff" as const, id: staffUserId };
+  const refuse = async (reason: string) => {
+    await recordBookingEvent(booking, "messaging.whatsapp_reminder_staff", actor, { kind: "appointment_reminder" }, "skipped", reason);
+    return { ok: false as const, reason };
+  };
+  if (booking.status !== "confirmed") return refuse(booking.status === "cancelled" ? "cancelled" : "not_confirmed");
+  if (booking.startAt <= now) return refuse("stale");
+  if (!client.phone) return refuse("no_phone");
+  if (!booking.reminderConsent && !booking.whatsappOptIn) return refuse("no_consent");
+  if (await isOptedOut(client.phone, business.id)) return refuse("opted_out");
+
+  const recent = await db
+    .select({ id: activityEvents.id })
+    .from(activityEvents)
+    .where(
+      and(
+        eq(activityEvents.key, "messaging.whatsapp_reminder_staff"),
+        eq(activityEvents.targetId, booking.id),
+        eq(activityEvents.result, "ok"),
+        sql`${activityEvents.occurredAt} > ${new Date(now.getTime() - MANUAL_GAP_MS).toISOString()}::timestamptz`,
+      ),
+    )
+    .limit(1);
+  if (recent.length) return { ok: false, reason: "sent_recently" };
+
+  const zone = business.timezone;
+  const msg: TemplateMessage = {
+    kind: "appointment_reminder",
+    to: client.phone,
+    body: [business.name, formatDate(booking.startAt, zone), formatTime(booking.startAt, zone) + " " + zone],
+    buttonUrlSuffix: `b/${booking.manageToken}`,
+  };
+  const ownAccount = await businessSender(business.id);
+  const own = ownAccount?.approved.has(templateName("appointment_reminder")) ? ownAccount : null;
+  if (!own && senderStatus().mode === "missing") return refuse("sender_not_configured");
+  const sent = await sendTemplate(msg, own);
+  const sender = own ? "own" : "platform";
+  if (sent.ok) {
+    await recordBookingEvent(booking, "messaging.whatsapp_reminder_staff", actor, { kind: "appointment_reminder", provider: sent.provider, sender });
+    return { ok: true, provider: sent.provider };
+  }
+  await recordBookingEvent(
+    booking,
+    "messaging.whatsapp_reminder_staff",
+    actor,
+    { kind: "appointment_reminder", sender, ...(sent.detail ? { meta_error: sent.detail } : {}) },
+    "failed",
+    sent.code,
+  );
+  return { ok: false, reason: sent.code, detail: sent.detail };
+}

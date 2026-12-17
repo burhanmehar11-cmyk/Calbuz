@@ -30,7 +30,7 @@ import { issueTicket, recordQueueEvent, touchLineOf } from "./queue";
 export async function recordBookingEvent(
   booking: Pick<Booking, "id" | "businessId" | "status" | "source" | "paymentStatus">,
   key: string,
-  actor: { type: "user" | "client" | "system" | "worker"; id?: string | null },
+  actor: { type: "user" | "client" | "system" | "worker" | "staff"; id?: string | null },
   extra: Record<string, string | number | boolean | null> = {},
   result: "ok" | "failed" | "skipped" = "ok",
   reasonCode?: string,

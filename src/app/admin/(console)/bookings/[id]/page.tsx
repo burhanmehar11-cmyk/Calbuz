@@ -14,6 +14,7 @@ import { bookingDetail, listEvents } from "@/server/admin/queries";
 import { mailTransportName } from "@/server/email";
 import { requireStaff } from "@/server/staff";
 import { KV, Mono, NotConnected, Panel, Pill, localTime, utc } from "../../ui";
+import { WhatsappReminderButton } from "./reminder-button";
 
 export const metadata: Metadata = { title: "Booking" };
 
@@ -76,6 +77,17 @@ async function BookingPage({ params, searchParams }: { params: Params; searchPar
   const now = new Date();
   const ended = b.endAt < now;
   const tz = business.timezone;
+  const waConsent = b.reminderConsent || b.whatsappOptIn;
+  const reminderBlocked =
+    b.status !== "confirmed"
+      ? "Only confirmed bookings get a reminder."
+      : b.startAt <= now
+        ? "The appointment has already started."
+        : !data.clientHasPhone
+          ? "The client has no phone number."
+          : !waConsent
+            ? "The client didn't agree to WhatsApp messages."
+            : null;
   const summary = [
     `Booking ${shortId(b.id)} (#${b.code}) · workspace ${shortId(business.id)}`,
     `Status ${b.status}, source ${b.source}, attendance ${b.attendance}`,
@@ -165,8 +177,18 @@ async function BookingPage({ params, searchParams }: { params: Params; searchPar
           <Panel title="Calendar and messages">
             <NotConnected what="Calendar write" why="No calendar sync exists: the client gets an .ics file with the confirmation." />
             <div className="mt-3">
-              <KV rows={[["Email delivery", mailTransportName() === "smtp" ? <Pill key="m" tone="good">SMTP</Pill> : <Pill key="m" tone="warn">Server log only</Pill>]]} />
+              <KV
+                rows={[
+                  ["Email delivery", mailTransportName() === "smtp" ? <Pill key="m" tone="good">SMTP</Pill> : <Pill key="m" tone="warn">Server log only</Pill>],
+                  ["WhatsApp consent", waConsent ? <Pill key="w" tone="good">yes</Pill> : <Pill key="w" tone="neutral">no</Pill>],
+                ]}
+              />
             </div>
+            {roleCan(ctx.staff.role, "support.reply") ? (
+              <div className="mt-3 border-t border-line pt-3" data-testid="whatsapp-reminder">
+                <WhatsappReminderButton bookingId={b.id} code={b.code} disabledReason={reminderBlocked} />
+              </div>
+            ) : null}
           </Panel>
         </div>
       </div>
