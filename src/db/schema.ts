@@ -193,6 +193,8 @@ export const businesses = pgTable("businesses", {
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
   /** The trialEndsAt that the "free Pro ends soon" email went out for; a new or extended end date sends again. */
   trialEndingEmailFor: timestamp("trial_ending_email_for", { withTimezone: true }),
+  /** The trial end the "free Pro has ended" email was sent for (one per end date). */
+  trialEndedEmailFor: timestamp("trial_ended_email_for", { withTimezone: true }),
   logoId: uuid("logo_id"),
   brandColor: text("brand_color"),
   brandHeadline: text("brand_headline"),

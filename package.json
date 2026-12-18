@@ -24,6 +24,7 @@
     "test:e2e:payments": "node scripts/e2e-payments.cjs",
     "test:e2e:manual-payments": "node scripts/e2e-manual-payments.cjs",
     "test:e2e:admin-reminder": "node scripts/e2e-admin-reminder.cjs",
+    "test:e2e:trial-emails": "node scripts/e2e-trial-emails.cjs",
     "test:e2e:billing": "node scripts/e2e-billing.cjs",
     "test:e2e:reschedule": "node scripts/e2e-reschedule.cjs",
     "test:e2e:after-booking": "node scripts/e2e-after-booking.cjs",

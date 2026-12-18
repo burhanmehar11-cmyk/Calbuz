@@ -134,3 +134,74 @@ export async function sendTrialEndingEmails(now = new Date()): Promise<number> {
   }
   return sent;
 }
+
+/**
+ * "Your free Pro has ended": once per end date, to workspaces whose free Pro ended
+ * in the last 2 days and that haven't subscribed. They're already on Free (the trial
+ * end is the switch), so this only asks them to upgrade. The same cron as above
+ * runs it, so it lands the day the trial ends.
+ */
+export async function sendTrialEndedEmails(now = new Date()): Promise<number> {
+  const due = await db
+    .select({ id: businesses.id, name: businesses.name, timezone: businesses.timezone, trialEndsAt: businesses.trialEndsAt, ownerId: businesses.ownerId })
+    .from(businesses)
+    .where(
+      and(
+        eq(businesses.plan, "free"),
+        isNull(businesses.paddleSubscriptionId),
+        lte(businesses.trialEndsAt, now),
+        gt(businesses.trialEndsAt, new Date(now.getTime() - 2 * DAY)),
+        sql`${businesses.trialEndedEmailFor} is distinct from ${businesses.trialEndsAt}`,
+      ),
+    )
+    .limit(200);
+  let sent = 0;
+  for (const b of due) {
+    const [claimed] = await db
+      .update(businesses)
+      .set({ trialEndedEmailFor: sql`${businesses.trialEndsAt}` })
+      .where(and(eq(businesses.id, b.id), sql`${businesses.trialEndedEmailFor} is distinct from ${businesses.trialEndsAt}`))
+      .returning({ id: businesses.id });
+    if (!claimed) continue;
+    const owner = await db.query.users.findFirst({ where: eq(users.id, b.ownerId) });
+    if (!owner) continue;
+    const first = owner.name.split(/\s+/)[0] || owner.name;
+    const { html, text } = letter(
+      `Your free Pro has ended, ${first}`,
+      [
+        `Your free month of Pro on CalBuz ended on ${formatLongDate(b.trialEndsAt!, b.timezone)}, so ${b.name} is now on the Free plan. Your booking page still works, and all your bookings, clients and services are safe.`,
+        "Upgrade to Pro to switch these back on:\n• Premium booking page templates, your colours and fonts, and no CalBuz badge\n• Automatic WhatsApp reminders\n• Extra calendars and Zoom\n• Routing forms, Slack, HubSpot and Mailchimp\n• Deposits, packages and analytics",
+        "Your Pro settings are saved, so everything comes straight back the moment you upgrade. Questions, or something that stopped you? Just reply to this email. We read every one.",
+      ],
+      { label: "Upgrade to Pro", url: appUrl("/app/settings/billing?plan=pro") },
+      "You're getting this because your CalBuz workspace's free Pro has just ended.",
+      { label: "Free Pro ended", tone: "warn" },
+    );
+    try {
+      await sendMail({ from: helloFrom(), replyTo: helloAddress(), to: owner.email, subject: "Your free Pro has ended: upgrade to keep Pro features", html, text });
+      sent++;
+    } catch (err) {
+      await db.update(businesses).set({ trialEndedEmailFor: null }).where(eq(businesses.id, b.id));
+      console.error("[trial] ended email failed", b.id, err);
+      continue;
+    }
+    await notify({
+      businessId: b.id,
+      kind: "billing.trial_ended",
+      title: "Your free Pro has ended",
+      body: "You're on Free now. Upgrade to switch your Pro features back on.",
+      href: "/app/settings/billing?plan=pro",
+    });
+    await recordEventSafe({
+      key: "billing.trial_ended_email",
+      category: "billing",
+      businessId: b.id,
+      actor: { type: "system" },
+      target: { type: "workspace", id: b.id },
+      channel: "job",
+      result: "ok",
+      metadata: { endedAt: b.trialEndsAt!.toISOString() },
+    });
+  }
+  return sent;
+}

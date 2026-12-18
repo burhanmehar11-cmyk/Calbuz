@@ -2,7 +2,7 @@ import { purgeSignIns } from "@/server/admin/networks";
 import { sendDueReminders } from "@/server/email";
 import { retryIntegrationSync } from "@/server/integrations/sync";
 import { testClock } from "@/server/test-clock";
-import { sendTrialEndingEmails } from "@/server/trial";
+import { sendTrialEndedEmails, sendTrialEndingEmails } from "@/server/trial";
 
 /**
  * Run every 10–15 minutes from any scheduler (Vercel Cron, GitHub Actions, crontab):
@@ -22,5 +22,9 @@ export async function GET(request: Request) {
     console.error("Trial ending emails failed", err);
     return 0;
   });
-  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails }, { headers: { "Cache-Control": "no-store" } });
+  const trialEndedEmails = await sendTrialEndedEmails(now).catch((err) => {
+    console.error("Trial ended emails failed", err);
+    return 0;
+  });
+  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails }, { headers: { "Cache-Control": "no-store" } });
 }

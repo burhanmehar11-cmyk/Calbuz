@@ -218,6 +218,13 @@
       "when": 1797491454239,
       "tag": "0030_trial_ending_email",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797628376039,
+      "tag": "0031_trial_ended_email",
+      "breakpoints": true
     }
   ]
 }

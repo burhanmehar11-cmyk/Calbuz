@@ -1,0 +1,1 @@
+ALTER TABLE "businesses" ADD COLUMN "trial_ended_email_for" timestamp with time zone;
