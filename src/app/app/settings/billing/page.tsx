@@ -118,7 +118,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
           ) : business.trialEndsAt ? (
             <p>Your Pro trial has ended. Your saved Pro settings will be available when you upgrade.</p>
           ) : <>
-            <div><h2 className="font-bold">Try Pro for 14 days</h2>
+            <div><h2 className="font-bold">Try Pro free for one month</h2>
               <p className="text-sm text-muted">No credit card or automatic charge. Return to Free when the trial ends.</p></div>
             <form action={startTrial}><button className="btn-primary btn-sm">Start free trial</button></form>
           </>}

@@ -11,7 +11,7 @@ export function TrialBanner({ page }: { page: "login" | "signup" }) {
     <div className="mb-5 rounded-2xl bg-tint p-4 text-center text-sm">
       {next === TRIAL_NEXT ? (
         <>
-          <p className="font-bold text-brand">Your 14-day Pro trial</p>
+          <p className="font-bold text-brand">Your free month of Pro</p>
           <p className="mt-1">
             Your trial starts when you sign in or finish setting up a new workspace. One trial per Free workspace. No
             card needed. You return to Free unless you subscribe.
@@ -23,9 +23,9 @@ export function TrialBanner({ page }: { page: "login" | "signup" }) {
       ) : (
         <>
           <Link className="font-bold text-brand hover:underline" href={trialAuthPath(page)}>
-            Try Pro free for 14 days →
+            Try Pro free for 1 month →
           </Link>
-          <p className="mt-1 text-muted">No credit card required. One trial per workspace.</p>
+          <p className="mt-1 text-muted">{page === "signup" ? "Every new account gets a free month of Pro. " : ""}No credit card required. One trial per workspace.</p>
         </>
       )}
     </div>

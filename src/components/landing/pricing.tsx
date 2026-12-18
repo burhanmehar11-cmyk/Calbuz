@@ -64,7 +64,7 @@ export function Pricing() {
                 {yearly && p.monthly > 0 ? `You save $${p.monthly * 2} a year` : ""}
               </p>
               {p.name === "Pro" ? <form action={requestTrial}>
-                <button className="btn-primary mt-5 w-full">Try Pro free for 14 days</button>
+                <button className="btn-primary mt-5 w-full">Try Pro free for 1 month</button>
               </form> : <Link
                 href={p.monthly === 0 ? "/signup" : `/app/settings/billing?plan=${p.name.toLowerCase()}&interval=${yearly ? "year" : "month"}`}
                 className="btn-secondary mt-5 w-full"

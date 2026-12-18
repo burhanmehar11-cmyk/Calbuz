@@ -9,7 +9,8 @@ import { appUrl } from "./messages";
 import { notify } from "./notifications";
 import { helloAddress, helloFrom, letter } from "./platform-email";
 
-export const trialExpiry = sql`now() + interval '336 hours'`;
+// One month (TRIAL_DAYS in src/lib/trial.ts).
+export const trialExpiry = sql`now() + interval '30 days'`;
 
 export async function beginTrial(userId: string, sessionId: string) {
   return db.transaction(async (tx) => {
@@ -58,7 +59,7 @@ export async function beginTrial(userId: string, sessionId: string) {
 const DAY = 86_400_000;
 
 /**
- * "Your free Pro ends soon": once per end date, to workspaces on free Pro (the 14-day
+ * "Your free Pro ends soon": once per end date, to workspaces on free Pro (the one-month
  * trial or days given by staff) that end within the next 3 days. The daily cron runs
  * this, so the email lands 2–3 days before the end. Paying ends the free Pro, so
  * paid workspaces never match.

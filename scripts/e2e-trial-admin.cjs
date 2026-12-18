@@ -20,9 +20,9 @@ const click = async (p, name) => p.getByRole("button", { name }).first().click()
 async function openTrial(p, fromBanner = false) {
   await p.goto(BASE + "/?utm_source=producthunt");
   const section = fromBanner ? p.getByRole("form", { name: "Pro trial offer" }) : p.getByRole("main");
-  await click(section, "Try Pro free for 14 days");
+  await click(section, "Try Pro free for 1 month");
   await p.waitForURL("**/login?next=*");
-  await visible(p.getByText("Your 14-day Pro trial"));
+  await visible(p.getByText("Your free month of Pro"));
   const google = p.locator('a[href^="/api/auth/google/start"]');
   if (await google.count()) assert.match(await google.getAttribute("href"), /trial%3Dpro/);
 }
@@ -37,18 +37,18 @@ async function signup(p, n, trial) {
   await p.getByLabel("Password").fill(password);
   await click(p, /Create account/);
   await p.waitForURL("**/onboarding");
-  if (trial) await visible(p.getByText(/trial starts when you finish/));
+  await visible(p.getByText(/free month of Pro starts when you finish/));
   await p.locator("#country").selectOption("US");
   await p.getByLabel("Business name").fill("Test " + id + " " + n);
   await click(p, "Create my booking page");
   await p.waitForURL("**/app/services/new?welcome=1");
   const row = await data(n);
-  assert.equal(Boolean(row.trial_ends_at), trial);
-  if (trial) {
-    assert.equal(row.signup_source, "producthunt");
-    assert(Math.abs(row.trial_ends_at - Date.now() - 14 * 86400000) < 60000);
-  }
-  console.log("ok signup", trial ? "trial with attribution" : "ordinary signup remains Free");
+  // Every new workspace gets a free month of Pro, with or without the trial button.
+  assert.equal(row.plan, "free");
+  assert(row.trial_ends_at, "new workspace starts a Pro trial");
+  assert(Math.abs(row.trial_ends_at - Date.now() - 30 * 86400000) < 60000, "the trial lasts 30 days");
+  if (trial) assert.equal(row.signup_source, "producthunt");
+  console.log("ok signup", trial ? "trial with attribution" : "ordinary signup also gets a 30-day Pro trial");
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -110,7 +110,7 @@ async function signup(p, n, trial) {
     const before = await data(2);
     assert(before.trial_ends_at);
     await p.goto(BASE + "/pricing");
-    await click(p, "Try Pro free for 14 days");
+    await click(p, "Try Pro free for 1 month");
     await p.waitForURL("**/app/settings/billing");
     assert.equal(+(await data(2)).trial_ends_at, +before.trial_ends_at);
     console.log("ok existing account trial and repeat protection");

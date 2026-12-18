@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses } from "@/db/schema";
-import { getCurrentSession, requireUser } from "@/server/auth";
+import { requireUser } from "@/server/auth";
 import { Logo } from "@/components/logo";
 import { allTimeZones, countryOptions, isCountryCode } from "@/lib/countries";
 import { examplePhone } from "@/lib/phone";
@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: "Set up your business" };
 
 async function Gate() {
   const user = await requireUser();
-  const trial = (await getCurrentSession())?.session.trialRequested;
   const existing = await db.query.businesses.findFirst({ where: eq(businesses.ownerId, user.id) });
   if (existing) redirect("/app");
   // Hosting platforms pass the visitor's country; otherwise the browser guesses.
@@ -27,7 +26,7 @@ async function Gate() {
     <>
       <h1 className="mb-1 text-2xl font-bold">Welcome, {user.name.split(" ")[0]}!</h1>
       <p className="mb-6 text-muted">Tell us about your business. You can change all of this later.</p>
-      {trial && <p className="mb-5 rounded-xl bg-tint p-3 text-sm font-bold">Your free 14-day Pro trial starts when you finish setup.</p>}
+      <p className="mb-5 rounded-xl bg-tint p-3 text-sm font-bold" data-testid="onboarding-trial">Your free month of Pro starts when you finish setup. No card needed.</p>
       <BusinessForm
         countries={countries}
         zones={allTimeZones()}

@@ -106,7 +106,7 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
       },
       {
         q: "How do I upgrade, cancel or get a refund?",
-        a: "Settings → Plan & billing to upgrade or try Pro free for 14 days. To cancel, use Manage billing on the same page: you keep your plan until the end of the period. Every payment can be refunded in full within 14 days.",
+        a: "Settings → Plan & billing to upgrade. New accounts get Pro free for their first month, and you return to Free automatically unless you subscribe. To cancel, use Manage billing on the same page: you keep your plan until the end of the period. Every payment can be refunded in full within 14 days.",
         link: { label: "Plan & billing", href: "/app/settings/billing" },
         keywords: "cancel refund subscription invoice payment",
       },

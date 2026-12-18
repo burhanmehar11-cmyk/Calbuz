@@ -14,7 +14,7 @@ export default function PricingPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto mb-10 max-w-2xl text-center">
           <h1 className="text-5xl font-bold tracking-tight">CalBuz pricing</h1>
-          <p className="mt-5 text-lg text-muted">Start with a free booking page for one person. Try Pro for 14 days from Plan & billing. No card or automatic charge. Prices in US dollars.</p>
+          <p className="mt-5 text-lg text-muted">Start with a free booking page for one person. Every new account gets Pro free for one month. No card or automatic charge. Prices in US dollars.</p>
         </header>
         <Pricing />
         <section className="mx-auto mt-16 max-w-3xl" data-testid="new-features-by-plan">

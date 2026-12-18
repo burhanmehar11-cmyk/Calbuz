@@ -115,7 +115,6 @@ const businessSchema = z.object({
 
 export async function createBusiness(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
-  const current = await getCurrentSession();
   const parsed = businessSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields: fieldsOf(fd) };
   const { name, address } = parsed.data;
@@ -147,7 +146,8 @@ export async function createBusiness(_: FormState, fd: FormData): Promise<FormSt
       .insert(businesses)
       .values({
         ownerId: user.id,
-        trialEndsAt: current?.session.trialRequested ? trialExpiry : null,
+        // Every new workspace starts with a free month of Pro.
+        trialEndsAt: trialExpiry,
         name,
         slug,
         whatsappNumber,

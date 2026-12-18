@@ -58,7 +58,7 @@ async function run() {
     const [trial] =
       await sql`select plan, extract(epoch from (trial_ends_at-now())) as duration from businesses where id=${b.id}`;
     assert.equal(trial.plan, "free");
-    assert(Math.abs(Number(trial.duration) - 14 * 86400) < 30);
+    assert(Math.abs(Number(trial.duration) - 30 * 86400) < 30);
     await o.goto(base + "/app/settings/tools");
     await o.locator("input[name=enabled]").check();
     await button(o, "Save").click();

@@ -244,7 +244,7 @@ export default function Home() {
           className="group flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 bg-ink px-3 py-2.5 text-[13px] font-semibold text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:gap-3 sm:text-sm"
         >
           <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-ink">No card needed</span>
-          <span className="group-hover:underline group-hover:underline-offset-4">Try Pro free for 14 days</span>
+          <span className="group-hover:underline group-hover:underline-offset-4">Try Pro free for 1 month</span>
           <ArrowRight size={15} aria-hidden className="shrink-0 transition-transform motion-safe:group-hover:translate-x-1" />
         </button>
       </form>
@@ -274,7 +274,7 @@ export default function Home() {
                   Sign up free <ArrowRight size={18} />
                 </Link>
                 <form action={requestTrial}>
-                  <button className="btn-secondary h-13 w-full px-6 text-[17px]">Try Pro free for 14 days</button>
+                  <button className="btn-secondary h-13 w-full px-6 text-[17px]">Try Pro free for 1 month</button>
                 </form>
               </div>
               <p className="mt-3 text-sm text-muted">
