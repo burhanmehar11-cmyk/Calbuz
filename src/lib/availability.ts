@@ -13,6 +13,8 @@ import { addDaysToKey, dateKeyInZone, diffDays, weekdayOfKey, zonedToUtc } from 
  *  5. A slot must fit the service length inside open hours, respect minimum notice
  *     and the booking window, and its buffered span must not overlap other bookings.
  *  6. Group services: bookings of the same service at the same start share seats.
+ *  7. A service's weekly limit closes the rest of a full week; a person's daily
+ *     limit takes them out of a day once they have that many bookings.
  */
 
 export interface WeeklyRange {
@@ -33,6 +35,10 @@ export interface ResourceInput {
   id: string | null;
   hours?: WeeklyRange[];
   overrides?: OverrideRange[];
+  /** Most bookings this person takes a day (any service). */
+  maxPerDay?: number | null;
+  /** Round robin preference: higher goes first when several are free (default 1). */
+  priority?: number;
 }
 
 export interface ExistingBooking {
@@ -64,6 +70,7 @@ export interface ServiceRules {
   bufferAfterMinutes: number;
   capacity: number;
   maxPerDay?: number | null;
+  maxPerWeek?: number | null;
 }
 
 export interface BusinessRules {
@@ -87,6 +94,10 @@ export interface AvailabilityInput {
   busy?: BusyBlock[];
   /** Collective service: a time is open only when every resource is free, and all of them host it. */
   collective?: boolean;
+  /** Starts of this service's bookings across the weeks shown, for the weekly limit. */
+  serviceWeekStarts?: Date[];
+  /** Bookings per person in the week being picked for (balanced round robin). Key "" = the business. */
+  weekLoad?: Record<string, number>;
   now: Date;
   fromDate: string;
   days: number;
@@ -186,6 +197,14 @@ export function openRangesFor(
 
 const MINUTE = 60_000;
 
+/** The Monday that starts the week holding a local date key. */
+export function weekStartKey(date: string): string {
+  return addDaysToKey(date, -((weekdayOfKey(date) + 6) % 7));
+}
+
+/** Bookings that count toward a person's daily limit: real ones, not calendar busy time. */
+export const countsAsBooking = (b: ExistingBooking) => b.serviceId !== "__calendar_busy__";
+
 export function computeAvailability(input: AvailabilityInput): DayAvailability[] {
   const { business, service, now } = input;
   const tz = business.timezone;
@@ -229,10 +248,23 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
       }
     }
 
+    if (service.maxPerWeek != null && input.serviceWeekStarts) {
+      const week = weekStartKey(date);
+      const countWeek = input.serviceWeekStarts.filter((d) => weekStartKey(dateKeyInZone(d, tz)) === week).length;
+      if (countWeek >= service.maxPerWeek) {
+        result.push({ date, slots: [] });
+        continue;
+      }
+    }
+
     const byMinute = new Map<number, Slot>();
     for (const resource of input.resources) {
-      const ranges = openRangesFor(input, resource, date, closedSet);
       const own = bookingsByResource.get(resource.id) ?? [];
+      if (resource.maxPerDay != null) {
+        const that = own.filter((b) => countsAsBooking(b) && dateKeyInZone(b.start, tz) === date).length;
+        if (that >= resource.maxPerDay) continue;
+      }
+      const ranges = openRangesFor(input, resource, date, closedSet);
 
       for (const [rangeStart, rangeEnd] of ranges) {
         for (let m = rangeStart; m + service.durationMinutes <= rangeEnd; m += increment) {
@@ -288,6 +320,13 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
 export type SlotPick = { ok: true; resourceId: string | null } | { ok: false };
 
 /**
+ * How "anyone available" is assigned: the least busy that day (default),
+ * round robin taking turns (resources come pre-rotated), or round robin
+ * balanced on bookings that week. Round robin prefers higher priority first.
+ */
+export type AssignMode = "least_busy" | "rotate" | "balanced";
+
+/**
  * Checks one requested start time against live availability and picks who
  * takes it. With preferredResourceId set, only that resource is accepted.
  */
@@ -295,8 +334,9 @@ export function pickResourceForSlot(
   input: Omit<AvailabilityInput, "fromDate" | "days">,
   startIso: string,
   preferredResourceId?: string | null,
-  roundRobin = false,
+  mode: AssignMode | boolean = "least_busy",
 ): SlotPick {
+  const assign: AssignMode = mode === true ? "rotate" : mode === false ? "least_busy" : mode;
   const start = new Date(startIso);
   if (Number.isNaN(start.getTime())) return { ok: false };
   const date = dateKeyInZone(start, input.business.timezone);
@@ -310,10 +350,18 @@ export function pickResourceForSlot(
       ? { ok: true, resourceId: preferredResourceId }
       : { ok: false };
   }
-  return {
-    ok: true,
-    resourceId: roundRobin ? slot.resourceIds[0] : pickLeastBusy(slot.resourceIds, input.bookings, date, input.business.timezone),
-  };
+  if (assign === "least_busy") {
+    return { ok: true, resourceId: pickLeastBusy(slot.resourceIds, input.bookings, date, input.business.timezone) };
+  }
+  // Round robin: only the highest priority among the free people, kept in the given (rotated) order.
+  const priorityOf = (id: string | null) => input.resources.find((r) => r.id === id)?.priority ?? 1;
+  const top = Math.max(...slot.resourceIds.map(priorityOf));
+  const pool = slot.resourceIds.filter((id) => priorityOf(id) === top);
+  if (assign === "rotate") return { ok: true, resourceId: pool[0] ?? null };
+  const load = (id: string | null) => input.weekLoad?.[id ?? ""] ?? 0;
+  // Fewest bookings this week; ties keep the rotation order.
+  const best = pool.reduce((a, b) => (load(b) < load(a) ? b : a), pool[0] ?? null);
+  return { ok: true, resourceId: best };
 }
 
 /** "Anyone available": choose the free resource with the fewest bookings that day. */

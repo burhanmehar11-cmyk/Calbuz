@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Globe, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
@@ -42,6 +42,8 @@ interface Props {
   /** Clinic queue: offer the (unticked) WhatsApp updates opt-in. */
   whatsappUpdates?: boolean;
   service: FlowService;
+  /** Lengths the client can choose (minutes, shortest first). One entry = no choice. */
+  durations?: number[];
   staff: { id: string; name: string }[];
   /** The person the initial times are for (a link chose them). */
   initialStaffId?: string | null;
@@ -81,6 +83,10 @@ export function BookingFlow(props: Props) {
   const [hour12, setHour12] = useState(true);
   const moving = props.reschedule ?? null;
   const [staffId, setStaffId] = useState<string>(moving?.staffId ?? props.initialStaffId ?? "");
+  const durations = !moving && props.durations && props.durations.length > 1 ? props.durations : null;
+  const [length, setLength] = useState(service.durationMinutes);
+  // load() reads the latest choice without being recreated.
+  const lengthRef = useRef(length);
   const [days, setDays] = useState<PublicDay[]>(props.initialDays);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(
@@ -92,7 +98,7 @@ export function BookingFlow(props: Props) {
   const [quote, setQuote] = useState<{code:string; price:number|null}>();
   const [visits, setVisits] = useState(1);
   const discount = coupon && quote?.code === coupon ? quote.price : undefined;
-  const [bookState, action] = useActionState(bookSlot, undefined);
+  const [bookState, action, booking] = useActionState(bookSlot, undefined);
   const [moveState, moveAction] = useActionState(rescheduleBooking, undefined);
   const state = moving ? moveState : bookState;
 
@@ -120,6 +126,7 @@ export function BookingFlow(props: Props) {
         );
         if (from) q.set("from", from);
         if (staff) q.set("staff", staff);
+        if (lengthRef.current !== service.durationMinutes) q.set("len", String(lengthRef.current));
         const res = await fetch(`/api/availability?${q}`);
         if (!res.ok) return;
         const data = (await res.json()) as { days: PublicDay[] };
@@ -132,7 +139,7 @@ export function BookingFlow(props: Props) {
         setLoading(false);
       }
     },
-    [businessSlug, linkToken, packageToken, service.slug, viewTz, businessTz, moving],
+    [businessSlug, linkToken, packageToken, service.slug, service.durationMinutes, viewTz, businessTz, moving],
   );
 
   // A slot was taken while the client typed: refresh times and go back.
@@ -226,11 +233,20 @@ export function BookingFlow(props: Props) {
           </p>
           <p className="mt-1 text-sm text-muted">
             <span className="font-mono">{zoneLabel(start, viewTz)}</span>
+            {durations ? ` · ${length} min` : ""}
             {staffId ? ` · with ${staff.find((s) => s.id === staffId)?.name}` : ""}
           </p>
         </div>
 
-        <form action={action} className="mt-5 space-y-4">
+        <form
+          // Submit without React's automatic reset, so an error keeps what the client typed.
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            startTransition(() => action(fd));
+          }}
+          className="mt-5 space-y-4"
+        >
           <FormError message={state?.error} />
           {linkToken ? (
             <input type="hidden" name="link" value={linkToken} />
@@ -243,6 +259,7 @@ export function BookingFlow(props: Props) {
           <input type="hidden" name="inviteeTimezone" value={viewTz} />
           <input type="hidden" name="start" value={selectedStart} />
           <input type="hidden" name="staffId" value={staffId} />
+          <input type="hidden" name="durationMinutes" value={length} />
           {packageToken ? (
             <>
               <input type="hidden" name="pack" value={packageToken} />
@@ -327,7 +344,24 @@ export function BookingFlow(props: Props) {
           ) : null}
 
           {policyBox}
-          {dates && <SubmitButton pendingText="Booking…">
+          {!packageToken ? (
+            <div>
+              <label className="label" htmlFor="guests">
+                Invite guests <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <input
+                className="field"
+                id="guests"
+                name="guests"
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                placeholder="name@example.com, another@example.com"
+              />
+              <p className="hint">Up to 10 emails, separated by commas. They get the confirmation and calendar invite.</p>
+            </div>
+          ) : null}
+          {dates && <SubmitButton pendingText="Booking…" busy={booking}>
             {service.requiresApproval ? "Request booking" : "Confirm booking"}
           </SubmitButton>}
           {service.requiresApproval ? (
@@ -340,6 +374,32 @@ export function BookingFlow(props: Props) {
 
   return (
     <div>
+      {durations ? (
+        <div className="mb-5" data-testid="duration-picker">
+          <p className="label flex items-center gap-1.5">
+            <Clock size={16} /> How long
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {durations.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setLength(m);
+                  lengthRef.current = m;
+                  // Keep the client's day; it falls back to the first open one if the new length doesn't fit.
+                  const keep = activeDate;
+                  void load(days[0]?.date ?? null, staffId, false).then(() => keep && setSelectedDate(keep));
+                }}
+                className={`btn-sm btn ${length === m ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-surface text-ink hover:border-brand"}`}
+                aria-pressed={length === m}
+              >
+                {m < 60 || m % 60 ? `${m} min` : `${m / 60} hour${m === 60 ? "" : "s"}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {staff.length > 1 ? (
         <div className="mb-5">
           <p className="label flex items-center gap-1.5">

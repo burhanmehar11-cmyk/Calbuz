@@ -57,6 +57,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
   const sameStaff = booking.staffId && people.some((p) => p.id === booking.staffId) ? booking.staffId : null;
   const input = await loadAvailabilityInput(db, business, service, dateKeyInZone(now, business.timezone), 14, now, sameStaff, {
     exclude: { id: booking.id, start: booking.startAt, end: booking.endAt },
+    durationMinutes: Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60_000),
   });
 
   return (

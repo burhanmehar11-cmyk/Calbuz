@@ -203,6 +203,8 @@ export const businesses = pgTable("businesses", {
   customDomain: text("custom_domain").unique(),
   domainChallenge: uuid("domain_challenge").defaultRandom(),
   roundRobin: boolean("round_robin").notNull().default(false),
+  /** "rotate": take turns. "balanced": the person with the fewest bookings that week goes next. */
+  roundRobinMode: text("round_robin_mode").$type<"rotate" | "balanced">().notNull().default("rotate"),
   automaticReminders: boolean("automatic_reminders").notNull().default(false),
   reminderCredits: integer("reminder_credits").notNull().default(0),
   apiKeyHash: text("api_key_hash").unique(),
@@ -275,8 +277,14 @@ export const staff = pgTable(
     portalRole: text("portal_role"),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Round robin preference when several people are free: 2 high, 1 normal, 0 low. */
+    priority: integer("priority").notNull().default(1),
+    /** Most bookings this person takes a day, across services. Null = no limit. */
+    maxPerDay: integer("max_per_day"),
+    /** Personal booking link: /{business}/with/{slug}. */
+    slug: text("slug"),
   },
-  (t) => [index("staff_business_idx").on(t.businessId)],
+  (t) => [index("staff_business_idx").on(t.businessId), uniqueIndex("staff_business_slug_idx").on(t.businessId, t.slug)],
 );
 
 /** Weekly opening hours. staffId null = business-wide hours. */
@@ -360,6 +368,14 @@ export const services = pgTable(
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
     bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
     maxPerDay: integer("max_per_day"),
+    /** Cap on bookings of this service per week (Monday to Sunday, business time). Null = no limit. */
+    maxPerWeek: integer("max_per_week"),
+    /** This service's own minimum notice; null = the business setting. */
+    minNoticeMinutes: integer("min_notice_minutes"),
+    /** How many days ahead clients can book this service; null = the business setting. */
+    bookingWindowDays: integer("booking_window_days"),
+    /** Extra lengths the client can choose besides durationMinutes (Pro). Null or empty = one length. */
+    durationOptions: integer("duration_options").array(),
     requiresApproval: boolean("requires_approval").notNull().default(false),
     /** Extra questions on the booking form. */
     questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
@@ -448,6 +464,8 @@ export const bookings = pgTable(
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
     answers: jsonb("answers").$type<Record<string, string>>(),
+    /** People the client invited; they get the confirmation, invite, reminders and changes. */
+    guestEmails: text("guest_emails").array(),
     notes: text("notes"),
     /** The invitee's own time zone, for their messages and emails. */
     inviteeTimezone: text("invitee_timezone"),

@@ -6,12 +6,14 @@ import { loadAvailabilityInput } from "@/server/availability";
 import { resolveBookingTarget } from "@/server/public";
 import { getBookingByToken } from "@/server/bookings";
 import { clientChange, policyOf } from "@/lib/booking-policy";
+import { durationChoices } from "@/lib/booking-options";
 import type { Business, Service } from "@/db/schema";
 
 /**
  * GET /api/availability?b=<business slug>&s=<service slug>&staff=<id>&from=YYYY-MM-DD&days=14
  * or ?link=<single-use token> instead of b and s,
  * or ?reschedule=<booking manage token>: times to move that booking to.
+ * &len=<minutes>: one of the service's lengths (a moved booking keeps its own).
  */
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
@@ -38,7 +40,13 @@ export async function GET(request: NextRequest) {
   const days = Math.min(Math.max(Number(q.get("days")) || 14, 1), 31);
   const staffId = q.get("staff") || null;
 
-  const input = await loadAvailabilityInput(db, business, service, fromDate, days, now, staffId, { exclude });
+  const len = Number(q.get("len"));
+  const durationMinutes = exclude
+    ? Math.round((exclude.end.getTime() - exclude.start.getTime()) / 60_000)
+    : durationChoices(service, business).includes(len)
+      ? len
+      : service.durationMinutes;
+  const input = await loadAvailabilityInput(db, business, service, fromDate, days, now, staffId, { exclude, durationMinutes });
   return Response.json(
     { timezone: business.timezone, days: toPublicDays(computeAvailability(input)) },
     { headers: { "Cache-Control": "no-store" } },

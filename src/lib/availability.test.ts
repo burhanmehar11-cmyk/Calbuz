@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeAvailability, pickResourceForSlot, type AvailabilityInput } from "./availability";
+import { computeAvailability, pickResourceForSlot, weekStartKey, type AvailabilityInput } from "./availability";
 import { formatTime } from "./time";
 
 const TZ = "Asia/Karachi"; // UTC+5, no DST
@@ -276,5 +276,62 @@ describe("collective services", () => {
   it("books with the first host leading, ignoring a preference", () => {
     expect(pickResourceForSlot(input, "2026-12-14T07:00:00.000Z", "bilal")).toEqual({ ok: true, resourceId: "ayesha" });
     expect(pickResourceForSlot(input, "2026-12-14T05:30:00.000Z")).toEqual({ ok: false });
+  });
+});
+
+describe("booking limits and team assignment", () => {
+  const busy = (staffId: string | null, iso: string, mins = 60) => ({
+    staffId,
+    serviceId: "svc",
+    start: new Date(iso),
+    end: new Date(new Date(iso).getTime() + mins * 60_000),
+  });
+
+  it("closes the rest of the week once the weekly limit is reached", () => {
+    const input = base({
+      service: { ...base().service, maxPerWeek: 2 },
+      days: 7,
+      // Mon 14 and Tue 15 Dec are taken; the week (Mon–Sun) is full.
+      serviceWeekStarts: [new Date("2026-12-14T05:00:00Z"), new Date("2026-12-15T05:00:00Z")],
+    });
+    const days = computeAvailability(input);
+    expect(days.find((d) => d.date === "2026-12-16")?.slots).toEqual([]);
+    // Monday 21 Dec starts a new week.
+    const next = computeAvailability({ ...input, fromDate: "2026-12-21", days: 1 });
+    expect(next[0].slots.length).toBeGreaterThan(0);
+  });
+
+  it("weekStartKey starts weeks on Monday", () => {
+    expect(weekStartKey("2026-12-14")).toBe("2026-12-14");
+    expect(weekStartKey("2026-12-20")).toBe("2026-12-14");
+    expect(weekStartKey("2026-12-21")).toBe("2026-12-21");
+  });
+
+  it("skips a person who reached their daily cap; calendar busy time doesn't count", () => {
+    const input = base({
+      resources: [{ id: "ayesha", maxPerDay: 1 }, { id: "bilal" }],
+      bookings: [busy("ayesha", "2026-12-14T05:00:00Z"), { ...busy("bilal", "2026-12-14T06:00:00Z"), serviceId: "__calendar_busy__" }],
+    });
+    const [day] = computeAvailability(input);
+    const at = (iso: string) => day.slots.find((s) => s.start === iso)?.resourceIds;
+    expect(at("2026-12-14T09:00:00.000Z")).toEqual(["bilal"]);
+    const capped = base({ resources: [{ id: "bilal", maxPerDay: 1 }], bookings: [{ ...busy("bilal", "2026-12-14T05:00:00Z"), serviceId: "__calendar_busy__" }] });
+    expect(computeAvailability(capped)[0].slots.length).toBeGreaterThan(0);
+  });
+
+  it("round robin prefers high priority, then takes turns", () => {
+    const input = base({ resources: [{ id: "ayesha", priority: 1 }, { id: "bilal", priority: 2 }, { id: "cara", priority: 2 }] });
+    expect(pickResourceForSlot(input, "2026-12-14T09:00:00.000Z", null, "rotate")).toEqual({ ok: true, resourceId: "bilal" });
+    // When the high-priority people are busy, normal priority takes it.
+    const busyTop = { ...input, bookings: [busy("bilal", "2026-12-14T09:00:00Z"), busy("cara", "2026-12-14T09:00:00Z")] };
+    expect(pickResourceForSlot(busyTop, "2026-12-14T09:00:00.000Z", null, "rotate")).toEqual({ ok: true, resourceId: "ayesha" });
+    // `true` is the old round robin flag.
+    expect(pickResourceForSlot(input, "2026-12-14T09:00:00.000Z", null, true)).toEqual({ ok: true, resourceId: "bilal" });
+  });
+
+  it("balanced round robin gives it to whoever has the fewest bookings that week", () => {
+    const input = base({ resources: [{ id: "ayesha" }, { id: "bilal" }, { id: "cara" }], weekLoad: { ayesha: 4, bilal: 2, cara: 2 } });
+    expect(pickResourceForSlot(input, "2026-12-14T09:00:00.000Z", null, "balanced")).toEqual({ ok: true, resourceId: "bilal" });
+    expect(pickResourceForSlot({ ...input, weekLoad: { ayesha: 0, bilal: 2, cara: 1 } }, "2026-12-14T09:00:00.000Z", null, "balanced")).toEqual({ ok: true, resourceId: "ayesha" });
   });
 });

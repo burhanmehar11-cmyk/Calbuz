@@ -142,6 +142,9 @@ export function BookingCard({
               ))}
             </dl>
           ) : null}
+          {booking.guestEmails?.length ? (
+            <p className="mt-2 text-sm text-muted" data-testid="booking-guests">Guests: {booking.guestEmails.join(", ")}</p>
+          ) : null}
           {booking.notes ? <p className="mt-2 text-sm text-muted">Note: {booking.notes}</p> : null}
           {booking.rescheduleReason && !cancelled ? <p className="mt-2 text-sm text-muted">Why moved: {booking.rescheduleReason}</p> : null}
           {cancelled && booking.cancelReason ? (

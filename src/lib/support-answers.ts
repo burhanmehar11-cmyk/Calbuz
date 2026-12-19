@@ -37,7 +37,7 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
     answers: [
       {
         q: "Why can't clients see some times?",
-        a: "A time is hidden when it's outside your hours, on a holiday, already booked, inside the minimum notice or beyond how far ahead clients can book (both in Settings → Business), blocked by a gap before or after a service, or busy in a connected calendar.",
+        a: "A time is hidden when it's outside your hours, on a holiday, already booked, inside the minimum notice or beyond how far ahead clients can book (both in Settings → Business, or set per service), over a service's daily or weekly limit, blocked by a gap before or after a service, a team member's daily cap, or busy in a connected calendar.",
         link: { label: "Check availability", href: "/app/settings/hours" },
         keywords: "slots missing not showing unavailable times empty",
       },
@@ -52,6 +52,18 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         a: "On the Team plan, use Create → Booking in the top bar to book a client yourself. You can also mark clients as arrived, late or no-show.",
         link: { label: "New booking", href: "/app/bookings/new" },
         keywords: "walk in phone manual front desk",
+      },
+      {
+        q: "Can clients choose how long, or bring other people?",
+        a: "Yes. On Pro, add other lengths to a 1:1 service under More options (for example 30, 60 and 90 minutes) and clients pick one before choosing a time. Clients can also invite up to 10 guests by email: guests get the invitation with a calendar file, reminders, and a note if the booking moves or is cancelled.",
+        link: { label: "Services", href: "/app/services" },
+        keywords: "duration length longer shorter guests invite attendees add people",
+      },
+      {
+        q: "How does team assignment and round robin work?",
+        a: "On Team, under Team choose who gets “Anyone available” bookings: the least busy that day, round robin taking turns, or round robin evening out the week. Give people high, normal or low priority, a daily cap, and their own booking link (yourpage/with/name).",
+        link: { label: "Team", href: "/app/team" },
+        keywords: "round robin team staff assign priority cap personal link member",
       },
       {
         q: "How do I export my bookings or clients?",

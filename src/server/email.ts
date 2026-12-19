@@ -76,18 +76,20 @@ export async function sendMail(mail: Mail): Promise<void> {
   });
 }
 
-export function bookingIcs(data: BookingWithRelations): string {
+export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean } = {}): string {
   const { booking, business, service, staff } = data;
+  // A guest's copy leaves out the booker's private manage link.
+  const manage = opts.guest ? null : manageUrl(booking);
   return buildIcs({
     uid: `${booking.id}@calbuz.com`,
     start: booking.startAt,
     end: booking.endAt,
     title: `${service.name}, ${business.name}`,
-    description: [staff ? `With ${hostLabel(data.hosts.map((h) => h.name))}` : null, `Booking #${booking.code}`, `Change or cancel: ${manageUrl(booking)}`]
+    description: [staff ? `With ${hostLabel(data.hosts.map((h) => h.name))}` : null, `Booking #${booking.code}`, manage ? `Change or cancel: ${manage}` : `Booked by ${data.client.name}`]
       .filter(Boolean)
       .join("\n"),
     location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
-    url: manageUrl(booking),
+    url: manage ?? appUrl(`/${business.slug}`),
     organizerName: business.name,
     sequence: booking.rescheduleCount,
   });
@@ -116,6 +118,67 @@ function layout(
     note: footer,
     footer: opts.business ? `Sent for ${opts.business.name} by CalBuz, the online booking page.` : "Sent by CalBuz to the owner of this booking page.",
   });
+}
+
+/**
+ * People the booker invited get their own short copy: when and where, and the
+ * calendar file. The booker's manage link stays private; changes go through them.
+ */
+/** A cancelled booking's guests hear it's off, whoever cancelled. */
+export async function sendGuestCancelledEmails(bookingId: string): Promise<void> {
+  const data = await getBookingById(bookingId);
+  if (!data || data.booking.status !== "cancelled" || !data.booking.guestEmails?.length || data.booking.endAt < new Date()) return;
+  const owner = await db.query.users.findFirst({ where: eq(users.id, data.business.ownerId) });
+  await sendGuestEmails(data, "cancelled", owner?.email);
+}
+
+export async function sendGuestEmails(
+  data: BookingWithRelations,
+  kind: "confirmed" | "moved" | "reminder" | "cancelled",
+  replyTo?: string | null,
+): Promise<number> {
+  const guests = data.booking.guestEmails ?? [];
+  if (!guests.length) return 0;
+  const { booking, business, service, client } = data;
+  const tz = booking.inviteeTimezone ?? business.timezone;
+  const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Where"].includes(k) || k.startsWith("Join on"));
+  rows.push(["Booked by", client.name]);
+  const what = `${service.name} with ${business.name}`;
+  const heading =
+    kind === "cancelled" ? `Cancelled: ${what}` : kind === "moved" ? `New time: ${what}` : kind === "reminder" ? `Reminder: ${what}` : `${client.name} invited you to ${what}`;
+  const subject =
+    kind === "cancelled"
+      ? `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`
+      : kind === "moved"
+        ? `Moved: ${service.name} on ${formatDate(booking.startAt, tz)}`
+        : kind === "reminder"
+          ? `Reminder: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`
+          : `Invitation: ${service.name} on ${formatDate(booking.startAt, tz)}`;
+  const button = booking.meetingUrl && kind !== "cancelled" ? { label: "Join link", url: booking.meetingUrl } : { label: `Visit ${business.name}`, url: appUrl(`/${business.slug}`) };
+  const footer =
+    kind === "cancelled"
+      ? `${client.name}'s booking was cancelled, so this time is off your calendar.`
+      : `${client.name} added you as a guest. To change the time, ask them.${kind === "reminder" ? "" : " The calendar file is attached."}`;
+  const badge =
+    kind === "cancelled" ? { label: "Cancelled", tone: "bad" as const } : kind === "moved" ? { label: "Time changed", tone: "info" as const } : kind === "reminder" ? { label: "Reminder", tone: "info" as const } : { label: "You're invited", tone: "good" as const };
+  const { html, text } = layout(heading, rows, button, footer, null, { badge, business });
+  let sent = 0;
+  for (const to of guests) {
+    try {
+      await sendMail({
+        to,
+        replyTo: replyTo ?? client.email ?? undefined,
+        subject,
+        html,
+        text,
+        ics: kind === "confirmed" || kind === "moved" ? { filename: `booking-${booking.code}.ics`, content: bookingIcs(data, { guest: true }) } : undefined,
+      });
+      sent++;
+    } catch (err) {
+      console.error("[email] guest email failed", booking.id, err);
+    }
+  }
+  return sent;
 }
 
 /** The business's policy in a sentence or two, for client emails; null when there's nothing to say. */
@@ -186,6 +249,9 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
     ["Service", service.name],
     ["When", `${formatDate(booking.startAt, tz)}, ${formatTime(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`],
   ];
+  const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60000);
+  if (minutes !== service.durationMinutes && minutes > 0) rows.push(["Length", `${minutes} min`]);
+  if (booking.guestEmails?.length) rows.push(["Guests", booking.guestEmails.join(", ")]);
   if (booking.packageSize) rows.push(["Package", `${booking.packageSize} sessions · one total payment`]);
   if (booking.packageRootId) rows.push(["Package", "Included in your paid package"]);
   if (staff) rows.push(["With", hostLabel(data.hosts.map((h) => h.name))]);
@@ -302,6 +368,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         ics: pending ? undefined : { filename: `booking-${booking.code}.ics`, content: bookingIcs(data) },
       });
       sentToClient = true;
+      if (!pending) await sendGuestEmails(data, moved ? "moved" : "confirmed", owner?.email);
     }
   } catch (err) {
     // Release the claim so the next cron run retries.
@@ -482,6 +549,7 @@ async function sendReminderEmails(now: Date): Promise<number> {
         text,
       });
       sent++;
+      await sendGuestEmails(data, "reminder");
       await db.update(bookings).set({ reminderEmailAt: new Date() }).where(eq(bookings.id, id));
       await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName(), minutesBefore: send.minutesBefore });
     } catch (err) {

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { BookingError, createOnlineBooking } from "@/server/bookings";
+import { parseGuestEmails } from "@/lib/guests";
 import { afterBookingSaved } from "@/server/booking-hooks";
 import { notifyBooking } from "@/server/notifications";
 import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
@@ -29,6 +30,8 @@ const schema = z.object({
   phone: z.string().trim().optional(),
   email: z.union([z.literal(""), z.email("Please check your email address.")]).optional(),
   notes: z.string().trim().max(500).optional(),
+  durationMinutes: z.coerce.number().int().min(5).max(720).optional(),
+  guests: z.string().max(3000).optional(),
 });
 
 export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
@@ -63,6 +66,8 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     if (value) answers[q.label] = value;
   }
   if (data.notes) answers.Notes = data.notes;
+  const guestEmails = data.pack ? [] : parseGuestEmails(data.guests ?? "", email);
+  if (!Array.isArray(guestEmails)) return { error: guestEmails.error };
 
   let token: string;
   try {
@@ -79,6 +84,8 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       inviteeTimezone: data.inviteeTimezone && isTimeZone(data.inviteeTimezone) ? data.inviteeTimezone : null,
       singleUseLinkId: link?.id ?? null,
       whatsappOptIn: business.clinicQueueEnabled && fd.get("whatsappOptIn") === "on",
+      durationMinutes: data.pack ? undefined : data.durationMinutes,
+      guestEmails,
     });
     token = visits[0].manageToken;
     // Sent after the response; the reminders job retries any that don't go out.

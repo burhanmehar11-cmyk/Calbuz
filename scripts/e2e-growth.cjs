@@ -140,8 +140,8 @@ async function run() {
     await sql`update businesses set plan='business' where id=${b.id}`;
     await sql`insert into staff (business_id,name) values (${b.id},'Staff A'),(${b.id},'Staff B')`;
     await o.goto(base + "/app/team");
-    await o.locator("input[name=rotation]").check();
-    await button(o, "Save rotation").click();
+    await o.locator("select[name=rotation]").selectOption("rotate");
+    await button(o, "Save assignment").click();
     await o.waitForLoadState("networkidle");
     assert((await sql`select round_robin from businesses where id=${b.id}`)[0].round_robin);
     await c.goto(base + "/" + slug + "/lessons");

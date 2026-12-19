@@ -13,12 +13,15 @@ import { Roles } from "./roles";
 import { changeRotation } from "./access";
 import { appUrl } from "@/server/messages";
 import { AddStaffForm } from "./add-staff-form";
+import { MemberSettings } from "./member-settings";
+import { ensureStaffSlugs } from "@/server/staff-slugs";
 
 export const metadata: Metadata = { title: "Team" };
 
 async function Team() {
   const { business } = await requireBusiness();
   if (!hasTeam(business)) return <PlanLock feature="Staff and team scheduling" team />;
+  await ensureStaffSlugs(business.id);
   const people = await db.query.staff.findMany({
     where: eq(staff.businessId, business.id),
     orderBy: [asc(staff.sortOrder), asc(staff.name)],
@@ -32,13 +35,23 @@ async function Team() {
         time. Clients can pick someone or choose &ldquo;Anyone available&rdquo;.
       </p>
       <form action={changeRotation} className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-canvas p-4">
-        <label className="flex items-center gap-2 text-sm font-bold"><input name="rotation" type="checkbox" defaultChecked={business.roundRobin} /> Round robin for online bookings</label>
-        <button className="btn-secondary btn-sm">Save rotation</button>
-        <p className="text-sm text-muted">Rotate through available staff for each service when a client picks anyone. Turn off to choose the least busy person that day.</p>
+        <label className="flex flex-wrap items-center gap-2 text-sm font-bold">
+          When a client picks &ldquo;Anyone available&rdquo;
+          <select className="field w-auto" name="rotation" data-testid="rotation-mode" defaultValue={business.roundRobin ? business.roundRobinMode : "off"}>
+            <option value="off">Least busy that day</option>
+            <option value="rotate">Round robin: take turns</option>
+            <option value="balanced">Round robin: even out the week</option>
+          </select>
+        </label>
+        <button className="btn-secondary btn-sm">Save assignment</button>
+        <p className="text-sm text-muted">
+          Take turns rotates through the free people for each service. Even out the week gives the booking to whoever has the fewest
+          bookings that week. Both start with high-priority people, and skip anyone at their daily cap.
+        </p>
       </form>
       <ul className="mt-4 divide-y divide-line">
         {people.map((p) => (
-          <li key={p.id} className={`flex items-center gap-3 py-3 ${p.active ? "" : "opacity-60"}`}>
+          <li key={p.id} className={`flex items-start gap-3 py-3 ${p.active ? "" : "opacity-60"}`}>
             <span className="inline-flex size-9 items-center justify-center rounded-full bg-tint font-bold text-brand">
               {p.name[0]?.toUpperCase()}
             </span>
@@ -46,6 +59,12 @@ async function Team() {
               <span className="block font-semibold">{p.name}</span>
               {p.portalRole && <span className="text-xs text-muted">{p.portalRole === "desk" ? "Front desk" : "Personal schedule"} · {p.portalTokenHash?.startsWith("member:") ? "Joined" : "Invited"}</span>}
               {p.phone ? <span className="text-sm text-muted">{formatPhone(p.phone)}</span> : null}
+              {p.active && (
+                <MemberSettings
+                  person={{ id: p.id, name: p.name, priority: p.priority, maxPerDay: p.maxPerDay, slug: p.slug }}
+                  linkBase={appUrl(`/${business.slug}/with/`)}
+                />
+              )}
             </span>
             <form action={setStaffActive.bind(null, p.id, !p.active)}>
               <button disabled={!p.active && active >= STAFF_LIMIT} className="btn-ghost btn-sm disabled:opacity-50">{p.active ? "Pause" : "Activate"}</button>

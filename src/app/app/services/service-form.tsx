@@ -27,6 +27,13 @@ export interface ServiceFormValues {
   bufferBeforeMinutes: number;
   bufferAfterMinutes: number;
   maxPerDay: string;
+  maxPerWeek: string;
+  /** Hours, empty = the business default. */
+  minNoticeHours: string;
+  /** Days, empty = the business default. */
+  bookingWindowDays: string;
+  /** Extra lengths clients may pick, comma separated. */
+  durationOptions: string;
   requiresApproval: boolean;
   active: boolean;
   locationKind: "in_person" | "google_meet" | "zoom" | "teams" | "phone" | "custom";
@@ -245,6 +252,38 @@ export function ServiceForm({
             </div>
           </div>
           <p className="hint -mt-2">Gaps are in minutes, for cleanup or travel.</p>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="label" htmlFor="maxPerWeek">Max a week</label>
+              <input className="field" id="maxPerWeek" name="maxPerWeek" type="number" min={1} max={1000} defaultValue={initial.maxPerWeek} placeholder="No limit" />
+            </div>
+            <div>
+              <label className="label" htmlFor="minNoticeHours">Notice (hours)</label>
+              <input className="field" id="minNoticeHours" name="minNoticeHours" type="number" min={0} max={2160} step="any" defaultValue={initial.minNoticeHours} placeholder="Default" />
+            </div>
+            <div>
+              <label className="label" htmlFor="bookingWindowDays">Book ahead (days)</label>
+              <input className="field" id="bookingWindowDays" name="bookingWindowDays" type="number" min={1} max={730} defaultValue={initial.bookingWindowDays} placeholder="Default" />
+            </div>
+          </div>
+          <p className="hint -mt-2">Weeks start on Monday. Leave notice and book-ahead empty to use your booking page settings.</p>
+          {kind === "one_on_one" && (
+            <div>
+              <label className="label" htmlFor="durationOptions">
+                Other lengths clients can pick <span className="font-normal text-muted">(minutes{pro ? "" : " · Pro"})</span>
+              </label>
+              <input
+                className="field"
+                id="durationOptions"
+                name="durationOptions"
+                defaultValue={initial.durationOptions}
+                disabled={!pro}
+                placeholder="e.g. 30, 90"
+                data-testid="duration-options"
+              />
+              <p className="hint">The price stays the same. Clients choose a length before picking a time.</p>
+            </div>
+          )}
 
           <label className="flex items-start gap-3">
             <input type="checkbox" name="requiresApproval" defaultChecked={initial.requiresApproval} className="mt-1 size-5 accent-brand" />

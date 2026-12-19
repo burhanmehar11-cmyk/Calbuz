@@ -40,6 +40,7 @@ import { after } from "next/server";
 import { afterBookingCancelled, afterBookingSaved } from "@/server/booking-hooks";
 import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
+import { uniqueStaffSlug } from "@/server/staff-slugs";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -228,6 +229,10 @@ const serviceSchema = z.object({
   bufferBeforeMinutes: z.coerce.number().int().min(0).max(240).default(0),
   bufferAfterMinutes: z.coerce.number().int().min(0).max(240).default(0),
   maxPerDay: z.string().optional(),
+  maxPerWeek: z.string().optional(),
+  minNoticeHours: z.string().optional(),
+  bookingWindowDays: z.string().optional(),
+  durationOptions: z.string().optional(),
   locationKind: z.enum(["in_person", "google_meet", "zoom", "teams", "phone", "custom"]).default("in_person"),
   locationDetail: z.string().trim().max(200).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#3B35E1"),
@@ -236,6 +241,19 @@ const serviceSchema = z.object({
   followUp: z.string().optional(),
   followUpCustom: z.string().optional(),
 });
+
+/** "30, 90" from the service form: extra lengths in minutes, without the main one. */
+function parseDurationOptions(raw: string | undefined, main: number): number[] | string {
+  const parts = (raw ?? "").split(/[\s,]+/).filter(Boolean);
+  const out = new Set<number>();
+  for (const part of parts) {
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 5 || n > 720) return "Other lengths must be whole minutes from 5 to 720, like 30, 90.";
+    if (n !== main) out.add(n);
+  }
+  if (out.size > 5) return "Offer up to 5 other lengths.";
+  return [...out].sort((a, b) => a - b);
+}
 
 /** The follow-up interval from the service form: days, null for off, or an error. */
 function parseFollowUp(choice: string | undefined, custom: string | undefined): number | null | string {
@@ -334,6 +352,29 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (maxPerDay !== null && (!Number.isInteger(maxPerDay) || maxPerDay < 1)) {
     return { error: "Daily limit must be a whole number, or empty for no limit." };
   }
+  const maxPerWeek = d.maxPerWeek?.trim() ? Number(d.maxPerWeek) : null;
+  if (maxPerWeek !== null && (!Number.isInteger(maxPerWeek) || maxPerWeek < 1 || maxPerWeek > 1000)) {
+    return { error: "Weekly limit must be a whole number, or empty for no limit." };
+  }
+  if (maxPerWeek !== null && maxPerDay !== null && maxPerWeek < maxPerDay) {
+    return { error: "The weekly limit can't be lower than the daily limit." };
+  }
+  const noticeHours = d.minNoticeHours?.trim() ? Number(d.minNoticeHours) : null;
+  if (noticeHours !== null && (!Number.isFinite(noticeHours) || noticeHours < 0 || noticeHours > 2160)) {
+    return { error: "Notice must be 0 to 2160 hours, or empty for your page default." };
+  }
+  const minNoticeMinutes = noticeHours === null ? null : Math.round(noticeHours * 60);
+  const bookingWindowDays = d.bookingWindowDays?.trim() ? Number(d.bookingWindowDays) : null;
+  if (bookingWindowDays !== null && (!Number.isInteger(bookingWindowDays) || bookingWindowDays < 1 || bookingWindowDays > 730)) {
+    return { error: "Book ahead must be 1 to 730 days, or empty for your page default." };
+  }
+  if (bookingWindowDays !== null && minNoticeMinutes !== null && minNoticeMinutes >= bookingWindowDays * 1440) {
+    return { error: "The notice is longer than how far ahead clients can book." };
+  }
+  const durationOptions = parseDurationOptions(d.durationOptions, d.durationMinutes);
+  if (typeof durationOptions === "string") return { error: durationOptions };
+  if (durationOptions.length && !hasPro(business)) return { error: "Extra lengths require Pro." };
+  if (durationOptions.length && d.kind !== "one_on_one") return { error: "Extra lengths are for 1:1 services." };
 
   const values = {
     name: d.name,
@@ -351,6 +392,10 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     bufferBeforeMinutes: d.bufferBeforeMinutes,
     bufferAfterMinutes: d.bufferAfterMinutes,
     maxPerDay,
+    maxPerWeek,
+    minNoticeMinutes,
+    bookingWindowDays,
+    ...(hasPro(business) || !durationOptions.length ? { durationOptions: d.kind === "one_on_one" && durationOptions.length ? durationOptions : null } : {}),
     requiresApproval: fd.get("requiresApproval") === "on",
     active: fd.get("active") === "on",
     locationKind: d.locationKind,
@@ -384,7 +429,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     await db.update(services).set(values).where(eq(services.id, existing.id));
     serviceId = existing.id;
   } else {
-    const base = slugify(d.name) || "service";
+    const base = (slugify(d.name) || "service").replace(/^(with|r)$/, "$1-service");
     const taken = new Set(
       (await db.select({ slug: services.slug }).from(services).where(eq(services.businessId, business.id))).map(
         (r) => r.slug,
@@ -647,7 +692,8 @@ export async function addStaff(_: ActionState, fd: FormData): Promise<ActionStat
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
     const existing = await tx.select({ active: staff.active }).from(staff).where(eq(staff.businessId, business.id));
     if (existing.filter((s) => s.active).length >= STAFF_LIMIT) return false;
-    await tx.insert(staff).values({ businessId: business.id, name: name.slice(0, 60), phone, sortOrder: existing.length });
+    const taken = new Set((await tx.select({ slug: staff.slug }).from(staff).where(eq(staff.businessId, business.id))).map((s) => s.slug).filter((s): s is string => !!s));
+    await tx.insert(staff).values({ businessId: business.id, name: name.slice(0, 60), phone, sortOrder: existing.length, slug: uniqueStaffSlug(name, taken) });
     return true;
   });
   if (!added) return { error: "Pause a staff member first. Team includes five active staff." };

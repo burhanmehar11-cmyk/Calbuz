@@ -1,4 +1,5 @@
-import type { Service } from "@/db/schema";
+import type { Business, Service } from "@/db/schema";
+import { hasPro } from "./access";
 import { addDaysToKey, dateKeyInZone, minutesInZone, zonedToUtc } from "./time";
 
 // Keep the host's local time across daylight saving changes. Skip no dates silently.
@@ -32,4 +33,16 @@ export function discountedPrice(
 export function rotateAfter<T extends { id: string | null }>(resources: T[], last: string | null) {
   const offset = resources.findIndex((s) => s.id === last) + 1;
   return [...resources.slice(offset), ...resources.slice(0, offset)];
+}
+
+/**
+ * The lengths a client can pick for a service, shortest first. The main length
+ * is always one; extra ones are a Pro feature for 1:1 services.
+ */
+export function durationChoices(
+  service: Pick<Service, "durationMinutes" | "durationOptions" | "kind">,
+  business: Pick<Business, "plan" | "trialEndsAt">,
+): number[] {
+  const extra = service.kind === "one_on_one" && hasPro(business) ? (service.durationOptions ?? []) : [];
+  return [...new Set([service.durationMinutes, ...extra])].filter((m) => m >= 5 && m <= 720).sort((a, b) => a - b);
 }

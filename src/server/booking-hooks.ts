@@ -3,7 +3,7 @@ import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, messageJobs } from "@/db/schema";
 import { notifyBooking } from "./automation";
-import { sendBookingEmails, sendClientCancelledEmails } from "./email";
+import { sendBookingEmails, sendClientCancelledEmails, sendGuestCancelledEmails } from "./email";
 import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 import { syncKeyedApps, type BookingChange } from "./integrations/apps";
@@ -51,6 +51,11 @@ export async function afterBookingCancelled(bookingId: string) {
   }
   await notifyBooking(bookingId);
   await appsSafe(bookingId, "cancelled");
+  try {
+    await sendGuestCancelledEmails(bookingId);
+  } catch (err) {
+    console.error("[email] guest cancel failed", bookingId, err);
+  }
 }
 
 /** A client cancelled: as above, plus the emails to the owner and the client. */

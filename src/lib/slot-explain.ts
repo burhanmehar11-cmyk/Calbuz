@@ -1,4 +1,4 @@
-import { computeAvailability, openRangesFor, type AvailabilityInput } from "./availability";
+import { computeAvailability, countsAsBooking, openRangesFor, weekStartKey, type AvailabilityInput } from "./availability";
 import { addDaysToKey, dateKeyInZone, diffDays, formatMinutes, minutesInZone, weekdayOfKey } from "./time";
 
 /**
@@ -87,12 +87,30 @@ export function explainSlot(input: AvailabilityInput, start: Date): SlotExplanat
     );
   }
 
+  if (service.maxPerWeek != null && input.serviceWeekStarts) {
+    const week = weekStartKey(date);
+    const count = input.serviceWeekStarts.filter((d) => weekStartKey(dateKeyInZone(d, tz)) === week).length;
+    add(
+      "weekly_limit",
+      "Weekly limit",
+      count >= service.maxPerWeek ? "fail" : "pass",
+      `${count} of ${service.maxPerWeek} bookings for this service in the week starting ${week}.`,
+    );
+  }
+
   if (input.resources.length === 0) {
     add("people", "Who can take it", "fail", "No active person is assigned to this service.");
   }
   const capacity = Math.max(1, service.capacity);
   for (const resource of input.resources) {
     const who = resource.id === null ? "The business" : `Person ${resource.id.slice(0, 8)}`;
+    if (resource.maxPerDay != null) {
+      const that = input.bookings.filter((b) => b.staffId === resource.id && countsAsBooking(b) && dateKeyInZone(b.start, tz) === date).length;
+      if (that >= resource.maxPerDay) {
+        add(`cap_${resource.id ?? "business"}`, `${who}: daily cap`, "fail", `Already has ${that} of ${resource.maxPerDay} bookings that day.`);
+        continue;
+      }
+    }
     const ranges = openRangesFor(input, resource, date, closedSet);
     const inside = ranges.find(([s, e]) => minute >= s && end <= e);
     if (!inside) {

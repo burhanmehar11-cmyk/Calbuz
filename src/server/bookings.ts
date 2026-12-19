@@ -18,7 +18,7 @@ import {
   type Service,
 } from "@/db/schema";
 import { randomUUID } from "node:crypto";
-import { discountedPrice, rotateAfter, weeklyStarts } from "@/lib/booking-options";
+import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/lib/booking-options";
 import { pickResourceForSlot } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
@@ -168,8 +168,15 @@ export async function createOnlineBooking(args: {
   reminderConsent: boolean;
   /** Clinic queue: the patient ticked "send me WhatsApp updates". */
   whatsappOptIn?: boolean;
+  /** The length the client picked, when the service offers several. */
+  durationMinutes?: number;
+  /** People the client invited (already validated, at most 10). */
+  guestEmails?: string[];
 }): Promise<Booking[]> {
   const { business, service } = args;
+  const lengths = durationChoices(service, business);
+  const length = args.durationMinutes ?? service.durationMinutes;
+  if (!lengths.includes(length)) throw new BookingError("invalid", "Please choose one of the lengths offered.");
   if (!Number.isInteger(args.count) || args.count < 1 || args.count > 4 ||
       (args.count > 1 && (!hasPro(business) || !service.allowRecurring || args.packageToken || args.singleUseLinkId || service.kind === "package"))) {
     throw new BookingError("invalid", "Weekly appointments are unavailable for this link.");
@@ -210,6 +217,8 @@ export async function createOnlineBooking(args: {
         dateKeyInZone(start, business.timezone),
         1,
         now,
+        undefined,
+        { durationMinutes: length },
       );
       const rotation = business.roundRobin && !args.staffId && input.resources.length > 1;
       if (rotation) {
@@ -219,7 +228,12 @@ export async function createOnlineBooking(args: {
         });
         input.resources = rotateAfter(input.resources, last?.staffId ?? null);
       }
-      const pick = pickResourceForSlot(input, start.toISOString(), args.staffId ?? null, rotation);
+      const pick = pickResourceForSlot(
+        input,
+        start.toISOString(),
+        args.staffId ?? null,
+        rotation ? (business.roundRobinMode === "balanced" ? "balanced" : "rotate") : "least_busy",
+      );
       if (!pick.ok) throw new BookingError("slot_taken", seriesId ? `The visit on ${dateKeyInZone(start, business.timezone)} is unavailable. No visits were booked.` : "Someone just took that time. Please choose another.");
 
       const [booking] = await tx
@@ -236,10 +250,11 @@ export async function createOnlineBooking(args: {
           code: await nextCode(tx, business.id),
           manageToken: randomToken(),
           startAt: start,
-          endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
+          endAt: new Date(start.getTime() + length * 60_000),
           status: service.requiresApproval ? "pending_approval" : "confirmed",
           source: "online",
           answers: args.answers ?? null,
+          guestEmails: args.guestEmails?.length ? args.guestEmails : null,
           inviteeTimezone: args.inviteeTimezone ?? null,
           whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
           ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total ? { ...service, priceMinor: total } : service, business)),
@@ -476,8 +491,11 @@ export async function rescheduleByClient(
     if (start.getTime() === booking.startAt.getTime() && (!args.staffId || args.staffId === booking.staffId)) {
       return { ok: false, error: "That’s your current time. Please choose a different one." };
     }
+    // Keep the length the client chose when they booked.
+    const lengthMs = booking.endAt.getTime() - booking.startAt.getTime();
     const input = await loadAvailabilityInput(tx, business, service, dateKeyInZone(start, business.timezone), 1, now, undefined, {
       exclude: { id: booking.id, start: booking.startAt, end: booking.endAt },
+      durationMinutes: Math.round(lengthMs / 60_000),
     });
     const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);
     if (!pick.ok) return { ok: false, error: "Someone just took that time. Please choose another.", slotTaken: true };
@@ -486,7 +504,7 @@ export async function rescheduleByClient(
       .update(bookings)
       .set({
         startAt: start,
-        endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
+        endAt: new Date(start.getTime() + lengthMs),
         staffId: pick.resourceId,
         rescheduleCount: booking.rescheduleCount + 1,
         rescheduledAt: now,

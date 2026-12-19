@@ -1,6 +1,6 @@
 import { enabledConnections, hasTeam, STAFF_LIMIT } from "@/lib/access";
 import "server-only";
-import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, ne } from "drizzle-orm";
 import type { DbLike as Db } from "@/db/create";
 import {
   bookingHosts,
@@ -15,7 +15,7 @@ import {
   type Business,
   type Service,
 } from "@/db/schema";
-import type { AvailabilityInput, ResourceInput } from "@/lib/availability";
+import { weekStartKey, type AvailabilityInput, type ResourceInput } from "@/lib/availability";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 import { externalBusy } from "./integrations/sync";
 
@@ -70,6 +70,8 @@ export async function loadAvailabilityInput(
     calendarBusy?: boolean;
     /** A booking being moved: its own time (and its own calendar event) doesn't block the new one. */
     exclude?: { id: string; start: Date; end: Date } | null;
+    /** The length the client chose, when the service offers several. */
+    durationMinutes?: number;
   } = {},
 ): Promise<AvailabilityInput> {
   const tz = business.timezone;
@@ -79,6 +81,33 @@ export async function loadAvailabilityInput(
   const rangeEnd = zonedToUtc(addDaysToKey(toDate, 1), 0, tz);
 
   const allPeople = await staffForService(db, business, service.id);
+  const weekFrom = zonedToUtc(weekStartKey(fromDate), 0, tz);
+  const weekTo = zonedToUtc(addDaysToKey(weekStartKey(addDaysToKey(toDate, -1)), 7), 0, tz);
+  const notCancelled = (q: ReturnType<typeof and>) =>
+    and(q, ne(bookings.status, "cancelled"), opts.exclude ? ne(bookings.id, opts.exclude.id) : undefined);
+  // Weekly limit: this service's bookings across every week shown.
+  const serviceWeekStarts =
+    service.maxPerWeek != null
+      ? (
+          await db
+            .select({ start: bookings.startAt })
+            .from(bookings)
+            .where(notCancelled(and(eq(bookings.serviceId, service.id), gte(bookings.startAt, weekFrom), lt(bookings.startAt, weekTo))))
+        ).map((r) => r.start)
+      : undefined;
+  // Balanced round robin: each person's bookings this week, when picking for one day.
+  const weekLoad =
+    hasTeam(business) && business.roundRobin && business.roundRobinMode === "balanced" && days <= 1
+      ? Object.fromEntries(
+          (
+            await db
+              .select({ staffId: bookings.staffId, n: count() })
+              .from(bookings)
+              .where(notCancelled(and(eq(bookings.businessId, business.id), gte(bookings.startAt, weekFrom), lt(bookings.startAt, weekTo))))
+              .groupBy(bookings.staffId)
+          ).map((r) => [r.staffId ?? "", r.n]),
+        )
+      : undefined;
   // A collective booking is with everyone, so a chosen person doesn't narrow it.
   const collective = isCollective(business, service) && allPeople.length > 1;
   const people = onlyStaffId && !collective ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
@@ -166,6 +195,8 @@ export async function loadAvailabilityInput(
           id: p.id,
           hours: hours.filter((h) => h.staffId === p.id),
           overrides: overrides.filter((o) => o.staffId === p.id),
+          maxPerDay: p.maxPerDay,
+          priority: p.priority,
         }));
 
   if ((service.locationKind === "google_meet" || service.locationKind === "teams") && !service.locationDetail) {
@@ -178,8 +209,8 @@ export async function loadAvailabilityInput(
   return {
     business: {
       timezone: tz,
-      minNoticeMinutes: business.minNoticeMinutes,
-      bookingWindowDays: business.bookingWindowDays,
+      minNoticeMinutes: service.minNoticeMinutes ?? business.minNoticeMinutes,
+      bookingWindowDays: service.bookingWindowDays ?? business.bookingWindowDays,
       slotIncrementMinutes: business.slotIncrementMinutes,
       fridayBreak: business.fridayBreakEnabled
         ? { startMinute: business.fridayBreakStart, endMinute: business.fridayBreakEnd }
@@ -187,12 +218,15 @@ export async function loadAvailabilityInput(
     },
     service: {
       id: service.id,
-      durationMinutes: service.durationMinutes,
+      durationMinutes: opts.durationMinutes ?? service.durationMinutes,
       bufferBeforeMinutes: service.bufferBeforeMinutes,
       bufferAfterMinutes: service.bufferAfterMinutes,
       capacity: service.kind === "group" ? service.capacity : 1,
       maxPerDay: service.maxPerDay,
+      maxPerWeek: service.maxPerWeek,
     },
+    serviceWeekStarts,
+    weekLoad,
     businessHours: hours.filter((h) => h.staffId === null),
     businessOverrides: overrides.filter((o) => o.staffId === null),
     closedDates: closed.map((c) => c.date),

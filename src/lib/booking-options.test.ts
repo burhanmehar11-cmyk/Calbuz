@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { enabledConnections, hasPro, hasTeam, onTrial } from "./access";
-import { discountedPrice, rotateAfter, weeklyStarts } from "./booking-options";
+import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "./booking-options";
 import { parseServices } from "./import-services";
 
 describe("Pro trials and downgrades", () => {
@@ -71,5 +71,17 @@ describe("Service imports", () => {
     expect(() => parseServices('name,duration\n"Broken,20')).toThrow();
     expect(() => parseServices("name,duration\nToo short,2")).toThrow();
     expect(() => parseServices("name,duration\n" + "Test,20\n".repeat(101))).toThrow();
+  });
+});
+
+describe("Duration choices", () => {
+  const pro = { plan: "starter" as const, trialEndsAt: null };
+  const free = { plan: "free" as const, trialEndsAt: null };
+  it("offers extra lengths on Pro 1:1 services only, sorted and unique", () => {
+    const svc = { durationMinutes: 60, durationOptions: [90, 30, 60, 3, 900], kind: "one_on_one" as const };
+    expect(durationChoices(svc, pro)).toEqual([30, 60, 90]);
+    expect(durationChoices(svc, free)).toEqual([60]);
+    expect(durationChoices({ ...svc, kind: "group" as const }, pro)).toEqual([60]);
+    expect(durationChoices({ ...svc, durationOptions: null }, pro)).toEqual([60]);
   });
 });

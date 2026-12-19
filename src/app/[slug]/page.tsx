@@ -43,7 +43,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
   const design = resolveDesign(business.bookingDesign, planTier(business));
   const team = design.showTeam
     ? await db
-        .select({ id: staff.id, name: staff.name })
+        .select({ id: staff.id, name: staff.name, slug: staff.slug })
         .from(staff)
         .where(and(eq(staff.businessId, business.id), eq(staff.active, true)))
         .orderBy(asc(staff.sortOrder), asc(staff.name))
@@ -94,9 +94,18 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
         <h2 className="mb-3 text-lg font-bold">Meet the team</h2>
         <ul className="grid grid-cols-2 gap-3">
           {team.map((m) => (
-            <li key={m.id} className="card flex items-center gap-3 p-3">
-              <BusinessAvatar name={m.name} size={40} />
-              <span className="min-w-0 truncate font-semibold">{m.name}</span>
+            <li key={m.id}>
+              {m.slug ? (
+                <Link href={`/${business.slug}/with/${m.slug}`} className="card flex items-center gap-3 p-3 transition-colors hover:border-brand">
+                  <BusinessAvatar name={m.name} size={40} />
+                  <span className="min-w-0 truncate font-semibold">{m.name}</span>
+                </Link>
+              ) : (
+                <span className="card flex items-center gap-3 p-3">
+                  <BusinessAvatar name={m.name} size={40} />
+                  <span className="min-w-0 truncate font-semibold">{m.name}</span>
+                </span>
+              )}
             </li>
           ))}
         </ul>
