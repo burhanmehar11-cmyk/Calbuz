@@ -17,6 +17,36 @@ export type Announcement = {
 
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    key: "2026-12-booking-team-upgrades",
+    subject: "New in CalBuz: clients choose the length, invite guests, and smarter team bookings",
+    heading: "Bookings that fit how you work",
+    paragraphs: [
+      "We've just upgraded how booking and team scheduling work in CalBuz. Here's what's new:",
+    ],
+    sections: [
+      {
+        title: "Clients choose how long (Pro).",
+        body: "Offer 30, 60 or 90 minutes on one service. Clients pick a length, then see only the times that fit. Add lengths under More options on any 1:1 service.",
+        button: { label: "Edit my services", path: "/app/services" },
+      },
+      {
+        title: "Guests and better limits (all plans).",
+        body: "Clients can invite up to 10 people. Guests get the invite, calendar file, reminders and any change. Each service can also have its own notice, booking window and weekly limit.",
+        button: { label: "Set service limits", path: "/app/services" },
+      },
+      {
+        title: "Smarter team scheduling (Team).",
+        body: "Choose how “Anyone available” is shared: least busy, take turns, or even out the week. Set each person's priority and daily cap, and share their own booking link.",
+        button: { label: "Open Team", path: "/app/team" },
+      },
+    ],
+    notification: {
+      title: "New: choose the length, invite guests, smarter teams",
+      body: "Clients can pick a length and invite guests. Set limits per service, and share bookings fairly across your team.",
+      href: "/app/services",
+    },
+  },
+  {
     key: "2026-12-make-it-yours",
     badge: "Tips",
     subject: "Make your booking page look like you",
