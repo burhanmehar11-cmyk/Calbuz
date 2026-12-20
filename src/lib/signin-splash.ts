@@ -7,8 +7,8 @@
 export const SPLASH_COOKIE = "calbuz_hello";
 /** The same for someone already signed in who clicked Log in or Get started: ?hello=1, removed once read. */
 export const SPLASH_PARAM = "hello";
-/** How long the splash stays up, in ms. Keep in step with the splash-out delay in globals.css (1.4s + 0.45s). */
-export const SPLASH_MS = 1900;
+/** How long the splash stays up, in ms. Keep in step with the splash-out delay in globals.css (2.5s + 0.7s). */
+export const SPLASH_MS = 3300;
 
 export const SPLASH_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )${SPLASH_COOKIE}=(in|new)(?:;|$)/),u=new URL(location.href);if(u.searchParams.get("${SPLASH_PARAM}")==="1")m=m||[0,"in"];if(!m)return;document.cookie="${SPLASH_COOKIE}=; Max-Age=0; Path=/";if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;var d=document.documentElement;d.setAttribute("data-splash",m[1]);var done=function(){d.removeAttribute("data-splash")};setTimeout(done,${SPLASH_MS});addEventListener("pointerdown",done,{once:true});addEventListener("keydown",done,{once:true})}catch(e){}})();`;
 
