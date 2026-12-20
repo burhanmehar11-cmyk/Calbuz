@@ -2,6 +2,10 @@ import { siteOrigin } from "@/lib/seo";
 import type { Metadata, Viewport } from "next";
 import { DM_Mono, DM_Sans, Fraunces, Noto_Naskh_Arabic, Nunito, Space_Grotesk } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { SPLASH_SCRIPT } from "@/lib/signin-splash";
+import { SigninSplash } from "@/components/signin-splash";
+import { Suspense } from "react";
+import { SigninSplashWatcher } from "@/components/signin-splash-watcher";
 import "./globals.css";
 
 // Brand type: DM Sans for everything, DM Mono for times and time zones.
@@ -63,8 +67,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <SigninSplash />
+        <Suspense fallback={null}>
+          <SigninSplashWatcher />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

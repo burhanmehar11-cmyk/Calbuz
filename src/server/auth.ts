@@ -1,3 +1,4 @@
+import { SPLASH_COOKIE } from "@/lib/signin-splash";
 import { rememberSignIn } from "./admin/networks";
 import { SOURCE_COOKIE, sourceLabel } from "@/lib/acquisition";
 import { effectiveBusiness } from "@/lib/access";
@@ -25,7 +26,11 @@ export async function signupSource() {
   return sourceLabel((await cookies()).get(SOURCE_COOKIE)?.value) ?? "direct / unknown";
 }
 
-export async function createSession(userId: string, via: { method: "password" } | { method: "google"; verifiedEmail: string } = { method: "password" }) {
+export async function createSession(
+  userId: string,
+  via: { method: "password" } | { method: "google"; verifiedEmail: string } = { method: "password" },
+  opts: { isNew?: boolean } = {},
+) {
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
   await db.insert(sessions).values({
@@ -45,6 +50,8 @@ export async function createSession(userId: string, via: { method: "password" } 
     path: "/",
     expires: expiresAt,
   });
+  // Plays the logo animation once on the next page. Readable by the page script; holds nothing secret.
+  store.set(SPLASH_COOKIE, opts.isNew ? "new" : "in", { path: "/", sameSite: "lax", maxAge: 60, secure: process.env.NODE_ENV === "production" });
   return sha256(token);
 }
 

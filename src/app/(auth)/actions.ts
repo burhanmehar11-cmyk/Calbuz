@@ -42,7 +42,7 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
     .insert(users)
     .values({ name, email, signupSource: await signupSource(), passwordHash: await hashPassword(password) })
     .returning();
-  const sessionId = await createSession(user.id);
+  const sessionId = await createSession(user.id, undefined, { isNew: true });
   await recordEventSafe({
     key: "account.signed_up",
     category: "customer",
