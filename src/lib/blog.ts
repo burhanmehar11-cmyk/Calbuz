@@ -31,6 +31,215 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "free-calendly-alternative",
+    title: "The best free Calendly alternative for service businesses",
+    description: "Looking for a free Calendly alternative? See what a free scheduling plan should include, where Calendly Free stops, and how CalBuz Free covers unlimited services, bookings and calendar sync.",
+    category: "compare-calbuz",
+    topics: ["small-business", "integrations"],
+    date: "2026-12-21",
+    lead: "Most people search for a free Calendly alternative after hitting the same wall: Calendly Free allows one event type. That works for a single intro call. It stops working the day you want to offer a consultation, a full session and a follow-up on the same booking page.",
+    sections: [
+      {
+        heading: "What a free scheduling plan should cover",
+        paragraphs: [
+          "Before comparing tools, list what your week actually needs. A free plan is only free if you can run your business on it without workarounds like several separate links or a spreadsheet next to your calendar.",
+          "For most salons, coaches, tutors and clinics, that means: every service on one page, a calendar connection so you’re never double-booked, confirmations and reminders, and a way for clients to cancel or move a booking themselves.",
+        ],
+        table: { columns: ["You need", "Calendly Free", "CalBuz Free"], rows: [
+          ["Number of services on your page", "One event type", "Unlimited"],
+          ["Bookings per month", "Unlimited", "Unlimited"],
+          ["Google or Outlook calendar sync", "One calendar", "One calendar"],
+          ["Clients cancel or reschedule online", "Yes", "Yes, with your notice rules"],
+          ["Invite guests to a booking", "Yes", "Yes, up to 10 guests"],
+          ["WhatsApp reminders", "No", "One tap from your own WhatsApp"],
+        ] },
+      },
+      {
+        heading: "Where CalBuz Free goes further",
+        paragraphs: [
+          "CalBuz Free is built for one person running a service business. Publish as many services as you offer, each with its own length, price, questions and limits: minimum notice, how far ahead clients can book, and a cap per day or per week. Clients can add guests to their booking, and each guest gets the invite and calendar file.",
+          "Reminders go out by email automatically, and the Reminders page prepares a WhatsApp message for every booking in your client’s language. Tap Send and it opens in your own WhatsApp, with no message fees.",
+        ],
+      },
+      {
+        heading: "When it’s worth paying",
+        paragraphs: [
+          "Upgrade when a feature saves you more time than it costs. On Pro, clients can choose how long a session lasts, WhatsApp reminders go out automatically, you can take deposits and use your own branding. On Team, up to five people share one booking page, with round robin, priorities and a personal link for each person.",
+          "Every new account gets Pro free for its first month, with no card needed, so you can test the paid features on real bookings before deciding.",
+        ],
+      },
+      {
+        heading: "How to switch in an afternoon",
+        paragraphs: [
+          "Recreate your services, connect your calendar, and book yourself one test appointment from a signed-out browser. Then swap the link in your Instagram bio, Google Business Profile and email signature. Keep your old link live for a week or two so nobody who saved it is left stranded.",
+        ],
+      },
+    ],
+    links: [["Calendly vs. CalBuz in detail", "/blog/calendly-vs-calbuz"], ["TidyCal vs. CalBuz", "/blog/tidycal-vs-calbuz"], ["Switching from Calendly", "/help/calendly-alternative"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "let-clients-choose-appointment-length",
+    title: "Let clients choose how long their appointment lasts",
+    description: "Offer 30, 60 or 90 minutes on one service instead of three separate ones. When variable appointment lengths make sense, how to price them, and how to set them up.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-21",
+    lead: "A tutor offers the same lesson for 30 or 60 minutes. A massage therapist sells 60 and 90. A consultant’s call can be a quick check-in or a deep dive. Listing each length as a separate service clutters the booking page. Letting the client pick the length on one service keeps it simple.",
+    sections: [
+      {
+        heading: "When one service with several lengths works best",
+        paragraphs: [
+          "Use one service with several lengths when the work is the same and only the time changes: lessons, coaching, massage, consultations, studio hire. Keep separate services when the work itself is different, needs different questions, or has a different price structure. A haircut and a colour are different services; a 30- and 60-minute lesson are one.",
+        ],
+        table: { columns: ["Business", "Lengths to offer"], rows: [
+          ["Tutor", "30, 45 and 60 minutes"],
+          ["Massage or physio", "45, 60 and 90 minutes"],
+          ["Coach or consultant", "20, 45 and 60 minutes"],
+          ["Photo or music studio", "1, 2 and 3 hours"],
+        ] },
+      },
+      {
+        heading: "How clients see it",
+        paragraphs: [
+          "On the booking page, the client first picks how long, then sees only the start times that fit that length. A 90-minute session at the end of the day disappears if it would run past closing, while the 30-minute version stays open. The confirmation, calendar invite and your bookings list all show the length they chose.",
+        ],
+      },
+      {
+        heading: "Set it up in CalBuz",
+        paragraphs: [
+          "On Pro, open a 1:1 service, go to More options and add the other lengths under “Other lengths clients can pick”, separated by commas. The main length stays the default. You can offer up to five extra lengths from 5 minutes to 12 hours.",
+          "The price stays the same for every length. If longer sessions cost more, keep them as separate services with their own prices, or charge the difference at the visit.",
+        ],
+      },
+      {
+        heading: "Keep the choice short",
+        paragraphs: [
+          "Two or three options is plenty. More than that slows the client down without adding much. Watch which length people pick most over the first month, then make that the main length so it’s selected by default.",
+        ],
+      },
+    ],
+    links: [["Group bookings or individual appointments?", "/blog/group-bookings-vs-individual-appointments"], ["Sell session packages", "/blog/sell-session-packages"], ["Compare plans", "/pricing"]],
+  },
+  {
+    slug: "invite-guests-to-appointments",
+    title: "How to let clients bring guests to an appointment",
+    description: "Couples sessions, parents at a tutoring call, a colleague on a consultation: let clients add guests to their booking so everyone gets the invite, calendar file and reminders.",
+    category: "client-communication",
+    topics: ["templates", "small-business"],
+    date: "2026-12-21",
+    lead: "A parent books a tutoring session and wants the other parent on the call. A client books a consultation and their business partner should be there too. Without guest invites, someone forwards an email, the calendar invite gets lost, and one person turns up at the wrong time.",
+    sections: [
+      {
+        heading: "Who needs guest invites",
+        paragraphs: [
+          "Any appointment where more than one person on the client’s side should attend: couples or family sessions, wedding planning, tutoring with a parent present, B2B consultations, property viewings and team onboarding calls. The booker stays in charge of the booking; guests just need to know when and where.",
+        ],
+      },
+      {
+        heading: "What guests receive in CalBuz",
+        paragraphs: [
+          "When booking, the client can add up to 10 guest email addresses. Each guest gets their own invitation with a calendar file, the reminder before the appointment, and a note if the time changes or the booking is cancelled. If the appointment has a video link, it’s in their email too.",
+          "Guests don’t get the booker’s private link to change or cancel. That keeps one person responsible for the booking, so a guest can’t accidentally cancel it for everyone. You see the guests listed on the booking in your dashboard.",
+          "Guest invites are on every plan, including Free, for single appointments and group sessions.",
+        ],
+      },
+      {
+        heading: "A line to add to your booking page",
+        paragraphs: [
+          "Tell clients they can bring someone along, and who usually should. A short sentence in the service description is enough.",
+        ],
+        sample: "Tutoring: Parents are welcome to join. Add their email under “Invite guests” and they’ll get the link and a reminder.\nCouples session: Add your partner as a guest so you both get the calendar invite.\nConsultation: Bringing a colleague? Add them as a guest when you book.",
+      },
+      {
+        heading: "Plan for the extra people",
+        paragraphs: [
+          "If guests change how long a session takes, offer a longer length or a separate service. For in-person visits, check your room has space, and put any limit in the service description so clients know before they invite five people.",
+        ],
+      },
+    ],
+    links: [["How to share a booking link", "/blog/how-to-share-a-booking-link"], ["Discovery call agenda", "/blog/discovery-call-agenda"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"]],
+  },
+  {
+    slug: "booking-limits-notice-window",
+    title: "Minimum notice, booking windows and daily limits: protect your schedule",
+    description: "How much notice to ask for, how far ahead clients should book, and when to cap bookings per day or week. Practical settings for salons, clinics, coaches and tutors.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-21",
+    lead: "An open booking page can fill your diary in ways you didn’t plan: a client books 20 minutes from now while you’re at lunch, someone grabs a slot eight months out, or you end up with six intense sessions on a Monday. Four simple limits stop that without turning clients away.",
+    sections: [
+      {
+        heading: "The four limits and what they’re for",
+        paragraphs: [
+          "Each limit answers a different question. Set them once and the booking page only offers times you’re genuinely happy to take.",
+        ],
+        table: { columns: ["Limit", "Answers", "Typical setting"], rows: [
+          ["Minimum notice", "How soon can someone book?", "2–24 hours"],
+          ["Booking window", "How far ahead can someone book?", "30–90 days"],
+          ["Max a day", "How many of this service per day?", "2–6"],
+          ["Max a week", "How many of this service per week?", "5–15"],
+        ] },
+      },
+      {
+        heading: "Different limits for different services",
+        paragraphs: [
+          "One rule rarely fits everything. A quick trim can be booked an hour ahead, but a colour needs a day’s notice to prepare. A free intro call might be limited to five a week so it doesn’t crowd out paid work, while regular sessions stay open.",
+          "In CalBuz, set your general notice and booking window in Settings, then override them on any service under More options: Notice (hours) and Book ahead (days). Leave them empty to use your page defaults. Each service can also have a Max a day and a Max a week. Weeks run Monday to Sunday. These limits are on every plan.",
+        ],
+      },
+      {
+        heading: "Limits for each person on a team",
+        paragraphs: [
+          "On Team, each person can also have a daily cap across all their services. When they reach it, the booking page offers the rest of the day’s times with someone else. It’s a simple way to protect a part-time staff member or a practitioner who does physically demanding work.",
+        ],
+      },
+      {
+        heading: "Check the result",
+        paragraphs: [
+          "After changing limits, open your booking page from a signed-out browser and look at the next two weeks. If a time you expected is missing, Help & support explains every reason a time can be hidden, from opening hours to limits and connected calendars.",
+        ],
+      },
+    ],
+    links: [["Appointment cancellation policy templates", "/blog/appointment-cancellation-policy"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"], ["Round robin scheduling", "/blog/round-robin-scheduling"]],
+  },
+  {
+    slug: "team-member-booking-links",
+    title: "Give every team member their own booking link",
+    description: "Personal booking links let clients book a specific stylist, therapist or coach directly from a bio, business card or email signature, while the team shares one booking page.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-21",
+    lead: "Clients often follow a person, not a business. A stylist shares their link on Instagram, a physio adds it to their email signature, a coach prints it on a business card. A personal booking link takes clients straight to that person’s services, already booked with them.",
+    sections: [
+      {
+        heading: "Shared page or personal link?",
+        paragraphs: [
+          "Keep the main booking page for new clients who just want a good time slot. Use personal links for regulars and for each person’s own marketing. Both feed the same calendar, so there’s no risk of double-booking.",
+        ],
+        table: { columns: ["Where it’s shared", "Link to use"], rows: [
+          ["Business website and Google profile", "Main booking page"],
+          ["Staff member’s Instagram bio", "Personal link"],
+          ["Email signature or business card", "Personal link"],
+          ["Ads for new clients", "Main booking page"],
+        ] },
+      },
+      {
+        heading: "How personal links work in CalBuz",
+        paragraphs: [
+          "On Team, every person gets a link like calbuz.com/yourpage/with/ana. It shows only the services they take, and any booking made from it goes to them. Find each link under Team, in that person’s booking settings, where you can copy it or change the name at the end.",
+          "The “Meet the team” section on your booking page links to each person’s page too, so clients browsing the business can jump straight to someone they like.",
+        ],
+      },
+      {
+        heading: "Pair links with priorities and caps",
+        paragraphs: [
+          "Personal links send clients to a person. For everyone else who picks “Anyone available”, set how bookings are shared: least busy that day, round robin taking turns, or round robin evening out the week. Give senior staff high priority to fill their book first, or a new starter low priority while they learn, and set a daily cap for anyone who shouldn’t be overbooked.",
+        ],
+      },
+    ],
+    links: [["Round robin scheduling", "/blog/round-robin-scheduling"], ["Salon booking software", "/solutions/salons-and-spas"], ["How to share a booking link", "/blog/how-to-share-a-booking-link"]],
+  },
+  {
     slug: "appointment-cancellation-policy",
     title: "Appointment cancellation policy: templates for salons, clinics and coaches",
     description: "How to write a fair appointment cancellation policy, how much notice to ask for, and copy-ready templates for salons, clinics, tutors and coaches. Plus how to enforce it online.",
@@ -250,7 +459,7 @@ export const posts: Post[] = [
     description: "What round robin scheduling is, when to use it instead of letting clients pick a person, and how to set it up for salons, clinics and sales teams.",
     category: "scheduling",
     topics: ["small-business"],
-    date: "2026-12-15",
+    date: "2026-12-21",
     lead: "When clients can pick any free staff member, the same two names fill up first and the newest team member waits. Round robin scheduling takes turns: each new booking goes to the next person who is free at that time, so work and income are shared fairly.",
     sections: [
       {
@@ -268,7 +477,8 @@ export const posts: Post[] = [
       {
         heading: "How round robin works in CalBuz",
         paragraphs: [
-          "On Team, each staff member has their own services and hours. Clients choose “anyone available” and see every time at least one person can take. With round robin turned on, CalBuz gives each new online booking to the next free person after whoever got the last one, so bookings rotate instead of piling up on the first name in the list.",
+          "On Team, each staff member has their own services and hours. Clients choose “anyone available” and see every time at least one person can take. Under Team, choose how those bookings are shared: the least busy person that day, round robin taking turns (each new booking goes to the next free person after whoever got the last one), or round robin evening out the week (whoever has the fewest bookings that week gets it).",
+          "Give each person a priority. High-priority people are offered bookings first, and low-priority people only when the others are busy. A daily cap stops anyone being overbooked, and every person has a personal booking link for clients who want them specifically.",
           "Clients who want someone specific can still choose them, and the front desk can assign bookings by hand. Staff reports show how bookings are spread.",
         ],
       },
@@ -279,7 +489,7 @@ export const posts: Post[] = [
         ],
       },
     ],
-    links: [["Salon booking software", "/solutions/salons-and-spas"], ["Routing forms", "/features/routing-forms"], ["Compare plans", "/pricing"], ["How CalBuz works", "/help/how-calbuz-works"]],
+    links: [["Personal booking links for each team member", "/blog/team-member-booking-links"], ["Salon booking software", "/solutions/salons-and-spas"], ["Routing forms", "/features/routing-forms"], ["Compare plans", "/pricing"]],
   },
   {
     slug: "whatsapp-appointment-reminders",
@@ -582,7 +792,7 @@ export const posts: Post[] = [
             ["Multiple active appointment types", "Standard or higher", "Free"],
             ["External calendar connection", "One on Free", "One on Free"],
             ["Reminders", "Automated workflows on Standard", "Email and a manual WhatsApp queue on Free"],
-            ["Team scheduling", "Teams includes round robin and routing", "Team includes staff selection and walk-ins"],
+            ["Team scheduling", "Teams includes round robin and routing", "Team includes round robin, priorities, personal links and walk-ins"],
           ],
         },
       },
@@ -591,7 +801,7 @@ export const posts: Post[] = [
         paragraphs: [
           "Imagine a new client books a coaching session. You need the meeting on your calendar, a way to collect money and a reminder the day before. Calendly Standard connects to Stripe and PayPal for payments and supports automated reminders. It also connects to HubSpot and Mailchimp, which matters if a meeting starts a sales or marketing process.",
           "CalBuz Pro can add confirmed appointments to Google Calendar or Outlook, create Zoom meetings and track a deposit against the visit price. For a $100 appointment with a $25 deposit, the person at reception needs to know whether the $25 arrived and whether $75 remains. Try that handoff with the person who actually takes payment.",
-          "CalBuz prepares WhatsApp reminders for you to review and send. That gives a coach room to add a personal note, but someone still has to press Send. Choose a workflow you can run on your busiest day.",
+          "On Free, CalBuz prepares WhatsApp reminders for you to review and send, which leaves room for a personal note. On Pro, clients who opt in get them automatically the day before. Choose a workflow you can run on your busiest day.",
         ],
       },
       {
