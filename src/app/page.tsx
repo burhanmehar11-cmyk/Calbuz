@@ -40,6 +40,8 @@ import { RotatingWords } from "@/components/landing/rotating-words";
 import { SiteNav } from "@/components/landing/site-nav";
 import { TimezoneDemo } from "@/components/landing/timezone-demo";
 import { JsonLd } from "@/components/landing/json-ld";
+import { ReviewBadges, ReviewCallout } from "@/components/landing/review-badges";
+import { PROFILES } from "@/lib/brand-profiles";
 import { brandGraph } from "@/lib/brand-schema";
 import { pageMetadata } from "@/lib/seo";
 import { features } from "@/lib/features";
@@ -287,6 +289,9 @@ export default function Home() {
                   Built for salons, clinics, tutors
                   <br className="hidden sm:block" /> and coaches, anywhere in the world
                 </p>
+              </div>
+              <div className="mt-5 animate-fade-up [animation-delay:400ms]">
+                <ReviewBadges />
               </div>
             </div>
             <HeroDemo />
@@ -691,6 +696,8 @@ export default function Home() {
         </section>
 
         {/* CTA */}
+        <ReviewCallout />
+
         <section className="px-5 pb-20 sm:pb-28">
           <div
             data-reveal
@@ -738,6 +745,10 @@ export default function Home() {
             <nav aria-label="Compare scheduling apps" className="mt-4 grid gap-2 text-sm text-muted">
               <Link href="/blog/calendly-vs-calbuz" className="hover:text-brand">Calendly vs. CalBuz</Link>
               <Link href="/blog/tidycal-vs-calbuz" className="hover:text-brand">TidyCal vs. CalBuz</Link>
+            </nav>
+            <nav aria-label="CalBuz reviews" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
+              <a href={PROFILES.trustpilot} target="_blank" rel="noopener" className="hover:text-brand">Trustpilot reviews</a>
+              <a href={PROFILES.productHunt} target="_blank" rel="noopener" className="hover:text-brand">Product Hunt</a>
             </nav>
           </div>
           {FOOTER.map((col) => (

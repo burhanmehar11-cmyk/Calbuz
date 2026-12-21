@@ -1,5 +1,6 @@
 import { PLANS } from "./plans";
 import { siteUrl } from "./seo";
+import { PROFILES } from "./brand-profiles";
 
 /**
  * Who CalBuz is, for search engines (schema.org). This is what lets Google show
@@ -8,7 +9,8 @@ import { siteUrl } from "./seo";
  * (LinkedIn, X, Facebook, Instagram, YouTube, Product Hunt…).
  */
 export function brandGraph() {
-  const sameAs = (process.env.BRAND_SAME_AS ?? "").split(",").map((s) => s.trim()).filter((s) => /^https:\/\//.test(s));
+  const extra = (process.env.BRAND_SAME_AS ?? "").split(",").map((s) => s.trim()).filter((s) => /^https:\/\//.test(s));
+  const sameAs = [...new Set([PROFILES.trustpilot, PROFILES.productHunt, ...extra])];
   const org = siteUrl("/#organization");
   return [
     {
