@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 import { and, eq, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/db";
@@ -35,6 +36,8 @@ export async function saveStaffSettings(_: unknown, fd: FormData): Promise<{ err
   }
   const slug = slugify(String(fd.get("slug") ?? ""));
   if (!/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug)) return { error: "Use letters, numbers and dashes for the link." };
+  const unsafe = await screenIdentity(business, "staff", slug);
+  if (unsafe) return unsafe;
   const clash = await db.query.staff.findFirst({
     where: and(eq(staff.businessId, business.id), eq(staff.slug, slug), ne(staff.id, id)),
     columns: { id: true },

@@ -76,7 +76,7 @@ const mails = (to) =>
   const limits = await svc("limits", "Limited");
   const weekly = await svc("weekly", "Weekly");
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   const watch = (pg, who) => {
     pg.on("pageerror", (e) => errors.push(`${who} pageerror: ${e.message}`));
     pg.on("console", (m) => {
@@ -151,6 +151,14 @@ const mails = (to) =>
   const c = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
   watch(c, "client");
   await c.goto(`${BASE}/${slug}/consult?start=${encodeURIComponent(at(10).toISOString())}`);
+  check(await seen(c.getByLabel("Your name")) && !(await c.locator("#guests").count()), "a new workspace accepts individual bookings without guests");
+  await sql`update businesses set created_at = now() - interval '2 days' where id = ${biz.id}`;
+  await book(consult.id, people.Ana.id, new Date(Date.now() - 4 * 3600_000));
+  await c.reload();
+  check(await seen(c.getByLabel("Your name")) && !(await c.locator("#guests").count()), "phone bookings do not unlock guest invitations");
+  await sql`update bookings set source = 'online' where business_id = ${biz.id} and end_at < now()`;
+  await c.reload();
+  check(await seen(c.locator("#guests")), "a completed online booking unlocks invitations after 24 hours");
   // A shared time opens the details step; go back to pick a length.
   const back = c.getByRole("button", { name: "Change time" });
   if (await seen(back, 4000)) await back.click();
@@ -165,6 +173,15 @@ const mails = (to) =>
   const clientEmail = `gail.${stamp}@example.com`;
   const g1 = `guest1.${stamp}@example.com`;
   const g2 = `guest2.${stamp}@example.com`;
+  await c.locator("#email").fill(clientEmail);
+  // The loaded form becomes stale. The server must recheck the history at submission.
+  await sql`update businesses set created_at = now() where id = ${biz.id}`;
+  await c.locator("#guests").fill(g1);
+  await c.getByRole("button", { name: "Confirm booking" }).click();
+  check(await seen(c.getByText(/Guest invitations unlock/)), "a completed appointment alone cannot bypass the 24-hour hold");
+  check(!(await sql`select id from bookings where business_id = ${biz.id} and guest_emails is not null`).length, "blocked guests are not queued");
+  await sql`update businesses set created_at = now() - interval '2 days' where id = ${biz.id}`;
+  await c.getByLabel("Your name").fill("Gail Guest");
   await c.locator("#email").fill(clientEmail);
   await c.locator("#guests").fill(`${g1}, ${clientEmail}, not-an-email`);
   await c.getByRole("button", { name: "Confirm booking" }).click();

@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/db";
@@ -15,6 +16,8 @@ export async function importServices(_: unknown, fd: FormData) {
   } catch {
     return { error: "Check the file and try again." };
   }
+  const unsafe = await screenIdentity(business, "service", ...parsed.flatMap(row => [row.name, row.description]));
+  if (unsafe) return unsafe;
   const count = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
     const saved = await tx

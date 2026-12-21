@@ -1,3 +1,4 @@
+import { screenIdentity } from "@/server/workspace-safety";
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -61,6 +62,7 @@ export async function GET(request: Request) {
     if (created) {
       after(() => sendWelcomeEmail(user.id));
       after(() => sendSignupAlert(user.id, "google"));
+      await screenIdentity({ ownerId: user.id }, "signup", user.name);
     }
     // Staff heading to /admin go straight there, even on a first sign-in.
     destination =

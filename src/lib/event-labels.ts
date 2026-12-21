@@ -2,6 +2,11 @@
 const LABELS: Record<string, string> = {
   "account.signed_up": "Account created",
   "account.login": "Signed in",
+  "workspace.suspended": "Workspace suspended",
+  "workspace.restored": "Workspace restored",
+  "security.identity_flagged": "Suspicious account or booking details",
+  "security.alert_failed": "Security alert email failed",
+  "security.suspension_notice": "Workspace suspension notice",
   "workspace.created": "Workspace created",
   "service.created": "Service created",
   "service.updated": "Service updated",

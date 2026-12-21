@@ -1,3 +1,5 @@
+import { canInviteGuests } from "./guest-access";
+import { guestHoldMessage } from "@/lib/workspace-safety";
 import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
 import { fixedMeeting } from "@/lib/meetings";
 import "server-only";
@@ -192,6 +194,8 @@ export async function createOnlineBooking(args: {
   const seriesId = starts.length > 1 ? randomUUID() : null;
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
+    if (args.guestEmails?.length && !(await canInviteGuests(tx, business.id)))
+      throw new BookingError("invalid", guestHoldMessage);
     // Recount under the same lock as slot selection, even if two different times were requested.
     let root: Booking | undefined;
     if (args.packageToken) {

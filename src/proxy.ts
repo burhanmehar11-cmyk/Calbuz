@@ -27,9 +27,10 @@ async function checkFrame(path: string) {
   }
   const account = await db.query.businesses.findFirst({
     where: filter,
-    columns: { plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+    columns: { suspendedAt: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
   });
   const headers = { "Cache-Control": "private, no-store", Vary: "Sec-Fetch-Dest" };
+  if (account?.suspendedAt) return new NextResponse(null, { status: 404, headers });
   if (!account || !hasPro(account)) {
     return new NextResponse("Open the booking link in a new tab.", { status: 403, headers });
   }
@@ -55,9 +56,9 @@ export async function proxy(request: NextRequest) {
     // Only verified domains attached to this deployment may serve a booking page.
     const b = await db.query.businesses.findFirst({
       where: eq(businesses.customDomain, host),
-      columns: { id: true, slug: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+      columns: { id: true, slug: true, suspendedAt: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
     });
-    if (!b || !hasPro(b)) return new NextResponse("Domain unavailable", { status: 404 });
+    if (!b || b.suspendedAt || !hasPro(b)) return new NextResponse("Domain unavailable", { status: 404 });
     if (path === "/") {
       const url = request.nextUrl.clone();
       url.pathname = "/" + b.slug;

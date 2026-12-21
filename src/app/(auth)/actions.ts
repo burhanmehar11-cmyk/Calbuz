@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -55,6 +56,7 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   });
   after(() => sendWelcomeEmail(user.id));
   after(() => sendSignupAlert(user.id, "password"));
+  await screenIdentity({ ownerId: user.id }, "signup", name);
   if (fd.get("next") === TRIAL_NEXT) redirect(await beginTrial(user.id, sessionId));
   redirect("/onboarding");
 }
@@ -121,6 +123,8 @@ export async function createBusiness(_: FormState, fd: FormData): Promise<FormSt
   if (!parsed.success) return { error: parsed.error.issues[0].message, fields: fieldsOf(fd) };
   const { name, address } = parsed.data;
   const slug = slugify(parsed.data.slug || name);
+  const unsafe = await screenIdentity({ ownerId: user.id }, "workspace", name, parsed.data.slug, slug);
+  if (unsafe) return unsafe;
   if (!isValidBusinessSlug(slug)) {
     return { error: "Pick a link name with 3–48 letters, numbers or dashes.", fields: fieldsOf(fd) };
   }

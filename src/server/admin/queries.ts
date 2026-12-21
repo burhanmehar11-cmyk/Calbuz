@@ -298,6 +298,7 @@ export async function listWorkspaces(opts: { q?: string; filter?: string; cursor
       id: businesses.id,
       name: businesses.name,
       slug: businesses.slug,
+      suspendedAt: businesses.suspendedAt,
       plan: businesses.plan,
       country: businesses.country,
       createdAt: businesses.createdAt,

@@ -1,3 +1,4 @@
+import { canInviteGuests } from "./guest-access";
 import { hasPro } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
 import { hostLabel } from "@/lib/hosts";
@@ -143,7 +144,7 @@ export async function sendGuestEmails(
   replyTo?: string | null,
 ): Promise<number> {
   const guests = data.booking.guestEmails ?? [];
-  if (!guests.length) return 0;
+  if (!guests.length || !(await canInviteGuests(db, data.business.id))) return 0;
   const { booking, business, service, client } = data;
   const tz = booking.inviteeTimezone ?? business.timezone;
   const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Where"].includes(k) || k.startsWith("Join on"));
@@ -499,6 +500,7 @@ async function sendReminderEmails(now: Date): Promise<number> {
     .innerJoin(businesses, eq(businesses.id, bookings.businessId))
     .where(
       and(
+        isNull(businesses.suspendedAt),
         eq(bookings.status, "confirmed"),
         isNotNull(clients.email),
         gt(bookings.startAt, now),
@@ -575,6 +577,7 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
     .innerJoin(businesses, eq(businesses.id, bookings.businessId))
     .where(
       and(
+        isNull(businesses.suspendedAt),
         eq(bookings.status, "confirmed"),
         ne(bookings.attendance, "no_show"),
         isNotNull(clients.email),
@@ -624,8 +627,10 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
   const unsent = await db
     .select({ id: bookings.id })
     .from(bookings)
+    .innerJoin(businesses, eq(businesses.id, bookings.businessId))
     .where(
       and(
+        isNull(businesses.suspendedAt),
         or(isNull(bookings.confirmationEmailAt), and(eq(bookings.source, "online"), isNull(bookings.ownerNotifiedAt))),
         gt(bookings.startAt, now),
         lt(bookings.createdAt, new Date(now.getTime() - 2 * 60 * 1000)),

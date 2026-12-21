@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { Tx } from "@/db/create";
-import { bookings, businesses, clinicQueues, services, staff, type Booking, type Business, type Service } from "@/db/schema";
+import { bookings, clinicQueues, services, staff, type Booking, type Business, type Service } from "@/db/schema";
 import { buildView, positionOf, type LineEntry, type QueueView } from "@/lib/queue";
 import { dateKeyInZone } from "@/lib/time";
 import { recordEventSafe } from "./activity";

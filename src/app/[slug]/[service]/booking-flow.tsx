@@ -30,6 +30,7 @@ interface Props {
   /** Set when booking through a single-use link. */
   linkToken: string | null;
   packageToken?: string;
+  guestsEnabled?: boolean;
   recurring: boolean;
   discount: boolean;
   reminder: boolean;
@@ -344,7 +345,7 @@ export function BookingFlow(props: Props) {
           ) : null}
 
           {policyBox}
-          {!packageToken ? (
+          {!packageToken && props.guestsEnabled ? (
             <div>
               <label className="label" htmlFor="guests">
                 Invite guests <span className="font-normal text-muted">(optional)</span>

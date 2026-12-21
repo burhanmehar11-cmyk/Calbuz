@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 
 import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
@@ -35,6 +36,8 @@ export async function createRoutingForm(_: unknown, fd: FormData): Promise<{ err
   if (!hasPro(business)) return { error: "Routing forms are on Pro and Team." };
   const title = String(fd.get("title") ?? "").trim().slice(0, 120);
   if (!title) return { error: "Give the form a title." };
+  const unsafe = await screenIdentity(business, "routing", title);
+  if (unsafe) return unsafe;
   const { services } = await routingTargets(business.id);
   const open = services.filter((s) => s.active).slice(0, 6);
   if (open.length === 0) return { error: "Add a service first, so the form has somewhere to send people." };
@@ -62,6 +65,8 @@ export async function saveRoutingForm(id: string, _: unknown, fd: FormData): Pro
   const title = String(fd.get("title") ?? "").trim().slice(0, 120);
   if (!title) return { error: "Give the form a title." };
   const slug = slugify(String(fd.get("slug") ?? ""));
+  const unsafe = await screenIdentity(business, "routing", title, slug);
+  if (unsafe) return unsafe;
   if (!slug) return { error: "Choose a link name with letters or numbers." };
   let raw: unknown;
   try {

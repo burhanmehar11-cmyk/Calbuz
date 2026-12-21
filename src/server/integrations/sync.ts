@@ -263,8 +263,10 @@ export async function retryIntegrationSync(now = new Date()): Promise<number> {
   const due = await db
     .select({ id: bookings.id })
     .from(bookings)
+    .innerJoin(businesses, eq(businesses.id, bookings.businessId))
     .where(
       and(
+        isNull(businesses.suspendedAt),
         eq(bookings.status, "confirmed"),
         isNull(bookings.integrationsSyncedAt),
         gt(bookings.endAt, now),

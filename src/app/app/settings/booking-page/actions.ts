@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
@@ -13,6 +14,9 @@ export async function saveDesign(_: unknown, fd: FormData): Promise<{ error?: st
   const tier = planTier(business);
   if (tier === "free") return { error: "Templates and page design are on Pro and Team." };
 
+  const headline = String(fd.get("headline") ?? "").trim().slice(0, 90);
+  const unsafe = await screenIdentity(business, "headline", headline);
+  if (unsafe) return unsafe;
   const parsed = parseDesign(fd, tier);
   if ("error" in parsed) return parsed;
 
@@ -25,7 +29,7 @@ export async function saveDesign(_: unknown, fd: FormData): Promise<{ error?: st
     .set({
       bookingDesign: parsed.design,
       brandColor: color,
-      brandHeadline: String(fd.get("headline") ?? "").trim().slice(0, 90) || null,
+      brandHeadline: headline || null,
     })
     .where(eq(businesses.id, business.id));
   refresh();

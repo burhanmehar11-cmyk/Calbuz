@@ -119,6 +119,7 @@ async function Workspaces({ contacts, q, filter, cursor, keep }: { contacts:bool
                   </Link>
                   <p className="text-[12px] text-muted">
                     /{w.slug} · <Mono title={w.id}>{shortId(w.id)}</Mono>
+                    {w.suspendedAt ? <span className="ml-1.5"><Pill tone="bad">Suspended</Pill></span> : null}
                     {w.isStaff ? <span className="ml-1.5"><Pill tone="info">staff</Pill></span> : null}
                   </p>
                 </td>

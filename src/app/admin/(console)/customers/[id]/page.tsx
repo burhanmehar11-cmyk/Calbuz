@@ -86,9 +86,9 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
         <div className="flex flex-wrap gap-2">
           <Link href={`/admin/bookings?workspace=${business.id}`} className="btn-secondary btn-sm">Bookings</Link>
           <Link href={`/admin/activity?workspace=${business.id}`} className="btn-secondary btn-sm">Activity</Link>
-          <a href={appUrl(`/${business.slug}`)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">
+          {!business.suspendedAt && <a href={appUrl(`/${business.slug}`)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">
             Booking page <ExternalLink size={14} aria-hidden />
-          </a>
+          </a>}
         </div>
       </div>
       {business.suspendedAt && <p role="status" className="mb-3 rounded-xl bg-alert/10 p-4 font-bold text-alert">Workspace suspended since {utc(business.suspendedAt)}. Public booking and owner access are disabled.</p>}
@@ -134,13 +134,13 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
               <Step done label="Account created" detail={owner ? utc(owner.createdAt) + " UTC" : undefined} />
               <Step done label="Workspace created" detail={`${utc(business.createdAt)} UTC`} />
               <Step done={hasHours} label="Opening hours set" />
-              <Step done={liveServices > 0} label="A service is live" detail={`${liveServices} of ${services.length} services on`} />
+              <Step done={liveServices > 0} label={business.suspendedAt ? "Services configured (page offline)" : "A service is live"} detail={`${liveServices} of ${services.length} services on`} />
               <Step done={!!business.whatsappNumber} label="WhatsApp number added" />
               <Step done={!!firsts.firstOnlineAt} label="First online booking" detail={firsts.firstOnlineAt ? `${utc(firsts.firstOnlineAt)} UTC` : "Waiting for a client to book"} />
             </ol>
             <p className="mt-3 border-t border-line pt-3 text-[14px]">
               <span className="font-bold">Safe next step: </span>
-              {liveServices === 0
+              {business.suspendedAt ? "Review the suspension note before restoring access." : liveServices === 0
                 ? "Suggest the owner turns on a service."
                 : !firsts.firstOnlineAt
                   ? "Suggest the owner shares their booking link."

@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 
 import { resolveTxt } from "node:dns/promises";
 import { eq } from "drizzle-orm";
@@ -26,14 +27,14 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
   };
   switch (action) {
     case "brand": {
+      const headline = String(fd.get("headline") ?? "").trim().slice(0, 90);
+      const unsafe = await screenIdentity(business, "headline", headline);
+      if (unsafe) return unsafe;
       const color = String(fd.get("color"));
       if (!COLORS.includes(color)) return { error: "Choose a theme." };
       await save({
         brandColor: color,
-        brandHeadline:
-          String(fd.get("headline") ?? "")
-            .trim()
-            .slice(0, 90) || null,
+        brandHeadline: headline || null,
       });
       break;
     }
@@ -54,6 +55,8 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
         /\.(calbuz\.com|vercel\.app|localhost)$/.test(host)
       )
         return { error: "Enter a booking subdomain, such as book.example.com." };
+      const unsafe = await screenIdentity(business, "domain", host);
+      if (unsafe) return unsafe;
       const records = await resolveTxt("_calbuz." + host).catch(() => []);
       if (!records.some((r) => r.join("") === business.domainChallenge))
         return { error: "The verification record is missing. Check the TXT value and allow time for DNS to update." };

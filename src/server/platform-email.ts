@@ -1,4 +1,5 @@
 import "server-only";
+import { assessIdentity } from "@/lib/workspace-safety";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -40,9 +41,9 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
       .where(and(eq(users.id, userId), isNull(users.welcomeEmailAt)))
       .returning();
     if (!user) return;
-    const first = user.name.split(/\s+/)[0] || user.name;
+    const first = assessIdentity("signup", [user.name]) ? null : user.name.split(/\s+/)[0] || user.name;
     const { html, text } = letter(
-      `Welcome to CalBuz, ${first}!`,
+      first ? `Welcome to CalBuz, ${first}!` : "Welcome to CalBuz!",
       [
         "Thanks for joining. Your booking page takes appointments day and night, sends the reminders for you, and keeps your calendar in one place, so you spend less time on messages and more on your work.",
         "Three steps to your first booking:\n• Set your working hours and days off\n• Add a service with its price and length\n• Share your booking link on WhatsApp, Instagram or your website",
@@ -85,14 +86,15 @@ export async function sendSignupAlert(userId: string, method: "password" | "goog
     if (!to.length) return;
     const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
     if (!user) return;
+    const label = assessIdentity("signup", [user.name]) ? "Flagged account" : user.name;
     const [{ n }] = await db.select({ n: count() }).from(users);
     const { html, text } = emailShell({
       origin: appUrl(),
-      preheader: `${user.name} (${user.email}) just created a CalBuz account.`,
+      preheader: `${label} (${user.email}) just created a CalBuz account.`,
       badge: { label: "New sign-up", tone: "good" },
-      heading: `${user.name} just signed up`,
+      heading: `${label} just signed up`,
       rows: [
-        ["Name", user.name],
+        ["Name", label],
         ["Email", user.email],
         ["Signed up with", method === "google" ? "Google" : "Email and password"],
         ["Came from", user.signupSource || "Direct or unknown"],
@@ -102,7 +104,7 @@ export async function sendSignupAlert(userId: string, method: "password" | "goog
       button: { label: "Open in admin", url: appUrl(`/admin/customers/users/${user.id}`) },
       footer: "You're getting this because your address is set to receive CalBuz sign-up alerts.",
     });
-    await sendMail({ from: helloFrom(), replyTo: user.email, to: to.join(", "), subject: `New CalBuz sign-up: ${user.name} (${user.email})`, html, text });
+    await sendMail({ from: helloFrom(), replyTo: user.email, to: to.join(", "), subject: `New CalBuz sign-up: ${label} (${user.email})`, html, text });
   } catch (err) {
     console.error("[email] sign-up alert failed", userId, err);
   }

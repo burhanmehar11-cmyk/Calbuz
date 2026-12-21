@@ -1,3 +1,4 @@
+import { canInviteGuests } from "@/server/guest-access";
 import { hasPro } from "@/lib/access";
 import Link from "next/link";
 import { io } from "next/cache";
@@ -37,7 +38,10 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const date = requested && requested > now ? dateKeyInZone(requested, business.timezone) : today;
   const first = date <= addDaysToKey(today, service.bookingWindowDays ?? business.bookingWindowDays) ? date : today;
   const lengths = packageToken ? [service.durationMinutes] : durationChoices(service, business);
-  const people = await staffForService(db, business, service.id);
+  const [people, guestsEnabled] = await Promise.all([
+    staffForService(db, business, service.id),
+    packageToken ? false : canInviteGuests(db, business.id, now),
+  ]);
   const pickedStaff = requestedStaff && people.length > 1 && people.some((p) => p.id === requestedStaff) ? requestedStaff : null;
   const input = await loadAvailabilityInput(db, business, service, first, 14, now, pickedStaff);
   const initialDays = toPublicDays(computeAvailability(input));
@@ -86,6 +90,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
         <BookingFlow
           key={selected ? requestedStart : first}
           startsLater={first > today}
+          guestsEnabled={guestsEnabled}
           initialStart={selected ? requestedStart : undefined}
           packageToken={packageToken}
           recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}

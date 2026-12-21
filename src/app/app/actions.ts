@@ -1,4 +1,5 @@
 "use server";
+import { screenIdentity } from "@/server/workspace-safety";
 
 import { meetHosts } from "@/server/availability";
 import { hasPro, hasTeam, canOffer, STAFF_LIMIT, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
@@ -308,6 +309,8 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
 
+  const unsafe = await screenIdentity(business, "service", d.name, slugify(d.name), d.description ?? "");
+  if (unsafe) return unsafe;
   const priceMinor = parseMoneyToMinor(d.price ?? "", business.currency);
   const depositMinor = parseMoneyToMinor(d.deposit ?? "", business.currency);
   if (priceMinor === null || depositMinor === null) return { error: "Please enter prices as numbers, like 25 or 1500." };
@@ -466,6 +469,7 @@ export async function toggleService(serviceId: string, active: boolean) {
   if (active) {
     const service = await db.query.services.findFirst({ where: and(eq(services.id, serviceId), eq(services.businessId, business.id)) });
     if (!service || !canOffer(business, service)) redirect(upgradeUrl());
+    if (await screenIdentity(business, "service", service.name, service.slug, service.description ?? "")) redirect(`/app/services/${service.id}`);
   }
   await db
     .update(services)
@@ -491,6 +495,7 @@ export async function duplicateService(serviceId: string) {
   });
   if (!original) throw new Error("Service not found");
   if (!canOffer(business, original)) redirect(upgradeUrl());
+  if (await screenIdentity(business, "service", original.name, original.slug, original.description ?? "")) redirect(`/app/services/${original.id}`);
   const taken = new Set(
     (await db.select({ slug: services.slug }).from(services).where(eq(services.businessId, business.id))).map(
       (r) => r.slug,
@@ -544,6 +549,9 @@ export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionS
   const parsed = profileSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
+  const unsafe = (await screenIdentity(business, "workspace", d.name, business.slug))
+    ?? (await screenIdentity(business, "description", d.description ?? ""));
+  if (unsafe) return unsafe;
   const country = countryInfo(d.country);
   if (!country) return { error: "Please pick your country." };
   const whatsappNumber = d.whatsapp ? normalizePhone(d.whatsapp, country.code) : null;
@@ -688,6 +696,8 @@ export async function addStaff(_: ActionState, fd: FormData): Promise<ActionStat
   const phone = phoneRaw ? normalizePhone(phoneRaw, business.country) : null;
   if (phoneRaw && !phone) return { error: "Please enter a valid number, or leave it empty." };
   if (!hasTeam(business)) return { error: "Staff require Team." };
+  const unsafe = await screenIdentity(business, "staff", name);
+  if (unsafe) return unsafe;
   const added = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
     const existing = await tx.select({ active: staff.active }).from(staff).where(eq(staff.businessId, business.id));
