@@ -92,7 +92,7 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
     booking.staffId ? db.query.staff.findFirst({ where: eq(staff.id, booking.staffId) }) : Promise.resolve(undefined),
   ]);
-  if (!business || !service || !client) return;
+  if (!business || business.suspendedAt || !service || !client) return;
   // Meeting poll: everyone booked at the chosen time shares one video meeting.
   if (booking.source === "poll" && !booking.meetingProvider) {
     const sibling = await pollSibling(booking);

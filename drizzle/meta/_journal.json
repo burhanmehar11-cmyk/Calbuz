@@ -232,6 +232,13 @@
       "when": 1797685365605,
       "tag": "0032_booking_team_upgrades",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797871751149,
+      "tag": "0033_workspace_suspension",
+      "breakpoints": true
     }
   ]
 }

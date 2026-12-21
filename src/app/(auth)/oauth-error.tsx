@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FormError } from "@/components/form-error";
 
 const MESSAGES: Record<string, string> = {
+  suspended: "Your workspace is suspended. Contact CalBuz support for a review.",
   google_cancelled: "Google sign-in was cancelled. Try again, or use your email below.",
   google_expired: "That sign-in took too long or was opened in another tab. Please try again.",
   google_failed: "We couldn't sign you in with Google. Please try again.",

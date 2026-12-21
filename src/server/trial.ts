@@ -34,7 +34,7 @@ export async function beginTrial(userId: string, sessionId: string) {
         and(
           eq(businesses.id, workspace.id),
           eq(businesses.ownerId, userId),
-          eq(businesses.plan, "free"),
+          isNull(businesses.suspendedAt), eq(businesses.plan, "free"),
           isNull(businesses.paddleSubscriptionId),
           isNull(businesses.trialEndsAt),
         ),
@@ -70,7 +70,7 @@ export async function sendTrialEndingEmails(now = new Date()): Promise<number> {
     .from(businesses)
     .where(
       and(
-        eq(businesses.plan, "free"),
+        isNull(businesses.suspendedAt), eq(businesses.plan, "free"),
         isNull(businesses.paddleSubscriptionId),
         gt(businesses.trialEndsAt, now),
         lte(businesses.trialEndsAt, new Date(now.getTime() + 3 * DAY)),
@@ -106,7 +106,7 @@ export async function sendTrialEndingEmails(now = new Date()): Promise<number> {
       { label: "Free Pro ending soon", tone: "warn" },
     );
     try {
-      await sendMail({ from: helloFrom(), replyTo: helloAddress(), to: owner.email, subject: `Your free Pro ends on ${date}`, html, text });
+      await sendMail({ businessId: b.id, from: helloFrom(), replyTo: helloAddress(), to: owner.email, subject: `Your free Pro ends on ${date}`, html, text });
       sent++;
     } catch (err) {
       // Let the next run try again.
@@ -147,7 +147,7 @@ export async function sendTrialEndedEmails(now = new Date()): Promise<number> {
     .from(businesses)
     .where(
       and(
-        eq(businesses.plan, "free"),
+        isNull(businesses.suspendedAt), eq(businesses.plan, "free"),
         isNull(businesses.paddleSubscriptionId),
         lte(businesses.trialEndsAt, now),
         gt(businesses.trialEndsAt, new Date(now.getTime() - 2 * DAY)),
@@ -178,7 +178,7 @@ export async function sendTrialEndedEmails(now = new Date()): Promise<number> {
       { label: "Free Pro ended", tone: "warn" },
     );
     try {
-      await sendMail({ from: helloFrom(), replyTo: helloAddress(), to: owner.email, subject: "Your free Pro has ended: upgrade to keep Pro features", html, text });
+      await sendMail({ businessId: b.id, from: helloFrom(), replyTo: helloAddress(), to: owner.email, subject: "Your free Pro has ended: upgrade to keep Pro features", html, text });
       sent++;
     } catch (err) {
       await db.update(businesses).set({ trialEndedEmailFor: null }).where(eq(businesses.id, b.id));

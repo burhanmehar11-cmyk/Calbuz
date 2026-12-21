@@ -41,6 +41,7 @@ function getTransport(): Transporter | null {
 }
 
 interface Mail {
+  businessId?: string;
   to: string;
   /** Defaults to MAIL_FROM (booking emails); CalBuz's own messages pass helloFrom(). */
   from?: string;
@@ -54,6 +55,10 @@ interface Mail {
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
+  // Recheck at dispatch even when a job or request loaded the workspace before suspension.
+  if (mail.businessId && !(await db.query.businesses.findFirst({
+    where: and(eq(businesses.id, mail.businessId), isNull(businesses.suspendedAt)), columns: { id: true },
+  }))) throw new Error("Workspace mail disabled");
   const from = mail.from ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
   const t = getTransport();
   if (!t) {
@@ -165,7 +170,7 @@ export async function sendGuestEmails(
   let sent = 0;
   for (const to of guests) {
     try {
-      await sendMail({
+      await sendMail({ businessId: business.id,
         to,
         replyTo: replyTo ?? client.email ?? undefined,
         subject,
@@ -213,7 +218,7 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
         null,
         { badge: { label: "Cancelled", tone: "bad" } }
       );
-      await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `Cancelled: ${service.name}, ${formatDate(booking.startAt, ownerTz)} ${formatTime(booking.startAt, ownerTz)}`, html, text });
+      await sendMail({ businessId: business.id, to: owner.email, replyTo: client.email ?? undefined, subject: `Cancelled: ${service.name}, ${formatDate(booking.startAt, ownerTz)} ${formatTime(booking.startAt, ownerTz)}`, html, text });
     }
     if (client.email) {
       const tz = booking.inviteeTimezone ?? business.timezone;
@@ -226,7 +231,7 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
         null,
         { badge: { label: "Cancelled", tone: "bad" }, business }
       );
-      await sendMail({ to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
+      await sendMail({ businessId: business.id, to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
     }
     await recordBookingEvent(booking, "messaging.cancellation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName(), to_client: !!client.email, to_owner: !!owner });
   } catch (err) {
@@ -355,7 +360,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
           business,
         },
       );
-      await sendMail({
+      await sendMail({ businessId: business.id,
         to: client.email!,
         replyTo: owner?.email,
         subject: moved
@@ -400,7 +405,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         { badge: moved ? { label: "Rescheduled", tone: "info" } : pending ? { label: "Needs your approval", tone: "warn" } : { label: "New booking", tone: "good" } }
       );
       const tag = moved ? "Rescheduled" : pending ? "Request" : "Booked";
-      await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `${tag}: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`, html, text });
+      await sendMail({ businessId: business.id, to: owner.email, replyTo: client.email ?? undefined, subject: `${tag}: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`, html, text });
     }
   } catch (err) {
     await db.update(bookings).set({ ownerNotifiedAt: null }).where(eq(bookings.id, booking.id));
@@ -439,7 +444,7 @@ export async function sendPaymentClaimEmail(claimId: string): Promise<void> {
     { badge: { label: "Payment to check", tone: "warn" } }
   );
   try {
-    await sendMail({ to: owner.email, replyTo: client.email ?? undefined, subject: `Payment to check: ${client.name}, ${amount}`, html, text });
+    await sendMail({ businessId: business.id, to: owner.email, replyTo: client.email ?? undefined, subject: `Payment to check: ${client.name}, ${amount}`, html, text });
   } catch (err) {
     console.error("[email] payment claim failed", claimId, err);
     await recordBookingEvent(booking, "messaging.payment_claim_email", { type: "worker", id: "mailer" }, { transport: mailTransportName() }, "failed", "send_failed");
@@ -540,7 +545,7 @@ async function sendReminderEmails(now: Date): Promise<number> {
       { badge: { label: "Reminder", tone: "info" }, business: data.business }
     );
     try {
-      await sendMail({
+      await sendMail({ businessId: data.business.id,
         to: data.client.email,
         subject: send.subject
           ? renderEmail(send.subject, vars)
@@ -600,7 +605,7 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
       { badge: { label: "Thank you", tone: "info" }, business: data.business }
     );
     try {
-      await sendMail({ to: data.client.email, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });
+      await sendMail({ businessId: data.business.id, to: data.client.email, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });
       sent++;
       await recordBookingEvent(data.booking, "messaging.follow_up_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
     } catch (err) {

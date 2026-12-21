@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   "customers.view",
   "customers.reveal", // account emails and exact email lookup
   "plans.edit",
+  "customers.suspend",
   "networks.view",
   "settings.manage",
   "bookings.view",

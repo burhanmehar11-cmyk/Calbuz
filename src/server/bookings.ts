@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { DbLike, Tx } from "@/db/create";
 import {
+  businesses,
   bookingEmailSends,
   bookingHosts,
   bookings,
@@ -92,6 +93,9 @@ async function saveCoHosts(tx: Tx, bookingId: string, hostIds: (string | null)[]
 async function lockBusiness(tx: Tx, businessId: string) {
   // Serializes bookings per business so two clients can't take the same slot.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${businessId}))`);
+  const [active] = await tx.select({ id: businesses.id }).from(businesses)
+    .where(and(eq(businesses.id, businessId), isNull(businesses.suspendedAt))).for("share");
+  if (!active) throw new BookingError("not_found", "This booking page is unavailable.");
 }
 
 /**
@@ -418,7 +422,7 @@ async function withRelations(booking: Booking) {
       .where(eq(bookingHosts.bookingId, booking.id))
       .orderBy(asc(staff.sortOrder), asc(staff.name)),
   ]);
-  if (!business || !service || !client) return null;
+  if (!business || business.suspendedAt || !service || !client) return null;
   /** Everyone hosting: the lead first, then co-hosts of a collective booking. */
   const hosts = [...(staffMember ? [{ id: staffMember.id, name: staffMember.name }] : []), ...coHosts];
   return { booking, business: effectiveBusiness(business), service, client, staff: staffMember ?? null, hosts };
@@ -434,7 +438,7 @@ export async function cancelByClient(token: string, reason?: string | null, now 
     const booking = await tx.query.bookings.findFirst({ where: eq(bookings.manageToken, token) });
     if (!booking) return { ok: false, error: "This booking wasn’t found." };
     const business = await tx.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) });
-    if (!business) return { ok: false, error: "This booking wasn’t found." };
+    if (!business || business.suspendedAt) return { ok: false, error: "This booking wasn’t found." };
     const rules = policyOf(business);
     const check = clientChange("cancel", rules, booking, now);
     if (!check.ok) return { ok: false, error: blockedMessage("cancel", check, rules, business.name) };
@@ -481,7 +485,7 @@ export async function rescheduleByClient(
       tx.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) }),
       tx.query.services.findFirst({ where: eq(services.id, booking.serviceId) }),
     ]);
-    if (!business || !service) return { ok: false, error: "This booking wasn’t found." };
+    if (!business || business.suspendedAt || !service) return { ok: false, error: "This booking wasn’t found." };
     const rules = policyOf(business);
     const check = clientChange("reschedule", rules, booking, now);
     if (!check.ok) return { ok: false, error: blockedMessage("reschedule", check, rules, business.name) };

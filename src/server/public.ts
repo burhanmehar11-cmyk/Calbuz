@@ -10,7 +10,7 @@ import { isValidBusinessSlug } from "@/lib/slug";
 export const getBusinessBySlug = cache(async (slug: string) => {
   if (!isValidBusinessSlug(slug)) return null;
   const b = await db.query.businesses.findFirst({ where: eq(businesses.slug, slug) });
-  return b ? effectiveBusiness(b) : null;
+  return b && !b.suspendedAt ? effectiveBusiness(b) : null;
 });
 
 export const getActiveServices = cache(async (business: Business) =>
@@ -38,7 +38,7 @@ export const getOpenSingleUseLink = cache(async (token: string) => {
     db.query.businesses.findFirst({ where: eq(businesses.id, link.businessId) }),
     db.query.services.findFirst({ where: eq(services.id, link.serviceId) }),
   ]);
-  if (!business || !service || !canOffer(business, service)) return null;
+  if (!business || business.suspendedAt || !service || !canOffer(business, service)) return null;
   return { link, business: effectiveBusiness(business), service };
 });
 

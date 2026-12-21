@@ -84,7 +84,7 @@ export async function startCheckout(origin: string, manageToken: string, provide
     db.query.services.findFirst({ where: eq(services.id, booking.serviceId) }),
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
   ]);
-  if (!business || !service || !client) return { error: "not_found" };
+  if (!business || business.suspendedAt || !service || !client) return { error: "not_found" };
   if (!(await payOptions(business, booking)).includes(provider)) return { error: "unavailable" };
   const conn = (await activePaymentAccounts(business.id))[provider]!;
   const amount = outstanding(booking);

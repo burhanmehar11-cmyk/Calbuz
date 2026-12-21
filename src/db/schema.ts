@@ -171,6 +171,7 @@ export const sessions = pgTable(
 /* ---------- Business ---------- */
 
 export const businesses = pgTable("businesses", {
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   id: uuid("id").primaryKey().defaultRandom(),
   ownerId: uuid("owner_id")
     .notNull()

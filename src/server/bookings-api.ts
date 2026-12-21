@@ -11,9 +11,9 @@ export async function bookingsAccount(request: Request) {
   if (!key) return null;
   const account = await db.query.businesses.findFirst({
     where: eq(businesses.apiKeyHash, sha256(key)),
-    columns: { id: true, slug: true, timezone: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+    columns: { suspendedAt: true, id: true, slug: true, timezone: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
   });
-  if (!account || !hasPro(account)) return null;
+  if (!account || account.suspendedAt || !hasPro(account)) return null;
   return { id: account.id, slug: account.slug, timezone: account.timezone };
 }
 

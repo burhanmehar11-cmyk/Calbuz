@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { and, asc, eq, gt, lt, ne, or, sql, inArray } from "drizzle-orm";
+import { and, asc, eq, isNull, gt, lt, ne, or, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, businesses, clients, staff, services } from "@/db/schema";
 import { getCurrentUser, requireUser } from "@/server/auth";
@@ -17,7 +17,7 @@ async function claim(fd: FormData) {
     const account = "member:" + user.id;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${account}))`);
     if (await tx.query.staff.findFirst({ where: eq(staff.portalTokenHash, account) })) return null;
-    const teams = tx.select({ id: businesses.id }).from(businesses).where(eq(businesses.plan, "business"));
+    const teams = tx.select({ id: businesses.id }).from(businesses).where(and(eq(businesses.plan, "business"), isNull(businesses.suspendedAt)));
     const [claimed] = await tx
       .update(staff)
       .set({ portalTokenHash: account })
@@ -36,7 +36,7 @@ async function Agenda({ searchParams }: PageProps<"/m/staff">) {
     .from(staff)
     .innerJoin(businesses, eq(businesses.id, staff.businessId))
     .where(
-      and(eq(staff.portalTokenHash, "member:" + user.id), eq(staff.active, true), eq(businesses.plan, "business")),
+      and(eq(staff.portalTokenHash, "member:" + user.id), eq(staff.active, true), and(eq(businesses.plan, "business"), isNull(businesses.suspendedAt))),
     );
   if (!member)
     return (

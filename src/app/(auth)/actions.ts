@@ -43,6 +43,7 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
     .values({ name, email, signupSource: await signupSource(), passwordHash: await hashPassword(password) })
     .returning();
   const sessionId = await createSession(user.id, undefined, { isNew: true });
+  if (!sessionId) return { error: "Your workspace is suspended. Contact CalBuz support for a review." };
   await recordEventSafe({
     key: "account.signed_up",
     category: "customer",
@@ -81,6 +82,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
     return { error: "Email or password is wrong.", fields: fieldsOf(fd) };
   }
   const sessionId = await createSession(user.id);
+  if (!sessionId) return { error: "Your workspace is suspended. Contact CalBuz support for a review." };
   await recordEventSafe({
     key: "account.login",
     category: "customer",

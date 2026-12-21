@@ -196,7 +196,7 @@ export async function syncKeyedApps(bookingId: string, change?: BookingChange): 
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
   if (!booking) return;
   const business = await db.query.businesses.findFirst({ where: eq(businesses.id, booking.businessId) });
-  if (!business) return;
+  if (!business || business.suspendedAt) return;
   const rows = await db.select().from(integrationConnections).where(eq(integrationConnections.businessId, business.id));
   const apps = enabledConnections(business, rows).filter(
     (c) => (c.provider === "team_chat" || c.provider === "hubspot" || c.provider === "mailchimp") && c.status === "active" && c.accessTokenEnc,

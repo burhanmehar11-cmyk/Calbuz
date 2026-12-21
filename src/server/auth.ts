@@ -7,7 +7,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, notExists } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, sessions, users } from "@/db/schema";
 import { randomToken, sha256 } from "@/lib/password";
@@ -26,11 +26,17 @@ export async function signupSource() {
   return sourceLabel((await cookies()).get(SOURCE_COOKIE)?.value) ?? "direct / unknown";
 }
 
+function suspendedOwner(userId: string | typeof users.id) {
+  return db.select({ id: businesses.id }).from(businesses)
+    .where(and(eq(businesses.ownerId, userId), isNotNull(businesses.suspendedAt)));
+}
+
 export async function createSession(
   userId: string,
   via: { method: "password" } | { method: "google"; verifiedEmail: string } = { method: "password" },
   opts: { isNew?: boolean } = {},
 ) {
+  if ((await suspendedOwner(userId).limit(1)).length) return null;
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
   await db.insert(sessions).values({
@@ -72,7 +78,7 @@ export const getCurrentSession = cache(async () => {
     .select({ user: users, session: sessions })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, sha256(token)), gt(sessions.expiresAt, new Date())))
+    .where(and(eq(sessions.id, sha256(token)), gt(sessions.expiresAt, new Date()), notExists(suspendedOwner(users.id))))
     .limit(1);
   if (row && row.session.expiresAt.getTime() < Date.now() + (SESSION_DAYS - 1) * DAY) {
     // In use: keep it alive (at most one write a day).
@@ -100,5 +106,6 @@ export const requireBusiness = cache(async () => {
     orderBy: asc(businesses.createdAt),
   });
   if (!business) redirect("/onboarding");
+  if (business.suspendedAt) redirect("/login?error=suspended");
   return { user, business: effectiveBusiness(business) };
 });

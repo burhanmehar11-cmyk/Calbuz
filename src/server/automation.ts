@@ -31,6 +31,7 @@ export async function notifyBooking(id: string) {
           end: bookings.endAt,
           status: bookings.status,
         },
+        suspendedAt: businesses.suspendedAt,
         plan: businesses.plan,
         trialEndsAt: businesses.trialEndsAt,
         paddleSubscriptionId: businesses.paddleSubscriptionId,
@@ -40,7 +41,7 @@ export async function notifyBooking(id: string) {
       .from(bookings)
       .innerJoin(businesses, eq(businesses.id, bookings.businessId))
       .where(eq(bookings.id, id));
-    if (!row?.url || !row.secret || !hasPro(row)) return;
+    if (!row?.url || row.suspendedAt || !row.secret || !hasPro(row)) return;
     const url = webhookTarget(unseal(row.url));
     if (!url) return;
     const timestamp = String(Date.now());

@@ -129,7 +129,7 @@ async function decide(job: MessageJob, now: Date): Promise<Outcome> {
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
     booking.staffId ? db.query.staff.findFirst({ where: eq(staff.id, booking.staffId) }) : Promise.resolve(undefined),
   ]);
-  if (!business || !service || !client) return { skip: "booking_missing" };
+  if (!business || business.suspendedAt || !service || !client) return { skip: "booking_missing" };
   if (booking.status === "cancelled") return { skip: "cancelled" };
   if (booking.status !== "confirmed") return { skip: "not_confirmed" };
   if (job.kind === "appointment_reminder") {
@@ -402,7 +402,7 @@ export async function setPatientWhatsapp(token: string, on: boolean): Promise<{ 
     return {};
   }
   const account = await db.query.businesses.findFirst({ where: eq(businesses.id, booking.businessId) });
-  if (!account || !hasTeam(account) || !account.clinicQueueEnabled || !booking.queueTicket) {
+  if (!account || account.suspendedAt || !hasTeam(account) || !account.clinicQueueEnabled || !booking.queueTicket) {
     return { error: "Queue alerts are unavailable for this booking." };
   }
   const global = await db.query.whatsappOptOuts.findFirst({
@@ -484,7 +484,7 @@ export async function sendReminderNow(bookingId: string, staffUserId: string, no
     db.query.businesses.findFirst({ where: eq(businesses.id, booking.businessId) }),
     db.query.clients.findFirst({ where: eq(clients.id, booking.clientId) }),
   ]);
-  if (!business || !client) return { ok: false, reason: "booking_missing" };
+  if (!business || business.suspendedAt || !client) return { ok: false, reason: "booking_missing" };
   const actor = { type: "staff" as const, id: staffUserId };
   const refuse = async (reason: string) => {
     await recordBookingEvent(booking, "messaging.whatsapp_reminder_staff", actor, { kind: "appointment_reminder" }, "skipped", reason);

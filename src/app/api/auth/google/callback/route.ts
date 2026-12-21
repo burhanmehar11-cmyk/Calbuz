@@ -48,6 +48,7 @@ export async function GET(request: Request) {
     const profile = await finishSignIn(appOrigin(request.url), code, pending.verifier);
     const { user, created } = await upsertGoogleUser(profile);
     const sessionId = await createSession(user.id, { method: "google", verifiedEmail: profile.email }, { isNew: created });
+    if (!sessionId) return Response.redirect(new URL("/login?error=suspended", request.url));
     await recordEventSafe({
       key: created ? "account.signed_up" : "account.login",
       category: "customer",

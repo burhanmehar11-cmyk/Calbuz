@@ -115,7 +115,7 @@ export async function submitClaim(token: string, input: ClaimInput): Promise<{ e
   }
 
   const business = await db.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) });
-  if (!business || !hasPro(business)) return { error: "This booking wasn’t found." };
+  if (!business || business.suspendedAt || !hasPro(business)) return { error: "This booking wasn’t found." };
   const result = await db.transaction(async (tx) => {
     // Lock the booking so two taps can't make two claims.
     const [b] = await tx.select().from(bookings).where(eq(bookings.id, booking.id)).for("update");

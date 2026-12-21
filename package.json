@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "tsx scripts/migrate.ts && next build",
+    "vercel-build": "tsx scripts/migrate.ts && next build && node --conditions=react-server --import tsx scripts/contain-once.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

@@ -25,6 +25,7 @@ export async function setPlan(_: unknown, fd: FormData) {
   const result = await db.transaction(async (tx) => {
     const [b] = await tx.select().from(businesses).where(eq(businesses.id, id)).for("update");
     if (!b) return { error: "Workspace not found." };
+    if (b.suspendedAt) return { error: "Restore this workspace before changing its plan." };
     if (b.paddleSubscriptionId && b.subscriptionStatus !== "canceled")
       return { error: "Manage this subscription through Paddle." };
     const from = onTrial(b) ? "trial" : b.plan;
@@ -72,6 +73,7 @@ async function giveProForDays(staffId: string, id: string, previous: string, day
   const result = await db.transaction(async (tx) => {
     const [b] = await tx.select().from(businesses).where(eq(businesses.id, id)).for("update");
     if (!b) return { error: "Workspace not found." };
+    if (b.suspendedAt) return { error: "Restore this workspace before changing its plan." };
     if (b.paddleSubscriptionId && b.subscriptionStatus !== "canceled")
       return { error: "Manage this subscription through Paddle." };
     const from = onTrial(b) ? "trial" : b.plan;

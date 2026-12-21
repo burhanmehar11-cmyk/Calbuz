@@ -19,7 +19,7 @@ import { connectionsFor } from "@/server/integrations/sync";
 import { calendarProvider, enabledConnections, onTrial } from "@/lib/access";
 import { PLAN_NAME } from "@/server/billing/paddle";
 import { PlanEditor } from "../../plans/editor";
-import { NoteForm } from "../forms";
+import { NoteForm, AccessForm } from "../forms";
 
 export const metadata: Metadata = { title: "Workspace" };
 
@@ -91,6 +91,8 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
           </a>
         </div>
       </div>
+      {business.suspendedAt && <p role="status" className="mb-3 rounded-xl bg-alert/10 p-4 font-bold text-alert">Workspace suspended since {utc(business.suspendedAt)}. Public booking and owner access are disabled.</p>}
+      {roleCan(role, "customers.suspend") && <AccessForm key={String(!!business.suspendedAt)} id={id} slug={business.slug} suspended={!!business.suspendedAt} />}
       <Tabs label="Workspace sections" tabs={tabs} />
 
       {tab === "summary" ? (

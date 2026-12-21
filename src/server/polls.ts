@@ -34,7 +34,7 @@ async function loadPoll(where: ReturnType<typeof eq>) {
     db.select().from(pollOptions).where(eq(pollOptions.pollId, poll.id)).orderBy(asc(pollOptions.startAt)),
     db.select().from(pollVotes).where(eq(pollVotes.pollId, poll.id)).orderBy(asc(pollVotes.updatedAt)),
   ]);
-  if (!business || !service) return null;
+  if (!business || business.suspendedAt || !service) return null;
   return { poll, business: effectiveBusiness(business), service, options, votes };
 }
 

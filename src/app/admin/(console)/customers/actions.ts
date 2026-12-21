@@ -1,5 +1,6 @@
 "use server";
 
+import { changeSuspension } from "@/server/admin/suspension";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { z } from "zod";
@@ -68,4 +69,19 @@ export async function addSupportNote(_: NoteState, fd: FormData): Promise<NoteSt
   });
   refresh();
   return { ok: "Note saved." };
+}
+
+export async function moderateWorkspace(_: NoteState, fd: FormData): Promise<NoteState> {
+  const ctx = await requireStaffAction("customers.suspend", "admin.workspace.moderate");
+  const input = z.object({
+    id: z.uuid(), slug: z.string().min(1).max(48), action: z.enum(["suspend", "restore"]),
+    reason: z.string().trim().min(5).max(500), confirm: z.literal("yes"),
+  }).safeParse(Object.fromEntries(fd));
+  if (!input.success) return { error: "Enter a reason (5–500 characters) and confirm the change." };
+  const { id, slug, action, reason } = input.data;
+  const result = await db.transaction(tx => changeSuspension(tx, {
+    id, slug, staffId: ctx.user.id, suspend: action === "suspend", reason,
+  }));
+  if (result.ok) refresh();
+  return result;
 }

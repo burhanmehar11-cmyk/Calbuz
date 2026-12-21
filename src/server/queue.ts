@@ -385,5 +385,5 @@ export async function touchLineOf(booking: Pick<Booking, "businessId" | "staffId
 }
 
 export async function clinicBusiness(businessId: string) {
-  return (await db.query.businesses.findFirst({ where: eq(businesses.id, businessId) })) ?? null;
+  return (await db.query.businesses.findFirst({ where: (b, { and, eq, isNull }) => and(eq(b.id, businessId), isNull(b.suspendedAt)) })) ?? null;
 }
