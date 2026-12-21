@@ -747,8 +747,8 @@ export default function Home() {
               <Link href="/blog/tidycal-vs-calbuz" className="hover:text-brand">TidyCal vs. CalBuz</Link>
             </nav>
             <nav aria-label="CalBuz reviews" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
-              <a href={PROFILES.trustpilot} target="_blank" rel="noopener" className="hover:text-brand">Trustpilot reviews</a>
-              <a href={PROFILES.productHunt} target="_blank" rel="noopener" className="hover:text-brand">Product Hunt</a>
+              <a href={PROFILES.trustpilotWrite} target="_blank" rel="noopener" className="hover:text-brand">Review on Trustpilot</a>
+              <a href={PROFILES.productHuntWrite} target="_blank" rel="noopener" className="hover:text-brand">Review on Product Hunt</a>
             </nav>
           </div>
           {FOOTER.map((col) => (

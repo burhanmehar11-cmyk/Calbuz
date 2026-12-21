@@ -27,17 +27,17 @@ const pill =
 export function ReviewBadges() {
   return (
     <div className="flex flex-wrap gap-2.5" data-testid="review-badges">
-      <a href={PROFILES.trustpilot} target="_blank" rel="noopener" className={pill}>
+      <a href={PROFILES.trustpilotWrite} target="_blank" rel="noopener" className={pill}>
         <StarMark />
         <span className="leading-tight">
-          <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">Reviews on</span>
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">Review us on</span>
           <span className="font-bold text-ink">Trustpilot</span>
         </span>
       </a>
-      <a href={PROFILES.productHunt} target="_blank" rel="noopener" className={pill}>
+      <a href={PROFILES.productHuntWrite} target="_blank" rel="noopener" className={pill}>
         <HuntMark />
         <span className="leading-tight">
-          <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">Find us on</span>
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">Review us on</span>
           <span className="font-bold text-ink">Product Hunt</span>
         </span>
       </a>
@@ -45,7 +45,7 @@ export function ReviewBadges() {
   );
 }
 
-/** "Using CalBuz? Tell others": review on Trustpilot, upvote on Product Hunt. */
+/** "Using CalBuz? Tell others": review on Trustpilot, review on Product Hunt. */
 export function ReviewCallout() {
   return (
     <section aria-labelledby="reviews-title" className="mx-auto max-w-6xl px-5 py-16" data-testid="review-callout">
@@ -62,8 +62,8 @@ export function ReviewCallout() {
           <a href={PROFILES.trustpilotWrite} target="_blank" rel="noopener" className="btn-secondary h-13 gap-2.5 whitespace-nowrap px-5">
             <StarMark /> Review on Trustpilot
           </a>
-          <a href={PROFILES.productHunt} target="_blank" rel="noopener" className="btn-secondary h-13 gap-2.5 whitespace-nowrap px-5">
-            <HuntMark /> Upvote on Product Hunt
+          <a href={PROFILES.productHuntWrite} target="_blank" rel="noopener" className="btn-secondary h-13 gap-2.5 whitespace-nowrap px-5">
+            <HuntMark /> Review on Product Hunt
           </a>
         </div>
       </div>
