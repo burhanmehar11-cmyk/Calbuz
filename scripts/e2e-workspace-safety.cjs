@@ -22,7 +22,7 @@ async function run(browser) {
   await page.fill("#password", password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/onboarding");
-  await page.fill("#name", "QA Studio");
+  await page.getByLabel("Business name", { exact: true }).fill("QA Studio");
   await page.selectOption("#country", "US");
   await page.fill("#slug", "adobe-documents");
   const create = page.getByRole("button", { name: "Create my booking page" });
