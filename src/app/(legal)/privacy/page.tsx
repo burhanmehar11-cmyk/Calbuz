@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <article>
       <h1>Privacy policy</h1>
-      <p className="text-muted">Last updated 16 December 2026</p>
+      <p className="text-muted">Last updated 21 December 2026</p>
 
       <p>
         CalBuz is an online booking service. Businesses (&ldquo;owners&rdquo;) use it to publish a booking page, and
@@ -94,8 +94,23 @@ export default function PrivacyPage() {
         <li>
           <code>calbuz-theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.
         </li>
+        <li>
+          <code>_clck</code>, <code>_clsk</code> and related cookies from Microsoft Clarity, which we use to see how
+          visitors use our website (see below). They last up to one year.
+        </li>
       </ul>
-      <p>We do not use advertising cookies, and we do not use third-party analytics or tracking scripts.</p>
+      <h3>Website analytics (Microsoft Clarity)</h3>
+      <p>
+        We use Microsoft Clarity to understand how people use CalBuz, for example where they click, how far they
+        scroll and where they get stuck, so we can improve the product. Clarity records page interactions and
+        technical details such as device, browser and approximate location. Text you type into forms is masked, and
+        everything inside the owner dashboard is masked, so client details and calendar data are not recorded. Microsoft
+        processes this data under its{" "}
+        <a href="https://privacy.microsoft.com/privacystatement" rel="noopener noreferrer">
+          privacy statement
+        </a>
+        . We do not use advertising cookies.
+      </p>
 
       <h2>How we use it</h2>
       <ul>
@@ -172,6 +187,9 @@ export default function PrivacyPage() {
         <li>
           <strong>Google, Microsoft and Zoom</strong>, only when you choose to sign in with Google or connect a
           calendar or Zoom: they receive the booking details needed for the calendar event or meeting.
+        </li>
+        <li>
+          <strong>Microsoft</strong>, which runs Clarity, our website analytics tool, as described above.
         </li>
         <li>
           <strong>Paddle</strong> (Paddle.com Market Ltd), our reseller and Merchant of Record, when you buy or manage

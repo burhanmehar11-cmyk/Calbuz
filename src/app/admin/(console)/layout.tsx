@@ -104,7 +104,7 @@ function EnvBadge() {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-canvas lg:flex">
+    <div className="min-h-screen bg-canvas lg:flex" data-clarity-mask="True">
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col gap-4 border-r border-line bg-surface px-4 pb-4 pt-5 lg:flex">
         <Link href="/admin" className="px-2" aria-label="CalBuz admin home">
           <Logo size={30} />

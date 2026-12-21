@@ -6,6 +6,7 @@ import { SPLASH_SCRIPT } from "@/lib/signin-splash";
 import { SigninSplash } from "@/components/signin-splash";
 import { Suspense } from "react";
 import { SigninSplashWatcher } from "@/components/signin-splash-watcher";
+import { Clarity } from "@/components/clarity";
 import "./globals.css";
 
 // Brand type: DM Sans for everything, DM Mono for times and time zones.
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SigninSplashWatcher />
         </Suspense>
         {children}
+        <Clarity />
       </body>
     </html>
   );
