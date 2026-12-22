@@ -1,9 +1,11 @@
 import Script from "next/script";
 
-/** CalBuz's Microsoft Clarity project (public id, not a secret). Override with NEXT_PUBLIC_CLARITY_ID; "off" disables it. */
+/** CalBuz's Microsoft Clarity project (public id, not a secret). Loads on the production deployment; NEXT_PUBLIC_CLARITY_ID overrides it ("off" disables it). */
 const DEFAULT_ID = "zwlrcb2mma";
 
 export function clarityId(): string | null {
+  // Production only: local runs, tests and preview deployments stay out of the recordings.
+  if (process.env.VERCEL_ENV !== "production" && !process.env.NEXT_PUBLIC_CLARITY_ID) return null;
   const raw = (process.env.NEXT_PUBLIC_CLARITY_ID ?? DEFAULT_ID).trim();
   if (!raw || raw === "off") return null;
   return /^[a-z0-9]+$/i.test(raw) ? raw : null;
