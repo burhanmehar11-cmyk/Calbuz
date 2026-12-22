@@ -47,6 +47,19 @@ const calendar = (x, y, w, h, marks = {}) => {
 };
 
 const covers = {
+  "buffer-time-between-appointments": (() => {
+    // Two appointment blocks with a striped gap between them, and a clock.
+    let s = sh(`<rect x="300" y="250" width="250" height="200" rx="28" fill="${INDIGO}"/>`);
+    s += `<rect x="335" y="300" width="150" height="20" rx="10" fill="#fff" fill-opacity="0.8"/><rect x="335" y="340" width="100" height="20" rx="10" fill="#fff" fill-opacity="0.5"/>`;
+    s += `<rect x="575" y="250" width="110" height="200" rx="22" fill="${CREAM}" stroke="${NAVY}" stroke-width="6" stroke-dasharray="18 12"/>`;
+    s += `<text x="630" y="365" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="40" fill="${NAVY}">15</text>`;
+    s += sh(`<rect x="710" y="250" width="250" height="200" rx="28" fill="${SALMON}"/>`);
+    s += `<rect x="745" y="300" width="150" height="20" rx="10" fill="${NAVY}" fill-opacity="0.75"/><rect x="745" y="340" width="100" height="20" rx="10" fill="${NAVY}" fill-opacity="0.45"/>`;
+    s += sh(`<circle cx="630" cy="145" r="66" fill="${AMBER}"/>`);
+    s += `<circle cx="630" cy="145" r="47" fill="${CREAM}"/><path d="M630 145 V117 M630 145 L651 158" stroke="${NAVY}" stroke-width="10" stroke-linecap="round"/>`;
+    s += sh(`<circle cx="960" cy="520" r="44" fill="${GREEN}"/>`) + `<path d="M942 521 l12 12 l24 -26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return s;
+  })(),
   "free-calendly-alternative":
     calendar(380, 170, 470, 330, { "0,1": AMBER, "1,3": AMBER, "2,0": SALMON, "1,1": "#fff", "2,4": AMBER }) +
     sh(`<circle cx="880" cy="470" r="82" fill="${AMBER}"/>`) +

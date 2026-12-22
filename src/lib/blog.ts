@@ -31,6 +31,67 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "buffer-time-between-appointments",
+    title: "Buffer time between appointments: how much to add and how it works",
+    description: "How much buffer time to leave between appointments for cleanup, notes or travel, how gaps before and after a booking add up, and how to set them per service without losing bookable time.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-22",
+    lead: "Back-to-back bookings look efficient on paper. In practice the chair needs sweeping, the treatment room needs resetting, session notes need writing and the next client arrives while you’re still finishing the last one. A short gap after each appointment fixes that, and clients never see it.",
+    sections: [
+      {
+        heading: "What buffer time is for",
+        paragraphs: [
+          "A buffer is time your booking page keeps free around an appointment without showing it to the client. The client books a 45-minute session and sees 45 minutes. Your diary blocks 45 minutes plus the gap, so nobody can book straight into your cleanup time.",
+          "Most businesses use a gap for one of four things: cleaning and resetting the room or equipment, writing notes or invoices while the session is fresh, travelling between home visits, or simply a few minutes to breathe before the next person.",
+        ],
+      },
+      {
+        heading: "Starting points by type of business",
+        paragraphs: [
+          "There’s no correct number. These are sensible places to start; adjust after a couple of weeks based on how often you ran late.",
+        ],
+        table: { columns: ["Business", "Gap after", "Why"], rows: [
+          ["Hair salon, barber", "10–15 min", "Sweep, clean tools, rebook and take payment"],
+          ["Massage, beauty treatments", "15 min", "Change linen and reset the room"],
+          ["Clinic, therapist", "10 min", "Write notes before the next patient"],
+          ["Coach, consultant (video)", "5–10 min", "Notes and a short break between calls"],
+          ["Tutor (online)", "5 min", "Reset materials between students"],
+          ["Mobile service, home visits", "20–45 min", "Travel to the next address"],
+        ] },
+      },
+      {
+        heading: "Gap before, gap after: how they add up",
+        paragraphs: [
+          "A gap after keeps time free once the appointment ends. A gap before keeps time free ahead of it, which suits services that need preparation, like mixing colour or setting up equipment. Most businesses only need a gap after.",
+          "When two appointments meet, their gaps add together. If a haircut has a 10-minute gap after and a colour has a 10-minute gap before, a colour can’t start until 20 minutes after a haircut ends. Set each gap for what that service needs and the page works out the rest.",
+          "A gap before doesn’t push back your first appointment of the day, and a gap after doesn’t stop your last appointment from ending at closing time. Gaps only keep space between appointments.",
+        ],
+      },
+      {
+        heading: "Line gaps up with your start times",
+        paragraphs: [
+          "Your booking page offers start times on a fixed grid, such as every 15 or 30 minutes. If the appointment plus its gap doesn’t fit that grid, you lose time. A 60-minute service with a 15-minute gap, on a 30-minute grid, means the next client can start at 10.30, not 10.15, so 15 minutes sit empty after every booking.",
+          "Pick a grid that matches. With starts every 15 minutes, the same service offers 9.00, 10.15, 11.30 and so on, with no time wasted.",
+        ],
+        table: { columns: ["Service + gap", "Starts every 30 min", "Starts every 15 min"], rows: [
+          ["45 + 15 min", "9.00, 10.00, 11.00", "9.00, 10.00, 11.00"],
+          ["60 + 15 min", "9.00, 10.30, 12.00", "9.00, 10.15, 11.30"],
+          ["50 + 10 min", "9.00, 10.00, 11.00", "9.00, 10.00, 11.00"],
+        ] },
+      },
+      {
+        heading: "Setting gaps in CalBuz",
+        paragraphs: [
+          "Open Services, edit a service and fill in Gap before and Gap after, in minutes (up to 240, in steps of 5). Each service has its own gaps, so a quick trim can have 5 minutes and a colour 15. Gaps are on every plan, including Free.",
+          "Gaps also apply around busy times in a connected Google or Outlook calendar. A 15-minute gap after means no one can book a session that runs right up to the start of a meeting in your own calendar.",
+          "To change the start-time grid, go to Settings and choose Start times every. Then open your booking page from a signed-out browser and check a typical day to see the times your clients will see.",
+        ],
+      },
+    ],
+    links: [["Minimum notice, booking windows and daily limits", "/blog/booking-limits-notice-window"], ["Let clients choose appointment length", "/blog/let-clients-choose-appointment-length"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"], ["Compare plans", "/pricing"]],
+  },
+  {
     slug: "free-calendly-alternative",
     title: "The best free Calendly alternative for service businesses",
     description: "Looking for a free Calendly alternative? See what a free scheduling plan should include, where Calendly Free stops, and how CalBuz Free covers unlimited services, bookings and calendar sync.",
