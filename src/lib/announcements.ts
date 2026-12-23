@@ -42,7 +42,7 @@ export const ANNOUNCEMENTS: Announcement[] = [
       signature: {
         name: "Burhan",
         role: "Founder, CalBuz",
-        avatar: "/brand/founder-dance.gif",
+        avatar: "/brand/founder-dance-2.gif",
         links: [
           { label: "calbuz.com", url: "/" },
           { label: "Product Hunt", url: "https://www.producthunt.com/products/calbuz" },
