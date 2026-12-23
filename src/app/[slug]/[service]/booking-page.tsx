@@ -80,7 +80,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
             />
           ) : null}
           <aside className="@3xl:border-r @3xl:border-line @3xl:p-7" data-testid="service-info">
-            <div className="mb-5 flex items-center justify-between gap-3">
+            <div className="mb-5 flex items-center justify-between gap-3 @3xl:flex-col-reverse @3xl:items-start">
               <BusinessHeader business={business} compact />
               {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
                 <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
