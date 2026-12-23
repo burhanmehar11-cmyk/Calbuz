@@ -13,7 +13,7 @@ export interface FounderLetter {
   paragraphs: string[];
   /** The closing line and its inline link, e.g. "Now that includes you." + "Set up your page." */
   closing: { text: string; link: { label: string; url: string } };
-  signature: { name: string; role: string; email: string; links: { label: string; url: string }[] };
+  signature: { name: string; role: string; links: { label: string; url: string }[] };
   /** Product names shown in the "Works with" strip. */
   worksWith: string[];
   promo: { tag: string; title: string; body: string; button: { label: string; url: string } };
@@ -48,7 +48,6 @@ const C = {
   gold: "#FFC93C",
 };
 const FONT = "'DM Sans','Helvetica Neue',Helvetica,Arial,sans-serif";
-const SCRIPT = "'Segoe Script','Bradley Hand','Brush Script MT','Snell Roundhand',cursive";
 
 function para(p: string): string {
   const lines = p.split("\n").filter((l) => l.trim());
@@ -80,8 +79,7 @@ export function founderLetterEmail(i: LetterInput): { html: string; text: string
 <td valign="middle" bgcolor="${C.panel}" style="background:${C.panel};padding:22px 22px">
 <p style="margin:0;font-size:19px;font-weight:bold;color:${C.ink}">${esc(L.signature.name)}</p>
 <p style="margin:2px 0 0;font-size:14px;color:${C.muted}">${esc(L.signature.role)}</p>
-<p style="margin:10px 0 12px;font-family:${SCRIPT};font-size:28px;line-height:1.1;color:${C.brand}">${esc(L.signature.name)}</p>
-<p style="margin:0;font-size:14px;line-height:1.9">${[{ label: "Email me", url: `mailto:${L.signature.email}` }, ...L.signature.links]
+<p style="margin:14px 0 0;font-size:14px;line-height:1.9">${L.signature.links
     .map(
       (l) =>
         `<a href="${esc(l.url)}" style="display:inline-block;margin:0 6px 6px 0;padding:5px 12px;border-radius:999px;background:#ffffff;border:1px solid ${C.line};color:${C.brand};font-weight:bold;text-decoration:none">${esc(l.label)}</a>`,
@@ -144,8 +142,7 @@ ${i.postal ? `<p style="margin:6px 0 0;font-size:12px;color:${C.muted}">${esc(i.
     ...L.paragraphs.flatMap((p) => [p, ""]),
     `${L.closing.text} ${L.closing.link.label}: ${L.closing.link.url}`,
     "",
-    `${L.signature.name}`,
-    `${L.signature.role} · ${L.signature.email}`,
+    `${L.signature.name}, ${L.signature.role}`,
     "",
     `Works with: ${L.worksWith.join(", ")}`,
     "",
