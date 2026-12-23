@@ -48,6 +48,14 @@ const TONE: Record<Tone, { bg: string; fg: string; dot: string }> = {
   bad: { bg: "#FDECEA", fg: "#A3241A", dot: "#D92D20" },
 };
 
+/**
+ * Asks mail apps to keep the email light in dark mode. Apple Mail, iOS Mail,
+ * Outlook for Mac and most others follow it; Gmail's phone apps recolour
+ * every email in dark mode whatever the email says.
+ */
+export const LIGHT_ONLY =
+  '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><style>:root{color-scheme:light only;supported-color-schemes:light only}</style>';
+
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -112,7 +120,7 @@ ${i.rows
     : "";
   const note = i.note ? `<tr><td style="padding:16px 32px 0;font-size:13px;line-height:1.6;color:${C.muted}">${esc(i.note)}</td></tr>` : "";
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(i.heading)}</title></head>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${LIGHT_ONLY}<title>${esc(i.heading)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};font-family:${FONT};color:${C.ink};-webkit-font-smoothing:antialiased">
 ${i.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(i.preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.page}" style="background:${C.page}"><tr><td align="center" style="padding:28px 12px 36px">

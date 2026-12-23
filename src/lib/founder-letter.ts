@@ -4,7 +4,7 @@
  * Table layout and inline styles only, so it holds up in Gmail, Outlook and
  * Apple Mail. Pure: no I/O.
  */
-import { esc } from "./email-shell";
+import { esc, LIGHT_ONLY } from "./email-shell";
 
 export interface FounderLetter {
   /** "Howdy": the recipient's first name and a wave are added when known. */
@@ -13,7 +13,8 @@ export interface FounderLetter {
   paragraphs: string[];
   /** The closing line and its inline link, e.g. "Now that includes you." + "Set up your page." */
   closing: { text: string; link: { label: string; url: string } };
-  signature: { name: string; role: string; links: { label: string; url: string }[] };
+  /** `avatar`: an image (a GIF animates in most apps) shown on a white tile instead of the initial. */
+  signature: { name: string; role: string; avatar?: string; links: { label: string; url: string }[] };
   /** Product names shown in the "Works with" strip. */
   worksWith: string[];
   promo: { tag: string; title: string; body: string; button: { label: string; url: string } };
@@ -72,10 +73,11 @@ export function founderLetterEmail(i: LetterInput): { html: string; text: string
 
   const signature = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:20px;border-collapse:separate;overflow:hidden">
 <tr>
-<td width="38%" valign="middle" align="center" bgcolor="${C.brand}" style="background:${C.brand};background-image:linear-gradient(145deg,${C.brand} 0%,${C.brand2} 100%);padding:28px 12px">
-<div style="width:84px;height:84px;border-radius:42px;background:#ffffff;color:${C.brand};font-size:40px;font-weight:bold;line-height:84px;text-align:center;font-family:${FONT}">${esc(initial)}</div>
-<p style="margin:12px 0 0;font-size:12px;font-weight:bold;letter-spacing:0.12em;text-transform:uppercase;color:#ffffff;opacity:0.9">Founder</p>
-</td>
+${
+    L.signature.avatar
+      ? `<td width="38%" valign="middle" align="center" bgcolor="#ffffff" style="background:#ffffff;padding:0;border-right:1px solid ${C.line}"><img src="${esc(L.signature.avatar)}" width="228" alt="" style="display:block;width:100%;height:auto;border:0"></td>`
+      : `<td width="38%" valign="middle" align="center" bgcolor="${C.brand}" style="background:${C.brand};background-image:linear-gradient(145deg,${C.brand} 0%,${C.brand2} 100%);padding:28px 12px"><div style="width:84px;height:84px;border-radius:42px;background:#ffffff;color:${C.brand};font-size:40px;font-weight:bold;line-height:84px;text-align:center;font-family:${FONT}">${esc(initial)}</div></td>`
+  }
 <td valign="middle" bgcolor="${C.panel}" style="background:${C.panel};padding:22px 22px">
 <p style="margin:0;font-size:19px;font-weight:bold;color:${C.ink}">${esc(L.signature.name)}</p>
 <p style="margin:2px 0 0;font-size:14px;color:${C.muted}">${esc(L.signature.role)}</p>
@@ -113,7 +115,7 @@ export function founderLetterEmail(i: LetterInput): { html: string; text: string
 </td></tr>
 <tr><td style="padding:18px 20px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${cells}</tr></table></td></tr></table>`;
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(hello)}</title></head>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${LIGHT_ONLY}<title>${esc(hello)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};font-family:${FONT};color:${C.ink};-webkit-font-smoothing:antialiased">
 ${i.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(i.preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.page}" style="background:${C.page}"><tr><td align="center" style="padding:24px 10px 36px">

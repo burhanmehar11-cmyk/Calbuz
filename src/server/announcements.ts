@@ -43,7 +43,11 @@ export function announcementEmail(a: Announcement, name: string | null, token: s
         greeting: a.heading,
         paragraphs: a.paragraphs,
         closing: { ...L.closing, link: { ...L.closing.link, url: link(L.closing.link.url) } },
-        signature: { ...L.signature, links: L.signature.links.map((l) => ({ ...l, url: link(l.url) })) },
+        signature: {
+          ...L.signature,
+          avatar: L.signature.avatar ? link(L.signature.avatar) : undefined,
+          links: L.signature.links.map((l) => ({ ...l, url: link(l.url) })),
+        },
         promo: { ...L.promo, button: { ...L.promo.button, url: link(L.promo.button.url) } },
       },
       footer: token
