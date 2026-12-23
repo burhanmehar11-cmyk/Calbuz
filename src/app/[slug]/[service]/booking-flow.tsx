@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Globe, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Clock, Globe, UserPlus, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { weeklyStarts } from "@/lib/booking-options";
 import { formatMoney } from "@/lib/money";
-import { dateKeyInZone, dateKeyParts, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
 import { checkCoupon, bookSlot } from "./actions";
+import { MonthCalendar, monthEnd, monthOf, monthTitle, shiftMonth } from "./month-calendar";
 import { rescheduleBooking } from "@/app/b/[token]/actions";
 
 export interface FlowService {
@@ -57,9 +58,21 @@ interface Props {
   reschedule?: { token: string; currentStart: string; staffId: string | null } | null;
   initialStart?: string;
   startsLater?: boolean;
+  /** Today in the business's time zone (YYYY-MM-DD). */
+  today?: string;
+  /** The last date that can be booked, in the business's time zone. */
+  lastDay?: string;
 }
 
 const PAGE_DAYS = 14;
+
+const longDateKey = (key: string) =>
+  new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
+
+const longDate = (instant: Date, timeZone: string) =>
+  new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone }).format(instant);
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /** Regroups slots by the date they fall on in the viewer's time zone. */
 function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[] {
@@ -94,6 +107,17 @@ export function BookingFlow(props: Props) {
     () => props.initialDays.find((d) => d.slots.length > 0)?.date ?? null,
   );
   const [selectedStart, setSelectedStart] = useState<string | null>(props.initialStart ?? null);
+  const [month, setMonth] = useState(() =>
+    monthOf(props.initialDays.find((d) => d.slots.length > 0)?.date ?? props.today ?? props.initialDays[0]?.date ?? "1970-01-01"),
+  );
+  const [now, setNow] = useState<Date | null>(null);
+  const [showGuests, setShowGuests] = useState(false);
+  const timesRef = useRef<HTMLDivElement>(null);
+  // Each fresh load (new person or length) bumps this; older answers are dropped.
+  const generation = useRef(0);
+  const tried = useRef(new Set<string>());
+  // Open the next month by itself while the first months shown have no times.
+  const autoJump = useRef(true);
   const [step, setStep] = useState<"time" | "details">(props.initialStart ? "details" : "time");
   const [coupon, setCoupon] = useState("");
   const [quote, setQuote] = useState<{code:string; price:number|null}>();
@@ -109,35 +133,48 @@ export function BookingFlow(props: Props) {
     /* eslint-disable react-hooks/set-state-in-effect -- browser-only values, read after hydration */
     if (local && props.zones.includes(local)) setViewTz(local);
     setHour12(!uses24h);
+    setNow(new Date());
     /* eslint-enable react-hooks/set-state-in-effect */
+    const tick = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(tick);
   }, [props.zones]);
 
   const load = useCallback(
-    async (from: string | null, staff: string, append: boolean) => {
+    async (from: string | null, staff: string, append: boolean, count = PAGE_DAYS) => {
+      const mine = append ? generation.current : ++generation.current;
+      if (!append) tried.current.clear();
       setLoading(true);
       try {
         const q = new URLSearchParams(
           moving
-            ? { reschedule: moving.token, days: String(PAGE_DAYS) }
+            ? { reschedule: moving.token }
             : packageToken
-              ? { pack: packageToken, days: String(PAGE_DAYS) }
+              ? { pack: packageToken }
               : linkToken
-                ? { link: linkToken, days: String(PAGE_DAYS) }
-                : { b: businessSlug, s: service.slug, days: String(PAGE_DAYS) },
+                ? { link: linkToken }
+                : { b: businessSlug, s: service.slug },
         );
+        q.set("days", String(count));
         if (from) q.set("from", from);
         if (staff) q.set("staff", staff);
         if (lengthRef.current !== service.durationMinutes) q.set("len", String(lengthRef.current));
         const res = await fetch(`/api/availability?${q}`);
-        if (!res.ok) return;
+        if (!res.ok || mine !== generation.current) return;
         const data = (await res.json()) as { days: PublicDay[] };
-        setDays((prev) => (append ? [...prev, ...data.days] : data.days));
+        if (mine !== generation.current) return;
+        setDays((prev) => {
+          if (!append) return data.days;
+          const last = prev.at(-1)?.date ?? "";
+          return [...prev, ...data.days.filter((d) => d.date > last)];
+        });
         if (!append) {
-          setSelectedDate(regroup(data.days, viewTz, businessTz).find((d) => d.slots.length > 0)?.date ?? null);
+          const first = regroup(data.days, viewTz, businessTz).find((d) => d.slots.length > 0)?.date ?? null;
+          setSelectedDate(first);
           setSelectedStart(null);
+          if (first) setMonth(monthOf(first));
         }
       } finally {
-        setLoading(false);
+        if (mine === generation.current) setLoading(false);
       }
     },
     [businessSlug, linkToken, packageToken, service.slug, service.durationMinutes, viewTz, businessTz, moving],
@@ -155,14 +192,38 @@ export function BookingFlow(props: Props) {
   }, [state]);
 
   const shownDays = useMemo(() => regroup(days, viewTz, businessTz), [days, viewTz, businessTz]);
-  // Keep the chosen date valid when the zone changes.
-  const firstOpen = shownDays.find((d) => d.slots.length > 0)?.date ?? null;
-  const activeDate = shownDays.some((d) => d.date === selectedDate && d.slots.length > 0) ? selectedDate : firstOpen;
-  const day = shownDays.find((d) => d.date === activeDate);
-  const anySlots = shownDays.some((d) => d.slots.length > 0);
-  // "Later dates" continues from the business's last loaded day.
+  const openDates = useMemo(() => new Set(shownDays.filter((d) => d.slots.length > 0).map((d) => d.date)), [shownDays]);
+  const today = now ? dateKeyInZone(now, viewTz) : (props.today ?? days[0]?.date ?? `${month}-01`);
+  // Nothing past the booking window is fetched or shown.
+  const horizon = props.lastDay ?? addDaysToKey(today, 365);
   const lastDate = days.at(-1)?.date;
+  // One spare day covers a visitor whose zone is ahead of the business.
+  const wantUntil = [addDaysToKey(monthEnd(month), 1), horizon].sort()[0];
+  const monthLoaded = !!lastDate && lastDate >= wantUntil;
+  // The chosen day, kept valid when the zone or month changes.
+  const monthOpen = shownDays.filter((d) => d.slots.length > 0 && monthOf(d.date) === month);
+  const activeDate = monthOpen.some((d) => d.date === selectedDate) ? selectedDate : (monthOpen[0]?.date ?? null);
+  const day = monthOpen.find((d) => d.date === activeDate);
   const time = (iso: string) => formatTime(new Date(iso), viewTz, hour12);
+
+  // Fetch the rest of the month on show.
+  useEffect(() => {
+    if (loading || !lastDate || monthLoaded) return;
+    const from = addDaysToKey(lastDate, 1);
+    if (tried.current.has(from)) return;
+    tried.current.add(from);
+    void load(from, staffId, true, Math.min(31, daysBetween(from, wantUntil) + 1));
+  }, [loading, lastDate, monthLoaded, wantUntil, staffId, load]);
+
+  // A month with nothing open moves on to the next, a few times, until the visitor steps in.
+  const jumps = useRef(0);
+  useEffect(() => {
+    if (!autoJump.current || loading || !monthLoaded || monthOpen.length > 0 || jumps.current >= 3) return;
+    if (`${shiftMonth(month, 1)}-01` > horizon) return;
+    jumps.current += 1;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to loaded availability
+    setMonth(shiftMonth(month, 1));
+  }, [loading, monthLoaded, monthOpen.length, month, horizon]);
 
   const dueNow = service.depositMinor > 0 ? service.depositMinor : 0;
 
@@ -182,7 +243,7 @@ export function BookingFlow(props: Props) {
     const start = new Date(selectedStart);
     const was = new Date(moving.currentStart);
     return (
-      <div>
+      <div data-booking-flow className="scroll-mt-4">
         <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
           <ArrowLeft size={16} /> Change time
         </button>
@@ -222,21 +283,34 @@ export function BookingFlow(props: Props) {
     const start = new Date(selectedStart);
     const dates = weeklyStarts(start, visits, businessTz);
     return (
-      <div>
+      <div data-booking-flow className="scroll-mt-4">
         <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
           <ArrowLeft size={16} /> Change time
         </button>
-        <div className="rounded-[12px] bg-tint p-4">
+        <h2 className="mb-3 text-xl font-bold tracking-[-0.02em] skin-title">Enter your details</h2>
+        <div className="rounded-[12px] bg-tint p-4" data-testid="booking-summary">
           <p className="font-bold">{service.name}</p>
-          <p className="mt-1 flex items-center gap-2 text-[15px]">
-            <CalendarDays size={16} className="text-brand" />
-            {formatDateKey(dateKeyInZone(start, viewTz))} at <span className="font-mono">{time(selectedStart)}</span>
-          </p>
-          <p className="mt-1 text-sm text-muted">
-            <span className="font-mono">{zoneLabel(start, viewTz)}</span>
-            {durations ? ` · ${length} min` : ""}
-            {staffId ? ` · with ${staff.find((s) => s.id === staffId)?.name}` : ""}
-          </p>
+          <ul className="mt-2 space-y-1.5 text-[15px]">
+            <li className="flex items-start gap-2.5">
+              <CalendarDays size={17} className="mt-0.5 shrink-0 text-brand" aria-hidden />
+              <span>
+                <span className="font-semibold tabular-nums">
+                  {time(selectedStart)} – {time(new Date(start.getTime() + length * 60_000).toISOString())}
+                </span>
+                , {longDate(start, viewTz)}
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5 text-muted">
+              <Globe size={17} className="mt-0.5 shrink-0" aria-hidden />
+              <span>{zoneLabel(start, viewTz)}</span>
+            </li>
+            {staffId ? (
+              <li className="flex items-start gap-2.5 text-muted">
+                <Users size={17} className="mt-0.5 shrink-0" aria-hidden />
+                <span>With {staff.find((s) => s.id === staffId)?.name}</span>
+              </li>
+            ) : null}
+          </ul>
         </div>
 
         <form
@@ -283,6 +357,30 @@ export function BookingFlow(props: Props) {
             </>
           )}
           </>}
+          {!packageToken && props.guestsEnabled ? (
+            showGuests ? (
+              <div>
+                <label className="label" htmlFor="guests">
+                  Guest emails <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <input
+                  className="field"
+                  id="guests"
+                  name="guests"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="off"
+                  autoFocus
+                  placeholder="name@example.com, another@example.com"
+                />
+                <p className="hint">Up to 10 emails, separated by commas. They get the confirmation and calendar invite.</p>
+              </div>
+            ) : (
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setShowGuests(true)}>
+                <UserPlus size={16} aria-hidden /> Add guests
+              </button>
+            )
+          ) : null}
           {service.questions.map((q) => (
             <QuestionField key={q.id} question={q} />
           ))}
@@ -345,23 +443,6 @@ export function BookingFlow(props: Props) {
           ) : null}
 
           {policyBox}
-          {!packageToken && props.guestsEnabled ? (
-            <div>
-              <label className="label" htmlFor="guests">
-                Invite guests <span className="font-normal text-muted">(optional)</span>
-              </label>
-              <input
-                className="field"
-                id="guests"
-                name="guests"
-                type="text"
-                inputMode="email"
-                autoComplete="off"
-                placeholder="name@example.com, another@example.com"
-              />
-              <p className="hint">Up to 10 emails, separated by commas. They get the confirmation and calendar invite.</p>
-            </div>
-          ) : null}
           {dates && <SubmitButton pendingText="Booking…" busy={booking}>
             {service.requiresApproval ? "Request booking" : "Confirm booking"}
           </SubmitButton>}
@@ -373,8 +454,11 @@ export function BookingFlow(props: Props) {
     );
   }
 
+  const pill = (on: boolean) =>
+    `btn-sm btn ${on ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-surface text-ink hover:border-brand"}`;
+
   return (
-    <div>
+    <div className="@container/flow" data-booking-flow>
       {durations ? (
         <div className="mb-5" data-testid="duration-picker">
           <p className="label flex items-center gap-1.5">
@@ -390,9 +474,13 @@ export function BookingFlow(props: Props) {
                   lengthRef.current = m;
                   // Keep the client's day; it falls back to the first open one if the new length doesn't fit.
                   const keep = activeDate;
-                  void load(days[0]?.date ?? null, staffId, false).then(() => keep && setSelectedDate(keep));
+                  void load(days[0]?.date ?? null, staffId, false).then(() => {
+                    if (!keep) return;
+                    setSelectedDate(keep);
+                    setMonth(monthOf(keep));
+                  });
                 }}
-                className={`btn-sm btn ${length === m ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-surface text-ink hover:border-brand"}`}
+                className={pill(length === m)}
                 aria-pressed={length === m}
               >
                 {m < 60 || m % 60 ? `${m} min` : `${m / 60} hour${m === 60 ? "" : "s"}`}
@@ -415,7 +503,7 @@ export function BookingFlow(props: Props) {
                   setStaffId(s.id);
                   void load(null, s.id, false);
                 }}
-                className={`btn-sm btn ${staffId === s.id ? "border-2 border-brand bg-tint text-brand" : "border border-edge/70 bg-surface text-ink hover:border-brand"}`}
+                className={pill(staffId === s.id)}
                 aria-pressed={staffId === s.id}
               >
                 {s.name}
@@ -425,137 +513,155 @@ export function BookingFlow(props: Props) {
         </div>
       ) : null}
 
-      <h2 className="mb-3 text-2xl font-bold tracking-[-0.03em]">{moving ? "Pick a new time." : "Pick a time."}</h2>
+      <h2 className="mb-4 text-xl font-bold tracking-[-0.02em] skin-title">{moving ? "Pick a new time" : "Select a date & time"}</h2>
       {props.startsLater && (
         <Link href={`/${businessSlug}/${service.slug}`} className="btn-ghost btn-sm -ml-3 mb-2">
           <ArrowLeft size={16} /> See dates from today
         </Link>
       )}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2" role="listbox" aria-label="Dates">
-        {shownDays.map((d) => {
-          const parts = dateKeyParts(d.date);
-          const open = d.slots.length > 0;
-          const active = d.date === activeDate;
-          return (
-            <button
-              key={d.date}
-              type="button"
-              role="option"
-              aria-selected={active}
-              disabled={!open}
-              onClick={() => {
-                setSelectedDate(d.date);
-                setSelectedStart(null);
-              }}
-              className={`flex w-16 shrink-0 flex-col items-center rounded-[12px] border py-2.5 transition-colors ${
-                active
-                  ? "border-brand bg-brand text-on-brand"
-                  : open
-                    ? "border-line bg-canvas hover:border-brand"
-                    : "border-transparent bg-transparent text-muted/50"
-              }`}
-            >
-              <span className="text-xs">{parts.weekday}</span>
-              <span className="text-xl font-bold leading-tight">{parts.day}</span>
-              <span className="text-xs">{parts.month}</span>
-            </button>
-          );
-        })}
-        {lastDate ? (
-          <button
-            type="button"
-            className="flex w-20 shrink-0 items-center justify-center rounded-[12px] border border-dashed border-line text-sm font-semibold text-brand"
-            disabled={loading}
-            onClick={() => {
-              const [y, m, dd] = lastDate.split("-").map(Number);
-              const next = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
-              void load(next, staffId, true);
-            }}
-          >
-            {loading ? "…" : "Later dates"}
-          </button>
-        ) : null}
-      </div>
 
-      <div className="mt-5">
-        {state?.slotTaken && state.error ? <FormError message={state.error} /> : null}
-        {!anySlots && !loading ? (
-          <p className="card p-5 text-muted">
-            No open times in these dates. Try later dates{staff.length > 1 ? " or someone else" : ""}.
-          </p>
-        ) : day ? (
-          <>
-            <p className="label flex items-center gap-1.5">
-              <Clock size={16} aria-hidden /> {formatDateKey(day.date)}
-            </p>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {day.slots.map((s) => {
-                const active = s.start === selectedStart;
-                const current = !!moving && new Date(s.start).getTime() === new Date(moving.currentStart).getTime();
-                return (
-                  <button
-                    key={s.start}
-                    type="button"
-                    disabled={current}
-                    title={current ? "Your current time" : undefined}
-                    onClick={() => setSelectedStart(s.start)}
-                    aria-pressed={active}
-                    className={`min-h-11 rounded-[12px] font-mono text-[15px] transition-colors ${
-                      active
-                        ? "border-2 border-brand bg-tint text-brand"
-                        : "border border-edge/70 bg-surface text-ink hover:border-brand"
-                    }`}
-                  >
-                    {active ? <Check size={15} strokeWidth={2.5} className="-mt-0.5 mr-1.5 inline" aria-hidden /> : null}
-                    {time(s.start)}
-                    {current ? (
-                      <span className="block font-sans text-[11px] text-muted">Your time</span>
-                    ) : service.kind === "group" ? (
-                      <span className="block font-sans text-[11px] text-muted">
-                        {s.seatsLeft} left
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : null}
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          <Globe size={16} className="text-muted" aria-hidden />
-          <label htmlFor="viewTz" className="text-muted">Time zone</label>
-          <TimeZoneSelect
-            zones={props.zones}
-            id="viewTz"
-            value={viewTz}
-            onChange={setViewTz}
-            className="field w-auto max-w-56 py-1.5 font-mono text-sm"
+      <div className="grid gap-x-8 gap-y-6 @xl/flow:grid-cols-[minmax(0,1fr)_13.5rem]">
+        <div>
+          <MonthCalendar
+            month={month}
+            open={openDates}
+            selected={activeDate}
+            today={today}
+            canPrev={month > monthOf(today)}
+            canNext={`${shiftMonth(month, 1)}-01` <= horizon}
+            loading={loading}
+            onMonth={(m) => {
+              autoJump.current = false;
+              setMonth(m);
+              setSelectedStart(null);
+            }}
+            onSelect={(d) => {
+              autoJump.current = false;
+              setSelectedDate(d);
+              setSelectedStart(null);
+              // On a phone the times sit below the calendar: bring them into view.
+              const el = timesRef.current;
+              if (el && el.getBoundingClientRect().top > window.innerHeight * 0.7) {
+                el.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }}
           />
-          <div className="ml-auto inline-flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Clock">
-            {[true, false].map((h) => (
-              <button
-                key={String(h)}
-                type="button"
-                aria-pressed={hour12 === h}
-                onClick={() => setHour12(h)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${hour12 === h ? "bg-ink text-canvas" : "text-muted"}`}
-              >
-                {h ? "am/pm" : "24h"}
-              </button>
-            ))}
+          <div className="mt-6">
+            <label htmlFor="viewTz" className="label">Time zone</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Globe size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
+                <TimeZoneSelect
+                  zones={props.zones}
+                  id="viewTz"
+                  value={viewTz}
+                  onChange={setViewTz}
+                  className="field py-2 pl-9 text-sm"
+                />
+              </div>
+              <div className="inline-flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Clock">
+                {[true, false].map((h) => (
+                  <button
+                    key={String(h)}
+                    type="button"
+                    aria-pressed={hour12 === h}
+                    onClick={() => setHour12(h)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${hour12 === h ? "bg-ink text-canvas" : "text-muted"}`}
+                  >
+                    {h ? "am/pm" : "24h"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {now ? (
+              <p className="hint mt-1.5" data-testid="local-time">
+                It&rsquo;s <span className="font-semibold tabular-nums">{time(now.toISOString())}</span> there now.
+              </p>
+            ) : null}
           </div>
         </div>
-      </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-6 bg-canvas/95 px-4 py-3 backdrop-blur">
-        <button
-          type="button"
-          className="btn-primary w-full"
-          disabled={!selectedStart}
-          onClick={() => setStep("details")}
-        >
-          Continue <ArrowRight size={18} aria-hidden />
-        </button>
+        <div ref={timesRef} className="scroll-mt-4" data-testid="times">
+          {state?.slotTaken && state.error ? <FormError message={state.error} /> : null}
+          {day ? (
+            <>
+              <p className="mb-3 text-[15px] font-semibold">{longDateKey(day.date)}</p>
+              <div className="space-y-2 @xl/flow:max-h-[27rem] @xl/flow:overflow-y-auto @xl/flow:pr-1">
+                {day.slots.map((s) => {
+                  const active = s.start === selectedStart;
+                  const current = !!moving && new Date(s.start).getTime() === new Date(moving.currentStart).getTime();
+                  const note = current ? "Your time" : service.kind === "group" ? `${s.seatsLeft} left` : null;
+                  const slot = (
+                    <button
+                      key={s.start}
+                      type="button"
+                      disabled={current}
+                      title={current ? "Your current time" : undefined}
+                      onClick={() => setSelectedStart(s.start)}
+                      aria-pressed={active}
+                      className={`flex min-h-12 items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold tabular-nums transition-colors ${
+                        active
+                          ? "min-w-0 flex-1 bg-ink/75 text-canvas"
+                          : current
+                            ? "w-full border border-line text-muted"
+                            : "w-full border border-brand/45 bg-surface text-brand hover:border-brand hover:ring-1 hover:ring-brand"
+                      }`}
+                    >
+                      {time(s.start)}
+                      {note ? <span className="text-xs font-normal opacity-80">{note}</span> : null}
+                    </button>
+                  );
+                  return active ? (
+                    <div key={s.start} className="flex gap-2">
+                      {slot}
+                      <button
+                        type="button"
+                        className="btn-primary min-h-12 min-w-0 flex-1 px-3"
+                        onClick={() => {
+                          setStep("details");
+                          // On a phone the form starts higher up than the time list: show its top.
+                          requestAnimationFrame(() => {
+                            const el = document.querySelector("[data-booking-flow]");
+                            if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+                          });
+                        }}
+                      >
+                        Continue
+                      </button>
+                    </div>
+                  ) : (
+                    slot
+                  );
+                })}
+              </div>
+            </>
+          ) : monthLoaded && !loading ? (
+            <div className="rounded-[12px] border border-dashed border-line p-5 text-center text-[15px] text-muted">
+              <p>
+                No open times in {monthTitle(month).split(" ")[0]}
+                {staff.length > 1 && staffId ? " with this person" : ""}.
+              </p>
+              {month < monthOf(horizon) ? (
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm mt-2"
+                  onClick={() => {
+                    autoJump.current = false;
+                    setMonth(shiftMonth(month, 1));
+                  }}
+                >
+                  View next month <ArrowRight size={16} aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-2" aria-hidden>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-[12px] bg-line/60" />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

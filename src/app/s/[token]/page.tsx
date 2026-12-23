@@ -24,7 +24,7 @@ async function SingleUse({ params }: { params: PageProps<"/s/[token]">["params"]
 
 export default function Page({ params }: PageProps<"/s/[token]">) {
   return (
-    <main className="mx-auto max-w-lg px-4 py-6">
+    <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
         <SingleUse params={params} />
       </Suspense>

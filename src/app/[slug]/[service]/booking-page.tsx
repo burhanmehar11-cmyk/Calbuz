@@ -1,8 +1,10 @@
 import { canInviteGuests } from "@/server/guest-access";
-import { hasPro } from "@/lib/access";
+import { hasPro, planTier } from "@/lib/access";
 import Link from "next/link";
 import { io } from "next/cache";
-import { ArrowLeft, Clock, Link2, Users } from "lucide-react";
+import { ArrowLeft, Banknote, Clock, Link2, MapPin, Phone, Users, Video } from "lucide-react";
+import { ShowMore } from "@/components/show-more";
+import { resolveDesign } from "@/lib/booking-design";
 import { db } from "@/db";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
@@ -36,7 +38,8 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const requested = requestedStart && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(requestedStart)
     ? new Date(requestedStart) : null;
   const date = requested && requested > now ? dateKeyInZone(requested, business.timezone) : today;
-  const first = date <= addDaysToKey(today, service.bookingWindowDays ?? business.bookingWindowDays) ? date : today;
+  const lastDay = addDaysToKey(today, service.bookingWindowDays ?? business.bookingWindowDays);
+  const first = date <= lastDay ? date : today;
   const lengths = packageToken ? [service.durationMinutes] : durationChoices(service, business);
   const [people, guestsEnabled] = await Promise.all([
     staffForService(db, business, service.id),
@@ -50,80 +53,123 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const initialStaffId = together ? null : pickedStaff;
 
   const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart));
+  const design = resolveDesign(business.bookingDesign, planTier(business));
+  const where = whereLabel(service.locationKind, business.address);
+  const meta: { icon: React.ReactNode; text: React.ReactNode; testid?: string }[] = [
+    {
+      icon: <Clock size={18} />,
+      text: `${lengths.length > 1 ? `${lengths[0]}–${lengths.at(-1)}` : service.durationMinutes} min`,
+    },
+    {
+      icon: <Banknote size={18} />,
+      text: packageToken ? "Included in your package" : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free",
+    },
+    { icon: where.icon, text: where.text },
+  ];
+  if (together) meta.push({ icon: <Users size={18} />, text: <>With {hostLabel(people.map((p) => p.name))}</>, testid: "collective-hosts" });
+
   return (
     <Brand business={business}>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <BusinessHeader business={business} compact />
-        {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
-          <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
-            <ArrowLeft size={16} /> Services
-          </Link>
-        )}
-      </div>
-      {link ? (
-        <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand">
-          <Link2 size={14} /> Private link{link.label ? ` · ${link.label}` : ""}. Works for one booking.
-        </p>
-      ) : null}
-      <h1 className="text-2xl font-bold tracking-[-0.01em]">{service.name}</h1>
-      <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] text-muted">
-        <span className="inline-flex items-center gap-1">
-          <Clock size={15} /> {lengths.length > 1 ? `${lengths[0]}–${lengths.at(-1)}` : service.durationMinutes} min
-        </span>
-        <span className="font-semibold text-ink">
-          {packageToken ? "Included in your package" : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free"}
-        </span>
-      </p>
-      {together ? (
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand" data-testid="collective-hosts">
-          <Users size={14} /> With {hostLabel(people.map((p) => p.name))}
-        </p>
-      ) : null}
-      {service.kind === "package" && !packageToken && (
-        <p className="mt-3 rounded-xl bg-tint p-4 text-sm">One price for {service.sessionsCount} sessions of {service.durationMinutes} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.</p>
-      )}
-      {service.description && !packageToken ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted">{service.description}</p> : null}
-      <div className="mt-6">
-        {requested && !selected && (
-          <p role="status" className="mb-4 rounded-xl bg-tint p-3 text-sm">That time is no longer available. Please choose another opening.</p>
-        )}
-        <BookingFlow
-          key={selected ? requestedStart : first}
-          startsLater={first > today}
-          guestsEnabled={guestsEnabled}
-          initialStart={selected ? requestedStart : undefined}
-          packageToken={packageToken}
-          recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}
-          discount={hasPro(business) && !!service.couponCode && !packageToken}
-          reminder={business.automaticReminders && !packageToken}
-          businessSlug={business.slug}
-          linkToken={link?.token ?? null}
-          timezone={business.timezone}
-          zones={allTimeZones()}
-          currency={business.currency}
-          contactMode={business.contactMode}
-          phonePlaceholder={examplePhone(business.country)}
-          allowPayAtVisit={business.allowPayAtVisit}
-          whatsappUpdates={business.clinicQueueEnabled && service.kind === "one_on_one"}
-          service={{
-            slug: service.slug,
-            name: service.name,
-            durationMinutes: service.durationMinutes,
-            priceMinor: service.priceMinor,
-            depositMinor: service.depositMinor,
-            kind: service.kind,
-            requiresApproval: service.requiresApproval,
-            questions: service.questions ?? [],
-          }}
-          durations={lengths}
-          staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
-          initialStaffId={initialStaffId}
-          prefill={prefill}
-          initialDays={initialDays}
-          policy={policyForClients(business)}
-        />
+      <div className="@container">
+        <div className="mx-auto max-w-lg @3xl:grid @3xl:max-w-none @3xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] @3xl:card @3xl:overflow-hidden">
+          {design.cover !== "none" ? (
+            <div
+              className="skin-cover mb-5 min-h-20! @3xl:col-span-2 @3xl:mb-0 @3xl:rounded-none!"
+              data-cover={design.cover}
+              aria-hidden="true"
+            />
+          ) : null}
+          <aside className="@3xl:border-r @3xl:border-line @3xl:p-7" data-testid="service-info">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <BusinessHeader business={business} compact />
+              {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
+                <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
+                  <ArrowLeft size={16} /> Services
+                </Link>
+              )}
+            </div>
+            {link ? (
+              <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand">
+                <Link2 size={14} /> Private link{link.label ? ` · ${link.label}` : ""}. Works for one booking.
+              </p>
+            ) : null}
+            <h1 className="text-2xl font-bold tracking-[-0.02em] text-balance skin-title @3xl:text-[1.65rem] @3xl:leading-tight">{service.name}</h1>
+            <ul className="mt-4 space-y-2.5 text-[15px]">
+              {meta.map((m, i) => (
+                <li key={i} className="flex items-start gap-3 font-semibold text-muted" data-testid={m.testid}>
+                  <span className="mt-0.5 shrink-0 text-muted/80" aria-hidden>{m.icon}</span>
+                  <span className="min-w-0">{m.text}</span>
+                </li>
+              ))}
+            </ul>
+            {service.kind === "package" && !packageToken && (
+              <p className="mt-4 rounded-xl bg-tint p-4 text-sm">One price for {service.sessionsCount} sessions of {service.durationMinutes} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.</p>
+            )}
+            {service.description && !packageToken ? <ShowMore text={service.description} lines={4} className="mt-4" /> : null}
+          </aside>
+          <section className="mt-6 border-t border-line pt-6 @3xl:mt-0 @3xl:border-t-0 @3xl:p-7">
+            {requested && !selected && (
+              <p role="status" className="mb-4 rounded-xl bg-tint p-3 text-sm">That time is no longer available. Please choose another opening.</p>
+            )}
+            <BookingFlow
+              key={selected ? requestedStart : first}
+              startsLater={first > today}
+              today={today}
+              lastDay={lastDay}
+              guestsEnabled={guestsEnabled}
+              initialStart={selected ? requestedStart : undefined}
+              packageToken={packageToken}
+              recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}
+              discount={hasPro(business) && !!service.couponCode && !packageToken}
+              reminder={business.automaticReminders && !packageToken}
+              businessSlug={business.slug}
+              linkToken={link?.token ?? null}
+              timezone={business.timezone}
+              zones={allTimeZones()}
+              currency={business.currency}
+              contactMode={business.contactMode}
+              phonePlaceholder={examplePhone(business.country)}
+              allowPayAtVisit={business.allowPayAtVisit}
+              whatsappUpdates={business.clinicQueueEnabled && service.kind === "one_on_one"}
+              service={{
+                slug: service.slug,
+                name: service.name,
+                durationMinutes: service.durationMinutes,
+                priceMinor: service.priceMinor,
+                depositMinor: service.depositMinor,
+                kind: service.kind,
+                requiresApproval: service.requiresApproval,
+                questions: service.questions ?? [],
+              }}
+              durations={lengths}
+              staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
+              initialStaffId={initialStaffId}
+              prefill={prefill}
+              initialDays={initialDays}
+              policy={policyForClients(business)}
+            />
+          </section>
+        </div>
       </div>
       <PoweredBy show={!hasPro(business)} />
     </Brand>
   );
+}
+
+/** Where the meeting happens, as the client sees it before booking. Private links are never shown here. */
+function whereLabel(kind: string, address: string | null): { icon: React.ReactNode; text: string } {
+  switch (kind) {
+    case "google_meet":
+      return { icon: <Video size={18} />, text: "Google Meet. The link comes with your confirmation." };
+    case "teams":
+      return { icon: <Video size={18} />, text: "Microsoft Teams. The link comes with your confirmation." };
+    case "zoom":
+      return { icon: <Video size={18} />, text: "Zoom. The link comes with your confirmation." };
+    case "phone":
+      return { icon: <Phone size={18} />, text: "Phone call" };
+    case "custom":
+      return { icon: <MapPin size={18} />, text: "Details come with your confirmation." };
+    default:
+      return { icon: <MapPin size={18} />, text: address ? `In person · ${address}` : "In person" };
+  }
 }

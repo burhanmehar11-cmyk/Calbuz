@@ -158,7 +158,7 @@ const mails = (to) =>
   check(await seen(c.getByLabel("Your name")) && !(await c.locator("#guests").count()), "phone bookings do not unlock guest invitations");
   await sql`update bookings set source = 'online' where business_id = ${biz.id} and end_at < now()`;
   await c.reload();
-  check(await seen(c.locator("#guests")), "a completed online booking unlocks invitations after 24 hours");
+  check(await seen(c.getByRole("button", { name: "Add guests" })), "a completed online booking unlocks invitations after 24 hours");
   // A shared time opens the details step; go back to pick a length.
   const back = c.getByRole("button", { name: "Change time" });
   if (await seen(back, 4000)) await back.click();
@@ -176,6 +176,7 @@ const mails = (to) =>
   await c.locator("#email").fill(clientEmail);
   // The loaded form becomes stale. The server must recheck the history at submission.
   await sql`update businesses set created_at = now() where id = ${biz.id}`;
+  await c.getByRole("button", { name: "Add guests" }).click();
   await c.locator("#guests").fill(g1);
   await c.getByRole("button", { name: "Confirm booking" }).click();
   check(await seen(c.getByText(/Guest invitations unlock/)), "a completed appointment alone cannot bypass the 24-hour hold");

@@ -33,7 +33,7 @@ async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[serv
 
 export default function Page({ params, searchParams }: PageProps<"/[slug]/[service]">) {
   return (
-    <main className="mx-auto max-w-lg px-4 py-6">
+    <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-[12px] bg-surface/60" />}>
         <ServiceBooking params={params} searchParams={searchParams} />
       </Suspense>
