@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { businesses } from "@/db/schema";
-import { hasPro } from "@/lib/access";
+import { hasTeam } from "@/lib/access";
 import { recordEventSafe } from "@/server/activity";
 import { requireBusiness } from "@/server/auth";
 import { checkSenderDomain, senderDomain, SenderError, senderReady, startSenderDomain } from "@/server/sender";
@@ -15,7 +15,7 @@ const schema = z.object({ name: z.string().trim().min(2, "Enter the name clients
 
 export async function saveSender(_: SenderState, fd: FormData): Promise<SenderState> {
   const { user, business } = await requireBusiness();
-  if (!hasPro(business)) return { error: "Your own sender address requires Pro." };
+  if (!hasTeam(business)) return { error: "Your own sender address is on the Team plan." };
   if (!senderReady()) return { error: "Custom sender addresses aren't switched on yet. Contact support." };
   const input = schema.safeParse({ name: fd.get("name"), email: String(fd.get("email") ?? "").trim().toLowerCase() });
   if (!input.success) return { error: input.error.issues[0].message };
@@ -42,7 +42,7 @@ export async function saveSender(_: SenderState, fd: FormData): Promise<SenderSt
 
 export async function checkSender(_: SenderState): Promise<SenderState> {
   const { user, business } = await requireBusiness();
-  if (!hasPro(business) || !business.senderEmail) return { error: "Add a sender address first." };
+  if (!hasTeam(business) || !business.senderEmail) return { error: "Add a sender address first." };
   const d = senderDomain(business.senderEmail);
   if ("error" in d) return { error: d.error };
   try {

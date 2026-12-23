@@ -1,5 +1,5 @@
 import { canInviteGuests } from "./guest-access";
-import { hasPro } from "@/lib/access";
+import { hasPro, hasTeam } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
 import { hostLabel } from "@/lib/hosts";
 import "server-only";
@@ -66,7 +66,7 @@ export async function sendMail(mail: Mail): Promise<void> {
     : null;
   if (mail.businessId && !owner) throw new Error("Workspace mail disabled");
   // A business with its own verified sender sends its emails from that address.
-  const from = mail.from ?? (owner ? businessFrom(owner, hasPro(owner)) : null) ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
+  const from = mail.from ?? (owner ? businessFrom(owner, hasTeam(owner)) : null) ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
   const t = getTransport();
   if (!t) {
     if (!mail.from && owner?.senderVerifiedAt) console.info(`[email-from] to=${mail.to} from=${from}`);

@@ -250,6 +250,27 @@ const session = async (userId, method = "password", email = null) => {
   r = await call(`/api/v1/members/${created.member.id}`, { method: "DELETE" });
   check(r.status === 204 && !(await sql`select id from members where id = ${created.member.id}`).length, "API removes a member");
 
+  /* ---------- Plans: member links on Pro; Members API, own sender and brands on Team ---------- */
+  const proKey = `cb_${crypto.randomBytes(24).toString("hex")}`;
+  const [proUser] = await sql`insert into users (email, name) values (${`pro.partner.${stamp}@example.com`}, 'Pro Owner') returning id`;
+  await sql`insert into businesses (plan, owner_id, slug, name, timezone, country, currency, contact_mode, api_key_hash)
+    values ('starter', ${proUser.id}, ${`e2e-pro-${stamp}`}, 'Pro Biz', 'UTC', 'US', 'USD', 'email', ${crypto.createHash("sha256").update(proKey).digest("hex")})`;
+  r = await fetch(`${BASE}/api/v1/members`, { headers: { Authorization: `Bearer ${proKey}` } });
+  check(r.status === 403 && (await r.json()).error === "team_plan_required", "Members API is on Team (Pro gets 403)");
+  const pctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await pctx.addCookies([{ name: "calbuz_session", value: await session(proUser.id), url: BASE, httpOnly: true, sameSite: "Lax" }]);
+  const pp = await pctx.newPage();
+  watch(pp, "pro owner");
+  await pp.goto(`${BASE}/app/members`);
+  check(await seen(pp.getByTestId("add-member")), "member links and perks are on Pro");
+  await pp.goto(`${BASE}/app/settings/email`);
+  check(await seen(pp.getByText("Available on Team.")) && !(await pp.getByTestId("sender-form").count()), "own sender address is on Team");
+  await pp.goto(`${BASE}/app/settings/brands`);
+  check(await seen(pp.getByText("Available on Team.")), "brands are on Team");
+  const pexp = await pp.request.get(`${BASE}/app/settings/export`);
+  check(pexp.ok() && (await pexp.json()).business?.name === "Pro Biz", "data export is on every plan");
+  await pctx.close();
+
   /* ---------- Send from the business's own address ---------- */
   await o.goto(`${BASE}/app/settings/email`);
   await o.getByLabel("Sender name").fill("Partner Live");

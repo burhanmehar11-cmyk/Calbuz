@@ -85,7 +85,8 @@ const notes = (biz) => sql`select title, href from notifications where business_
   await card.getByRole("button", { name: /Send to/ }).click();
   check(await seen(card.getByText("Sending started")), "sending starts in the background");
 
-  const done = await until(async () => (await sql`select count(*)::int as n from announcement_deliveries where announcement_key = ${KEY}`)[0].n >= total);
+  // Sending pauses about 300 ms between emails, so allow time for every account in the database.
+  const done = await until(async () => (await sql`select count(*)::int as n from announcement_deliveries where announcement_key = ${KEY}`)[0].n >= total, 20000 + total * 400, 1000);
   check(done, "every account is reached");
   const [fanRow] = await sql`select emailed_at, skipped from announcement_deliveries where announcement_key = ${KEY} and user_id = ${fan.id}`;
   const [quietRow] = await sql`select emailed_at, skipped from announcement_deliveries where announcement_key = ${KEY} and user_id = ${quiet.id}`;

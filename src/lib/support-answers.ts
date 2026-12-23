@@ -112,7 +112,7 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
     answers: [
       {
         q: "What's the difference between Free, Pro and Team?",
-        a: "Free covers unlimited services and bookings for one person. Pro adds branding with no CalBuz badge, deposits, automatic WhatsApp reminders, more calendars, Zoom, routing forms and integrations. Team adds up to 5 staff, round robin, walk-ins and the clinic queue.",
+        a: "Free covers unlimited services and bookings for one person. Pro adds branding with no CalBuz badge, deposits, automatic WhatsApp reminders, more calendars, Zoom, routing forms and integrations. Team adds up to 5 staff (more on request), round robin, walk-ins, the clinic queue, up to 5 brands under one login, sending from your own email address and the Members API.",
         link: { label: "Compare plans", href: "/pricing" },
         keywords: "price pricing plan upgrade pro team free",
       },

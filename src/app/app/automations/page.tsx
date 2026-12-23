@@ -102,7 +102,7 @@ async function Automations() {
               appointments per request at <code>GET /api/v1/bookings</code>.
             </Heading>
             <div className="rounded-[12px] bg-canvas p-3 text-sm" data-testid="members-api">
-              <p className="font-semibold text-ink">Members API</p>
+              <p className="font-semibold text-ink">Members API <span className="ml-1 rounded-full bg-ink px-2 py-0.5 text-xs font-bold text-white">Team</span></p>
               <p className="mt-1 text-muted">
                 Keep your <Link href="/app/members" className="font-semibold text-brand">Members</Link> in step with your own membership
                 system. <code>POST /api/v1/members</code> with <code>{"{ email, name, externalId }"}</code> adds or updates a member and

@@ -3,7 +3,7 @@ import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, bookings, services } from "@/db/schema";
 import { sha256 } from "@/lib/password";
-import { hasPro } from "@/lib/access";
+import { hasPro, hasTeam } from "@/lib/access";
 
 // The REST API and MCP recheck the same revocable key on every request. MCP only reads; REST can also manage members.
 export async function bookingsAccount(request: Request) {
@@ -14,7 +14,7 @@ export async function bookingsAccount(request: Request) {
     columns: { suspendedAt: true, id: true, slug: true, timezone: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
   });
   if (!account || account.suspendedAt || !hasPro(account)) return null;
-  return { id: account.id, slug: account.slug, timezone: account.timezone };
+  return { id: account.id, slug: account.slug, timezone: account.timezone, team: hasTeam(account) };
 }
 
 export async function readBookings(businessId: string, after: number, range?: { from: Date; until: Date }) {

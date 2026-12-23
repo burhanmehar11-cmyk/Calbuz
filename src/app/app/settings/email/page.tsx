@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CheckCircle2, CircleDashed } from "lucide-react";
-import { hasPro } from "@/lib/access";
+import { hasTeam } from "@/lib/access";
 import { CopyButton } from "@/components/copy-button";
 import { PageSkeleton } from "@/components/page-header";
 import { PlanLock } from "@/components/plan-lock";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Email sender" };
 
 async function Sender() {
   const { business: b } = await requireBusiness();
-  if (!hasPro(b)) return <PlanLock feature="Send client emails from your own address" />;
+  if (!hasTeam(b)) return <PlanLock feature="Send client emails from your own address" team />;
   const verified = !!b.senderVerifiedAt && !!b.senderEmail;
   return (
     <div className="space-y-6">

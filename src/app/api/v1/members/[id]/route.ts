@@ -11,6 +11,7 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 async function load(request: Request, ctx: RouteContext<"/api/v1/members/[id]">) {
   const account = await bookingsAccount(request);
   if (!account) return { error: fail("unauthorized", 401) };
+  if (!account.team) return { error: fail("team_plan_required", 403) };
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return { error: fail("not_found", 404) };
   const m = await db.query.members.findFirst({ where: and(eq(members.id, id), eq(members.businessId, account.id)) });

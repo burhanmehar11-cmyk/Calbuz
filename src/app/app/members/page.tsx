@@ -34,7 +34,7 @@ async function Members({ searchParams }: { searchParams: PageProps<"/app/members
           Each member gets a personal booking link. Booking from it gives them the perks you set on each service (under Member perks): a
           members-only service, free bookings each quarter, or a discount. Turn a member off and their perks stop at once. Keep the list in
           step with your own membership system through the{" "}
-          <Link href="/app/automations" className="font-semibold text-brand">Members API</Link>.
+          <Link href="/app/automations" className="font-semibold text-brand">Members API</Link> on Team.
         </p>
       </section>
       <section className="card p-5">

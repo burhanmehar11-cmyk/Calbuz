@@ -104,6 +104,37 @@ const covers = {
     s += `<g stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round"><path d="M992 448 l-10 10 a18 18 0 0 1 -25 -25 l16 -16 a18 18 0 0 1 25 0"/><path d="M1028 412 l10 -10 a18 18 0 0 1 25 25 l-16 16 a18 18 0 0 1 -25 0"/><path d="M997 443 l26 -26"/></g>`;
     return s;
   })(),
+  "membership-booking-perks": (() => {
+    // A member card with a badge, a FREE tag and a percent tag.
+    let s = sh(`<rect x="330" y="200" width="460" height="290" rx="30" fill="${INDIGO}"/>`);
+    s += person(440, 300, 62, AMBER);
+    s += `<rect x="530" y="270" width="200" height="22" rx="11" fill="#fff" fill-opacity="0.85"/><rect x="530" y="312" width="140" height="22" rx="11" fill="#fff" fill-opacity="0.5"/>`;
+    s += `<rect x="370" y="410" width="380" height="44" rx="22" fill="#fff" fill-opacity="0.22"/><text x="560" y="441" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="26" fill="#fff">MEMBER</text>`;
+    s += sh(`<rect x="810" y="190" width="190" height="84" rx="42" fill="${AMBER}"/>`) + `<text x="905" y="246" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="40" fill="${NAVY}">FREE</text>`;
+    s += sh(`<circle cx="900" cy="420" r="70" fill="${SALMON}"/>`) + `<text x="900" y="440" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="52" fill="${NAVY}">%</text>`;
+    s += sh(`<circle cx="790" cy="200" r="40" fill="${GREEN}"/>`) + `<path d="M772 201 l12 12 l24 -26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return s;
+  })(),
+  "send-booking-emails-from-your-own-domain": (() => {
+    // An envelope with an @ badge and a DNS check.
+    let s = sh(`<rect x="380" y="230" width="460" height="300" rx="30" fill="${INDIGO}"/>`);
+    s += `<path d="M400 250 L610 400 L820 250" stroke="#fff" stroke-opacity="0.55" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += sh(`<circle cx="840" cy="230" r="82" fill="${AMBER}"/>`) + `<text x="840" y="258" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="84" fill="${NAVY}">@</text>`;
+    s += sh(`<rect x="250" y="430" width="230" height="80" rx="40" fill="#fff"/>`) + `<text x="365" y="482" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="34" fill="${NAVY}">DNS</text>`;
+    s += sh(`<circle cx="520" cy="470" r="38" fill="${GREEN}"/>`) + `<path d="M503 471 l12 12 l22 -24" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return s;
+  })(),
+  "run-multiple-brands-one-booking-account": (() => {
+    // Three stacked brand cards, each with its own colour.
+    let s = "";
+    const cards = [[520, 150, SALMON], [460, 230, AMBER], [400, 310, INDIGO]];
+    for (const [x, y, f] of cards) {
+      s += sh(`<rect x="${x}" y="${y}" width="400" height="230" rx="28" fill="${f}"/>`);
+      s += `<circle cx="${x + 70}" cy="${y + 70}" r="34" fill="${CREAM}"/><rect x="${x + 125}" y="${y + 52}" width="200" height="20" rx="10" fill="${NAVY}" fill-opacity="0.75"/><rect x="${x + 125}" y="${y + 88}" width="130" height="18" rx="9" fill="${NAVY}" fill-opacity="0.4"/>`;
+    }
+    s += person(300, 300, 70, GREEN);
+    return s;
+  })(),
 };
 
 (async () => {

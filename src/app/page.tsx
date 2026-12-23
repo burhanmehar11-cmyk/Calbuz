@@ -45,9 +45,12 @@ import { PROFILES } from "@/lib/brand-profiles";
 import { brandGraph } from "@/lib/brand-schema";
 import { pageMetadata } from "@/lib/seo";
 import { features } from "@/lib/features";
-import { Contact, LayoutTemplate, Mail, MessagesSquare, Route, Target } from "lucide-react";
+import { AtSign, BadgeCheck, Contact, Layers, LayoutTemplate, Mail, MessagesSquare, Route, Target } from "lucide-react";
 
 const NEW_ICONS: Record<string, typeof Globe> = {
+  "multiple-brands": Layers,
+  "send-from-your-own-email": AtSign,
+  "membership-booking": BadgeCheck,
   "whatsapp-reminders": MessageCircle,
   "routing-forms": Route,
   "booking-page-templates": LayoutTemplate,
@@ -549,7 +552,7 @@ export default function Home() {
             <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="eyebrow text-brand">New in CalBuz</p>
-                <h2 className="section-title text-ink">WhatsApp reminders, routing forms, booking page templates and the apps your team uses</h2>
+                <h2 className="section-title text-ink">Several brands, your own email sender, member perks, WhatsApp reminders and more</h2>
               </div>
               <Link href="/features" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
                 All features <ArrowRight size={16} />

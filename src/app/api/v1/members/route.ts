@@ -16,6 +16,7 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 export async function GET(request: Request) {
   const account = await bookingsAccount(request);
   if (!account) return fail("unauthorized", 401);
+  if (!account.team) return fail("team_plan_required", 403);
   const q = new URL(request.url).searchParams;
   const email = q.get("email")?.trim().toLowerCase();
   const ext = q.get("external_id")?.trim();
@@ -45,6 +46,7 @@ const memberBody = z.object({
 export async function POST(request: Request) {
   const account = await bookingsAccount(request);
   if (!account) return fail("unauthorized", 401);
+  if (!account.team) return fail("team_plan_required", 403);
   const body = memberBody.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "invalid", issues: body.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 400, headers });
   const existing = await db.query.members.findFirst({

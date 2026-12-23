@@ -31,6 +31,143 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "membership-booking-perks",
+    title: "Membership booking: member links, free sessions each quarter and member discounts",
+    description: "How to run membership perks through your booking page: a personal booking link for each member, members-only services, free sessions each quarter and member pricing, kept in sync with your membership system.",
+    category: "scheduling",
+    topics: ["small-business", "integrations"],
+    date: "2026-12-23",
+    lead: "A membership is a promise: book with us and you get something better than everyone else. The promise breaks when a member has to email for a discount code, or when staff have to check a spreadsheet before every booking. The perks should apply by themselves, right on the booking page.",
+    sections: [
+      {
+        heading: "What members usually get",
+        paragraphs: [
+          "Most memberships for coaches, studios, clinics and communities come down to three kinds of perk. Pick the ones that match what you sell, per service.",
+        ],
+        table: { columns: ["Perk", "Example", "Works well for"], rows: [
+          ["Free sessions each quarter", "One free strategy call every quarter", "Communities, coaching programmes, retainers"],
+          ["Member discount", "20% off every massage", "Studios, salons, clinics with a monthly plan"],
+          ["Members-only service", "A members' clinic hidden from the public page", "Exclusive office hours, priority slots, member events"],
+        ] },
+      },
+      {
+        heading: "Give each member their own booking link",
+        paragraphs: [
+          "The simplest way to know who's a member is a personal link. In CalBuz, every member gets one. When they open it, they see your services with their perks already applied, plus any members-only services, and their email is filled in and fixed on the form.",
+          "Because the email can't be changed, a forwarded link doesn't hand the perks to someone else: every booking made through it is made as that member, and their confirmation goes to their own inbox.",
+        ],
+      },
+      {
+        heading: "How free sessions and discounts add up",
+        paragraphs: [
+          "Free sessions are counted per member, per service, per calendar quarter: January to March, April to June, July to September and October to December. When a member has a free session left, the booking page shows it as free, along with how many remain this quarter.",
+          "Once the free sessions are used, the member discount applies to the rest of the quarter. A new quarter starts the count again. Services that take a deposit keep their deposit, so a discount never changes what a client has to pay up front, but a free session needs no deposit at all.",
+        ],
+      },
+      {
+        heading: "Keep the list in step with your membership system",
+        paragraphs: [
+          "If people join and leave through your own website, app or community platform, you don't want to update two lists by hand. On the Team plan, the CalBuz Members API lets your system add a member when they join, turn them off when their membership ends, and look anyone up by email or your own member ID.",
+          "Adding a member returns their personal booking URL, so your members' area can show a Book button that goes straight to their perks. Turning a member off stops their link at once; their past bookings stay where they are.",
+        ],
+        sample: "POST /api/v1/members\nAuthorization: Bearer cb_…\n\n{ \"email\": \"sam@example.com\", \"name\": \"Sam Lee\", \"externalId\": \"member-1042\" }",
+      },
+      {
+        heading: "Set it up in CalBuz",
+        paragraphs: [
+          "Open Members in your dashboard and add a member, or connect the Members API on Team. Then edit a service and open Member perks to choose free bookings per quarter, a member discount or members-only. Member links and perks are on Pro and Team.",
+        ],
+      },
+    ],
+    links: [["Members and member perks", "/features/membership-booking"], ["Pricing", "/pricing"]],
+  },
+  {
+    slug: "send-booking-emails-from-your-own-domain",
+    title: "Send booking confirmations and reminders from your own email domain",
+    description: "Why booking emails from your own address get trusted and answered, which DNS records make them deliver, and how to set up your own sender for appointment confirmations and reminders.",
+    category: "client-communication",
+    topics: ["small-business", "integrations"],
+    date: "2026-12-23",
+    lead: "A client books with Bloom Studio and gets a confirmation from a scheduling company they've never heard of. Some don't open it. Some never see it, because it landed in a tab they don't check. When confirmations and reminders come from your own address, clients recognise them, open them and reply to them.",
+    sections: [
+      {
+        heading: "Why your own address matters",
+        paragraphs: [
+          "People decide whether to open an email by who it's from. Your business name and your own domain, like hello@bloomstudio.com, match the brand they just booked with. A generic sender doesn't.",
+          "Replies matter too. Clients answer reminders with questions like “can I bring my sister?” or “running 10 minutes late”. Those replies should reach you, not disappear into a no-reply mailbox.",
+        ],
+      },
+      {
+        heading: "What the DNS records do",
+        paragraphs: [
+          "Anyone can type any address into the From line, so inboxes check whether the sender is allowed to use that domain. You prove it by adding a few records at the company that manages your domain, such as GoDaddy, Namecheap, Cloudflare or Google.",
+        ],
+        table: { columns: ["Record", "What it does"], rows: [
+          ["Ownership code (TXT)", "Proves you control the domain"],
+          ["DKIM (TXT)", "Signs each email so inboxes can tell it really came from you and wasn't changed on the way"],
+          ["DMARC (TXT)", "Tells inboxes what to do with mail that claims to be from you but isn't signed"],
+        ] },
+      },
+      {
+        heading: "Use a domain you own",
+        paragraphs: [
+          "You can't verify gmail.com, outlook.com or similar shared domains, because you don't control their DNS. Use an address at your own domain. If you only have a Gmail address today, a domain costs little and also gives you a professional website address and booking link.",
+          "Leave any DNS records you already have, such as those for your website or your inbox. The new records sit alongside them.",
+        ],
+      },
+      {
+        heading: "Set it up in CalBuz",
+        paragraphs: [
+          "On the Team plan, open Settings → Email sender, enter the name clients should see and your address, and save. CalBuz shows the exact records to add. Add them, then click Check DNS records; each record shows as found once your domain provider has published it, which can take from a few minutes to a few hours.",
+          "Until everything is verified, emails keep going out from CalBuz, so no client misses a confirmation in the meantime. Once verified, confirmations, reminders, changes, cancellations and follow-ups all come from you.",
+        ],
+      },
+    ],
+    links: [["Your own email sender", "/features/send-from-your-own-email"], ["Pricing", "/pricing"]],
+  },
+  {
+    slug: "run-multiple-brands-one-booking-account",
+    title: "Running more than one business? Manage several brands from one booking account",
+    description: "How to run several brands, like a salon and an academy or a clinic and a wellness line, each with its own booking page, services and clients, from one login.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-23",
+    lead: "Plenty of owners run more than one business: a salon and a training academy, a physio clinic and a pilates studio, a coaching practice and a podcast with paid calls. Each needs its own booking page and its own clients. Juggling a separate login for each, and remembering which tab you're in, wastes time and causes mistakes.",
+    sections: [
+      {
+        heading: "When separate brands make sense",
+        paragraphs: [
+          "Keep brands separate when clients shouldn't see one from the other: different audiences, different prices, different names on the door. If it's the same business with a few extra services, one booking page with good service names is simpler.",
+        ],
+        table: { columns: ["Situation", "One page or several brands?"], rows: [
+          ["Salon that also sells training courses", "Several brands: clients and students are different audiences"],
+          ["Clinic adding a new treatment", "One page: same clients, one more service"],
+          ["Coach with a 1:1 practice and a separate company workshop brand", "Several brands: different names and prices"],
+        ] },
+      },
+      {
+        heading: "What each brand keeps to itself",
+        paragraphs: [
+          "Each brand in CalBuz has its own booking link, business name, logo, colours, services, opening hours, staff, clients, bookings and reminders. A client booking with one brand never sees the other.",
+          "A new brand starts with your main workspace's time zone, currency and booking rules, so you only change what's different.",
+        ],
+      },
+      {
+        heading: "Switch in one click",
+        paragraphs: [
+          "Your account menu lists every brand. Pick one and the whole dashboard switches to it: Today, Bookings, Calendar, Team and Settings. There's no logging out and back in.",
+        ],
+      },
+      {
+        heading: "Set it up in CalBuz",
+        paragraphs: [
+          "On the Team plan, open Settings → Brands, enter the new brand's name and booking link, and add it. You can run up to 5 brands, including your main one, all on one Team plan with no extra charge per brand.",
+        ],
+      },
+    ],
+    links: [["Several brands, one login", "/features/multiple-brands"], ["Pricing", "/pricing"]],
+  },
+  {
     slug: "buffer-time-between-appointments",
     title: "Buffer time between appointments: how much to add and how it works",
     description: "How much buffer time to leave between appointments for cleanup, notes or travel, how gaps before and after a booking add up, and how to set them per service without losing bookable time.",

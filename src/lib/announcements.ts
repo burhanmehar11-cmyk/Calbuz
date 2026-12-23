@@ -69,6 +69,41 @@ export const ANNOUNCEMENTS: Announcement[] = [
     },
   },
   {
+    key: "2026-12-brands-sender-members",
+    subject: "New in CalBuz: several brands, your own email sender, and member perks",
+    heading: "Built from your feedback",
+    paragraphs: [
+      "Some of you run more than one business, want clients to get emails from your own address, or sell memberships. Until now CalBuz couldn't do those things. After hearing from you, we built them, and they're live now:",
+    ],
+    sections: [
+      {
+        title: "Several brands under one login (Team).",
+        body: "Run up to 5 brands, each with its own booking page, services, hours and clients, and switch between them from your account menu. One Team plan covers them all.",
+        button: { label: "Add a brand", path: "/app/settings/brands" },
+      },
+      {
+        title: "Send emails from your own address (Team).",
+        body: "Confirmations and reminders can come from an address at your own domain, like hello@yourstudio.com, and replies come straight to you. Add a few DNS records and CalBuz checks them for you.",
+        button: { label: "Set up my sender", path: "/app/settings/email" },
+      },
+      {
+        title: "Members and member perks (Pro).",
+        body: "Give each member a personal booking link with free sessions every quarter, a member discount or members-only services. On Team, keep members in sync with your own system through the Members API.",
+        button: { label: "Open Members", path: "/app/members" },
+      },
+      {
+        title: "Download all your data (all plans).",
+        body: "Get your services, hours, staff, clients and bookings as one file whenever you like, from Settings.",
+        button: { label: "Open Settings", path: "/app/settings" },
+      },
+    ],
+    notification: {
+      title: "New: several brands, your own email sender, member perks",
+      body: "Run up to 5 brands from one login, send emails from your own address, and give members free sessions and discounts.",
+      href: "/features",
+    },
+  },
+  {
     key: "2026-12-booking-team-upgrades",
     subject: "New in CalBuz: clients choose the length, invite guests, and smarter team bookings",
     heading: "Bookings that fit how you work",

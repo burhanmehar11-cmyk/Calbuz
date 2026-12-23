@@ -100,8 +100,8 @@ export async function checkSenderDomain(domain: string, email: string, name: str
 }
 
 /** "Name <email>" for a business that has a verified sender, else null (CalBuz's own address is used). */
-export function businessFrom(b: { senderEmail: string | null; senderName: string | null; senderVerifiedAt: Date | null; name: string }, pro: boolean) {
-  if (!pro || !b.senderEmail || !b.senderVerifiedAt) return null;
+export function businessFrom(b: { senderEmail: string | null; senderName: string | null; senderVerifiedAt: Date | null; name: string }, team: boolean) {
+  if (!team || !b.senderEmail || !b.senderVerifiedAt) return null;
   const name = (b.senderName || b.name).replace(/["<>\r\n]/g, "").trim();
   return `"${name}" <${b.senderEmail}>`;
 }
