@@ -1,3 +1,5 @@
+import type { FounderLetter } from "./founder-letter";
+
 /** Product news sent once to every account, by email (unless they opted out) and in the app's bell. */
 export type Announcement = {
   key: string;
@@ -13,9 +15,59 @@ export type Announcement = {
   notification: { title: string; body: string; href: string };
   /** Shown to staff above the Send button. */
   note?: string;
+  /** Who it comes from: the founder's own address (FOUNDER_FROM) instead of hello@. */
+  sender?: "founder";
+  /**
+   * A personal letter instead of the product-update layout: `heading` is the greeting
+   * and `paragraphs` the letter. Links starting with "/" point into CalBuz.
+   */
+  letter?: Omit<FounderLetter, "greeting" | "paragraphs">;
 };
 
 export const ANNOUNCEMENTS: Announcement[] = [
+  {
+    key: "2026-12-founder-hello",
+    sender: "founder",
+    subject: "You're awesome",
+    heading: "Howdy",
+    paragraphs: [
+      "Welcome to CalBuz.",
+      "Quick story time…",
+      "I started CalBuz in 2026 because:\n1. Booking a haircut, a lesson or a check-up still meant endless back-and-forth messages\n2. The big scheduling tools felt made for offices, not for salons, clinics, tutors and coaches\n3. Clients answer WhatsApp much faster than they read email",
+      "So CalBuz gives you a booking page that takes appointments day and night, reminders your clients actually see, and a free plan with no time limit.",
+      "If anything is confusing or missing, just hit reply. It comes straight to me, and I read every message.",
+    ],
+    letter: {
+      closing: { text: "Now it's yours too.", link: { label: "Set up your booking page.", url: "/app" } },
+      signature: {
+        name: "Burhan",
+        role: "Founder, CalBuz",
+        email: "burhan@calbuz.com",
+        links: [
+          { label: "calbuz.com", url: "/" },
+          { label: "Product Hunt", url: "https://www.producthunt.com/products/calbuz" },
+        ],
+      },
+      worksWith: ["Google Calendar", "Outlook", "Zoom", "Google Meet", "WhatsApp", "Slack", "HubSpot", "PayPal"],
+      promo: {
+        tag: "Free for 30 days",
+        title: "Ready to fill your calendar?",
+        body: "Try Pro free for a month: automatic WhatsApp reminders, your own colours and templates, routing forms and more. No card needed, and you go back to Free on your own if you don't upgrade.",
+        button: { label: "Start my free month", url: "/app/settings/billing" },
+      },
+      promisesTitle: "We've got your back",
+      promises: [
+        { icon: "🎁", title: "Free plan, no time limit" },
+        { icon: "💬", title: "WhatsApp reminders on every plan" },
+        { icon: "🙋", title: "A real person replies" },
+      ],
+    },
+    notification: {
+      title: "A hello from Burhan, CalBuz's founder",
+      body: "Thanks for being here. Reply to his email any time: it goes straight to him.",
+      href: "/app",
+    },
+  },
   {
     key: "2026-12-booking-team-upgrades",
     subject: "New in CalBuz: clients choose the length, invite guests, and smarter team bookings",

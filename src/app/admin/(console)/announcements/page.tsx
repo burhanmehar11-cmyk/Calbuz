@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-header";
 import { ANNOUNCEMENTS } from "@/lib/announcements";
 import { requireStaff } from "@/server/staff";
-import { announcementEmail, announcementStats } from "@/server/announcements";
+import { announcementEmail, announcementSender, announcementStats, MAX_DIRECT } from "@/server/announcements";
 import { Panel, Stat } from "../ui";
-import { SendForm } from "./forms";
+import { DirectSendForm, SendForm } from "./forms";
 
 export const metadata = { title: "Announcements" };
 export const maxDuration = 300;
@@ -34,6 +34,10 @@ async function Announcements() {
                 <iframe title="Email preview" srcDoc={html} className="h-[720px] w-full rounded-[12px] border border-line bg-white" />
               </Panel>
               <div className="space-y-5">
+                <Panel title="From">
+                  <p className="text-sm font-semibold" data-testid="announcement-from">{announcementSender(a).from}</p>
+                  <p className="mt-1 text-sm text-muted">Replies go to {announcementSender(a).replyTo}.</p>
+                </Panel>
                 <Panel title="In-app notification">
                   <p className="font-bold">{a.notification.title}</p>
                   <p className="mt-1 text-sm text-muted">{a.notification.body}</p>
@@ -41,6 +45,9 @@ async function Announcements() {
                 <Panel title="Send">
                   {a.note ? <p className="mb-3 rounded-[10px] bg-accent/15 px-3 py-2 text-sm text-ink">{a.note}</p> : null}
                   <SendForm k={a.key} remaining={stats.remaining} failed={stats.failed} />
+                </Panel>
+                <Panel title="Send to specific people">
+                  <DirectSendForm k={a.key} max={MAX_DIRECT} />
                 </Panel>
               </div>
             </div>

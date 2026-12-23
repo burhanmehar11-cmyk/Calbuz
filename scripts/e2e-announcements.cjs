@@ -19,6 +19,7 @@ const SERVER_LOG = process.env.SERVER_LOG;
 const SHOTS = (process.env.SHOTS_DIR || "e2e-shots") + "/announcements";
 const KEY = "2026-12-new-features";
 const OWNER = "demo@calbuz.com";
+const FOUNDER = "2026-12-founder-hello";
 fs.mkdirSync(SHOTS, { recursive: true });
 if (!/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(process.env.DATABASE_URL || "")) {
   console.error("Refusing to run: DATABASE_URL must point at a local database.");
@@ -33,7 +34,7 @@ const errors = [];
 const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:", msg); } else console.log("ok:", msg); };
 const seen = (loc, timeout = 8000) => loc.first().waitFor({ timeout }).then(() => true, () => false);
 const log = () => fs.readFileSync(SERVER_LOG, "utf8");
-const mailsTo = (email) => log().split("[email] to=").filter((m) => m.startsWith(email + " ") && m.includes('subject="New in CalBuz'));
+const mailsTo = (email, subject = "New in CalBuz") => log().split("[email] to=").filter((m) => m.startsWith(email + " ") && m.includes(`subject="${subject}`));
 async function until(fn, ms = 150000) {
   const end = Date.now() + ms;
   while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 1000)); }
@@ -59,7 +60,7 @@ async function account(name, productEmails) {
 const notes = (biz) => sql`select title, href from notifications where business_id = ${biz} and kind = 'announcement'`;
 
 (async () => {
-  await sql`delete from announcement_deliveries where announcement_key = ${KEY}`;
+  await sql`delete from announcement_deliveries where announcement_key in (${KEY}, ${FOUNDER})`;
   const fan = await account("Nia Fan", true);
   const quiet = await account("Quinn Quiet", false);
   const browser = await chromium.launch();
@@ -108,6 +109,41 @@ const notes = (biz) => sql`select title, href from notifications where business_
   check(await until(async () => mailsTo(late.email).length === 1, 30000), "a new account gets it on the next send");
   await new Promise((r) => setTimeout(r, 1500));
   check(mailsTo(fan.email).length === 1 && (await notes(fan.business)).length === 1, "nobody gets it twice");
+
+  /* ---------- The founder's letter, sent to hand-picked addresses ---------- */
+  const letter = a.getByTestId(`announcement-${FOUNDER}`);
+  check(await seen(letter), "the founder's letter is listed");
+  const lp = letter.frameLocator("iframe[title='Email preview']");
+  check(await seen(lp.getByText("Howdy, Alex")) && await seen(lp.getByText("We've got your back")), "the letter preview greets by name and shows the promises");
+  check(!(await lp.locator("img[src*='photo'], img[alt*='Burhan']").count()), "the letter has no photo");
+  check((await letter.getByTestId("announcement-from").textContent())?.includes("burhan@calbuz.com"), "the letter comes from burhan@calbuz.com");
+  const stamp2 = crypto.randomBytes(3).toString("hex");
+  const outsider = `outsider.${stamp2}@example.com`;
+  const named = `pat.${stamp2}@example.com`;
+  const direct = letter.getByTestId("direct-send");
+  await direct.getByLabel("Email addresses").fill(`Pat Person <${named}>\n${outsider}, not-an-address`);
+  await direct.getByRole("button", { name: "Email these addresses" }).click();
+  check(await seen(direct.getByText(/Not an email address: not-an-address/)), "a bad address is refused before anything is sent");
+  check(mailsTo(outsider, "You're awesome").length === 0, "nothing is sent while the list has a bad address");
+  await direct.getByLabel("Email addresses").fill(`Pat Person <${named}>\n${outsider}, ${fan.email}; ${quiet.email}\n${outsider}`);
+  await direct.getByRole("button", { name: "Email these addresses" }).click();
+  check(await seen(direct.getByText(/Sent to 3 addresses, each as its own email/), 30000), "three separate emails are sent");
+  check(await seen(direct.getByText(new RegExp(`Skipped \\(unsubscribed from product news\\): ${quiet.email}`))), "an unsubscribed account is skipped");
+  const patMail = mailsTo(named, "You're awesome");
+  const outMail = mailsTo(outsider, "You're awesome");
+  check(patMail.length === 1 && outMail.length === 1 && mailsTo(fan.email, "You're awesome").length === 1, "each address gets exactly one email of its own");
+  check(!log().split("[email] to=").map((m) => m.split(" ")[0]).some((to) => to.includes(outsider) && to !== outsider), "no email is addressed to several people");
+  check(patMail[0]?.includes("Howdy, Pat") && outMail[0]?.includes("Howdy 👋"), "a given name is used, and no name means a plain greeting");
+  check(outMail[0]?.includes("Burhan sent this to you personally.") && !outMail[0]?.includes("/unsubscribe/"), "someone without an account gets no unsubscribe link");
+  check(mailsTo(fan.email, "You're awesome")[0]?.includes(`/unsubscribe/${fan.token}`), "an account holder gets their own unsubscribe link");
+  const [fanFounder] = await sql`select emailed_at from announcement_deliveries where announcement_key = ${FOUNDER} and user_id = ${fan.id}`;
+  check(!!fanFounder?.emailed_at, "an account holder counts as reached");
+  check((await sql`select 1 from notifications where business_id = ${fan.business} and kind = 'announcement' and title like 'A hello from Burhan%'`).length === 1, "an account holder also gets the bell notification");
+  await direct.getByLabel("Email addresses").fill(fan.email);
+  await direct.getByRole("button", { name: "Email these addresses" }).click();
+  check(await seen(direct.getByText(/Sent to 1 address/), 30000), "an address can be sent again on purpose");
+  check((await sql`select 1 from notifications where business_id = ${fan.business} and kind = 'announcement' and title like 'A hello from Burhan%'`).length === 1, "a repeat send adds no second notification");
+  await letter.screenshot({ path: `${SHOTS}/founder.png` });
 
   /* ---------- The bell in the app ---------- */
   const owner = await session(browser, fan.email);
