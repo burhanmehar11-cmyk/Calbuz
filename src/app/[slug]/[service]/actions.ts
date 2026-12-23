@@ -21,6 +21,7 @@ const schema = z.object({
   service: z.string().optional(),
   link: z.string().optional(),
   pack: z.string().min(8).max(100).optional(),
+  member: z.string().max(64).optional(),
   count: z.coerce.number().int().min(1).max(4).default(1),
   coupon: z.string().trim().max(30).optional(),
   start: z.iso.datetime(),
@@ -40,12 +41,13 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
   const data = parsed.data;
 
   if (!data.pack && !data.name) return { error: "Please enter your name." };
-  const target = await resolveBookingTarget({ business: data.business, service: data.service, link: data.link, pack: data.pack });
+  const target = await resolveBookingTarget({ business: data.business, service: data.service, link: data.link, pack: data.pack, member: data.member });
   if (!target) {
     if (data.pack) return { error: "No sessions available. Return to your package to check the balance." };
+    if (data.member) return { error: "This member link is no longer active. Contact the business." };
     return { error: data.link ? "This link has already been used." : "This service is no longer available." };
   }
-  const { business, service, link } = target;
+  const { business, service, link, member } = target;
 
   // Contact details: which ones are required depends on how the business reaches clients.
   const phone = data.phone ? normalizePhone(data.phone, business.country) : null;
@@ -53,7 +55,8 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     const ex = examplePhone(business.country);
     return { error: `Please enter a valid mobile number${ex ? `, like ${ex}` : ""}, or start with + and your country code.` };
   }
-  const email = data.email?.toLowerCase() || null;
+  // A member's perks follow their own email.
+  const email = member?.email ?? (data.email?.toLowerCase() || null);
   if (!data.pack && business.contactMode !== "email" && !phone) return { error: "Please enter your WhatsApp number." };
   if (!data.pack && business.contactMode !== "whatsapp" && !email) return { error: "Please enter your email address." };
 
@@ -86,6 +89,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       whatsappOptIn: business.clinicQueueEnabled && fd.get("whatsappOptIn") === "on",
       durationMinutes: data.pack ? undefined : data.durationMinutes,
       guestEmails,
+      member,
     });
     token = visits[0].manageToken;
     // Sent after the response; the reminders job retries any that don't go out.

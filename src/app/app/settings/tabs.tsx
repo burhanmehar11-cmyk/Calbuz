@@ -7,9 +7,11 @@ const tabs = [
   { href: "/app/settings", label: "Business" },
   { href: "/app/settings/hours", label: "Availability" },
   { href: "/app/settings/messages", label: "Messages" },
+  { href: "/app/settings/email", label: "Email sender" },
   { href: "/app/settings/share", label: "Share & embed" },
   { href: "/app/settings/booking-page", label: "Booking page" },
   { href: "/app/settings/tools", label: "Tracking & tools" },
+  { href: "/app/settings/brands", label: "Brands" },
   { href: "/app/settings/billing", label: "Plan & billing" },
 ];
 

@@ -1,6 +1,7 @@
 import { displayPlan } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Download } from "lucide-react";
 import { PageSkeleton } from "@/components/page-header";
 import { allCurrencies, allTimeZones, countryOptions } from "@/lib/countries";
 import { formatPhone } from "@/lib/phone";
@@ -49,6 +50,18 @@ async function Profile() {
           policyText: b.policyText ?? "",
         }}
       />
+      <section className="card mt-6 flex flex-wrap items-center justify-between gap-4 p-5" data-testid="data-export">
+        <div className="min-w-60 flex-1">
+          <h2 className="font-bold">Your data</h2>
+          <p className="text-sm text-muted">
+            Download everything in this workspace (services, hours, clients, bookings and members) as one file. To close your account
+            and delete your data, contact support.
+          </p>
+        </div>
+        <a href="/app/settings/export" className="btn-secondary btn-sm" download>
+          <Download size={15} /> Download all data
+        </a>
+      </section>
     </>
   );
 }

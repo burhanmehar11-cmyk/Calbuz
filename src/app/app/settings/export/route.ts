@@ -1,0 +1,45 @@
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { bookings, clients, members, services, staff, weeklyHours } from "@/db/schema";
+import { recordEventSafe } from "@/server/activity";
+import { requireBusiness } from "@/server/auth";
+
+/** Everything a workspace holds, as one JSON file the owner can keep or move elsewhere. Secrets are left out. */
+export async function GET() {
+  const { user, business: b } = await requireBusiness();
+  const [svc, people, hours, cl, bk, mem] = await Promise.all([
+    db.select().from(services).where(eq(services.businessId, b.id)).orderBy(asc(services.sortOrder)),
+    db.select({ id: staff.id, name: staff.name, phone: staff.phone, active: staff.active, slug: staff.slug }).from(staff).where(eq(staff.businessId, b.id)),
+    db.select().from(weeklyHours).where(eq(weeklyHours.businessId, b.id)),
+    db.select().from(clients).where(eq(clients.businessId, b.id)).orderBy(asc(clients.createdAt)),
+    db.select().from(bookings).where(eq(bookings.businessId, b.id)).orderBy(asc(bookings.startAt)),
+    db.select({ id: members.id, email: members.email, name: members.name, externalId: members.externalId, active: members.active, createdAt: members.createdAt })
+      .from(members).where(eq(members.businessId, b.id)).orderBy(asc(members.createdAt)),
+  ]);
+  const data = {
+    exportedAt: new Date().toISOString(),
+    owner: { name: user.name, email: user.email },
+    business: {
+      name: b.name, slug: b.slug, description: b.description, country: b.country, timezone: b.timezone, currency: b.currency,
+      whatsappNumber: b.whatsappNumber, address: b.address, plan: b.plan, customDomain: b.customDomain, createdAt: b.createdAt,
+    },
+    weeklyHours: hours.map(({ weekday, startMinute, endMinute, staffId }) => ({ weekday, startMinute, endMinute, staffId })),
+    services: svc,
+    staff: people,
+    clients: cl,
+    // Private manage links stay out of the file.
+    bookings: bk.map(({ manageToken: _m, ...rest }) => rest),
+    members: mem,
+  };
+  await recordEventSafe({
+    key: "workspace.exported", category: "customer", businessId: b.id, actor: { type: "user", id: user.id },
+    channel: "web", result: "ok", metadata: { bookings: bk.length, clients: cl.length },
+  });
+  return new Response(JSON.stringify(data, null, 2), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="calbuz-${b.slug}-export.json"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

@@ -8,6 +8,7 @@ import { onTrial } from "@/lib/access";
 import { requireStaffAction } from "@/server/staff";
 import { recordEvent } from "@/server/activity";
 import { PLAN_NAME } from "@/server/billing/paddle";
+import { syncBrandPlans } from "@/server/brands";
 
 const schema = z.object({
   id: z.uuid(),
@@ -26,6 +27,7 @@ export async function setPlan(_: unknown, fd: FormData) {
     const [b] = await tx.select().from(businesses).where(eq(businesses.id, id)).for("update");
     if (!b) return { error: "Workspace not found." };
     if (b.suspendedAt) return { error: "Restore this workspace before changing its plan." };
+    if (b.brandOf) return { error: "This is a brand of another workspace and follows its plan. Change the main workspace." };
     if (b.paddleSubscriptionId && b.subscriptionStatus !== "canceled")
       return { error: "Manage this subscription through Paddle." };
     const from = onTrial(b) ? "trial" : b.plan;
@@ -35,6 +37,7 @@ export async function setPlan(_: unknown, fd: FormData) {
       .update(businesses)
       .set({ plan, ...(from === "trial" ? { trialEndsAt: sql`now()` } : {}) })
       .where(eq(businesses.id, id));
+    await syncBrandPlans(tx, id, plan);
     await tx
       .insert(supportNotes)
       .values({
@@ -79,11 +82,13 @@ async function giveProForDays(staffId: string, id: string, previous: string, day
     const from = onTrial(b) ? "trial" : b.plan;
     if (previous !== from) return { error: "This plan changed. Refresh before editing." };
     if (from === "business") return { error: "This workspace is on Team. Move it to Free or Pro first." };
+    if (b.brandOf) return { error: "This is a brand of another workspace and follows its plan. Change the main workspace." };
     const [u] = await tx
       .update(businesses)
       .set({ plan: "free", paddleSubscriptionId: null, trialEndsAt: sql`now() + make_interval(days => ${days})` })
       .where(eq(businesses.id, id))
       .returning({ until: businesses.trialEndsAt });
+    await syncBrandPlans(tx, id, "free");
     const until = u.until!.toISOString().slice(0, 10);
     await tx.insert(supportNotes).values({
       businessId: id,

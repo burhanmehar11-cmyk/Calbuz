@@ -2,7 +2,7 @@ import { canInviteGuests } from "@/server/guest-access";
 import { hasPro, planTier } from "@/lib/access";
 import Link from "next/link";
 import { io } from "next/cache";
-import { ArrowLeft, Banknote, Clock, Link2, MapPin, Phone, Users, Video } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Banknote, Clock, Link2, MapPin, Phone, Users, Video } from "lucide-react";
 import { ShowMore } from "@/components/show-more";
 import { resolveDesign } from "@/lib/booking-design";
 import { db } from "@/db";
@@ -19,6 +19,8 @@ import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 import { policyForClients } from "@/lib/booking-policy";
 import { durationChoices } from "@/lib/booking-options";
+import { memberPrice, quarterOf } from "@/lib/members";
+import { freeUsed } from "@/server/members";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
 export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, prefill }: {
@@ -30,7 +32,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   /** Fill the client's name and email from the link. */
   prefill?: { name?: string; email?: string };
 }) {
-  const { business, service, link } = target;
+  const { business, service, link, member } = target;
   await io();
   const now = new Date();
   // A shared time is a suggestion. Only preselect an exact, still-open UTC slot.
@@ -41,6 +43,10 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const lastDay = addDaysToKey(today, service.bookingWindowDays ?? business.bookingWindowDays);
   const first = date <= lastDay ? date : today;
   const lengths = packageToken ? [service.durationMinutes] : durationChoices(service, business);
+  // A preview for this quarter; the booking itself recounts when it is made.
+  const used = member ? await freeUsed(db, member, service, now, business.timezone) : 0;
+  const perk = member ? memberPrice(service, used) : null;
+  const freeLeft = member ? Math.max(0, (service.memberFreePerQuarter ?? 0) - used) : 0;
   const [people, guestsEnabled] = await Promise.all([
     staffForService(db, business, service.id),
     packageToken ? false : canInviteGuests(db, business.id, now),
@@ -62,7 +68,13 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
     },
     {
       icon: <Banknote size={18} />,
-      text: packageToken ? "Included in your package" : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free",
+      text: packageToken
+        ? "Included in your package"
+        : perk?.perk === "free"
+          ? <span data-testid="member-price">Free for members{service.priceMinor > 0 ? <s className="ml-1.5 font-normal">{formatMoney(service.priceMinor, business.currency)}</s> : null} · {freeLeft} left in {quarterOf(now, business.timezone).label}</span>
+          : perk?.perk === "discount"
+            ? <span data-testid="member-price">{formatMoney(perk.totalMinor, business.currency)} member price <s className="ml-1 font-normal">{formatMoney(service.priceMinor, business.currency)}</s></span>
+            : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free",
     },
     { icon: where.icon, text: where.text },
   ];
@@ -83,7 +95,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
             <div className="mb-5 flex items-center justify-between gap-3 @3xl:flex-col-reverse @3xl:items-start">
               <BusinessHeader business={business} compact />
               {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
-                <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
+                <Link href={member ? `/${business.slug}/m/${member.linkToken}` : `/${business.slug}`} className="btn-ghost btn-sm shrink-0">
                   <ArrowLeft size={16} /> Services
                 </Link>
               )}
@@ -91,6 +103,10 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
             {link ? (
               <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand">
                 <Link2 size={14} /> Private link{link.label ? ` · ${link.label}` : ""}. Works for one booking.
+              </p>
+            ) : member ? (
+              <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand" data-testid="member-badge">
+                <BadgeCheck size={14} /> Member · {member.name}
               </p>
             ) : null}
             <h1 className="text-2xl font-bold tracking-[-0.02em] text-balance skin-title @3xl:text-[1.65rem] @3xl:leading-tight">{service.name}</h1>
@@ -119,8 +135,9 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               guestsEnabled={guestsEnabled}
               initialStart={selected ? requestedStart : undefined}
               packageToken={packageToken}
-              recurring={hasPro(business) && service.allowRecurring && !link && !packageToken}
-              discount={hasPro(business) && !!service.couponCode && !packageToken}
+              recurring={hasPro(business) && service.allowRecurring && !link && !packageToken && !member}
+              discount={hasPro(business) && !!service.couponCode && !packageToken && !perk?.perk}
+              member={member ? { token: member.linkToken, email: member.email, price: perk?.perk ? perk.totalMinor : null } : null}
               reminder={business.automaticReminders && !packageToken}
               businessSlug={business.slug}
               linkToken={link?.token ?? null}
@@ -144,7 +161,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               durations={lengths}
               staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
               initialStaffId={initialStaffId}
-              prefill={prefill}
+              prefill={member ? { name: member.name, email: member.email } : prefill}
               initialDays={initialDays}
               policy={policyForClients(business)}
             />

@@ -2,7 +2,7 @@
 import { screenIdentity } from "@/server/workspace-safety";
 
 import { meetHosts } from "@/server/availability";
-import { hasPro, hasTeam, canOffer, STAFF_LIMIT, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
+import { hasPro, hasTeam, canOffer, staffLimit, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
@@ -78,14 +78,14 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
       .update(bookings)
       // A booking that asked for the full price up front is paid, not "deposit paid".
       .set({
-        paymentStatus: booking.packageSize || booking.discountedTotal || booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
+        paymentStatus: booking.packageSize || booking.discountedTotal !== null || booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
         amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor),
       })
       .where(eq(bookings.id, booking.id));
   } else {
     await db
       .update(bookings)
-      .set({ paymentStatus: "paid", amountPaidMinor: booking.packageSize || booking.discountedTotal ? booking.amountDueMinor : Math.max(service.priceMinor, booking.amountDueMinor) })
+      .set({ paymentStatus: "paid", amountPaidMinor: booking.packageSize || booking.discountedTotal !== null ? booking.amountDueMinor : Math.max(service.priceMinor, booking.amountDueMinor) })
       .where(eq(bookings.id, booking.id));
   }
   // Money the host received from their client: host revenue, never CalBuz revenue.
@@ -345,6 +345,15 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (couponCode && (!/^[A-Z0-9_-]{3,30}$/.test(couponCode) || !Number.isInteger(couponPercent) || couponPercent < 1 || couponPercent > 99 || !priceMinor || depositMinor)) {
     return { error: "Use a 3–30 character code, a 1–99% discount and a price without a deposit." };
   }
+  const membersOnly = fd.get("membersOnly") === "on";
+  const memberNum = (k: string) => { const v = String(fd.get(k) ?? "").trim(); return v ? Number(v) : null; };
+  const memberDiscountPercent = memberNum("memberDiscountPercent");
+  const memberFreePerQuarter = memberNum("memberFreePerQuarter");
+  if (memberDiscountPercent !== null && (!Number.isInteger(memberDiscountPercent) || memberDiscountPercent < 0 || memberDiscountPercent > 100))
+    return { error: "Member discount must be a whole percent from 0 to 100." };
+  if (memberFreePerQuarter !== null && (!Number.isInteger(memberFreePerQuarter) || memberFreePerQuarter < 0 || memberFreePerQuarter > 50))
+    return { error: "Free member bookings must be 0 to 50 a quarter." };
+  if (!hasPro(business) && (membersOnly || memberDiscountPercent || memberFreePerQuarter)) return { error: "Member perks require Pro." };
   const questions = parseQuestions(d.questions);
   if (typeof questions === "string") return { error: questions };
   if (depositMinor > priceMinor) return { error: "The deposit can't be more than the price." };
@@ -387,6 +396,9 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
       ? { redirectUrl, redirectWithDetails: !!redirectUrl && fd.get("redirectWithDetails") === "on" }
       : {}),
     ...(hasPro(business) ? { allowRecurring: recurring, couponCode: couponCode || null, couponPercent: couponCode ? couponPercent : null } : {}),
+    ...(hasPro(business) && d.kind !== "package"
+      ? { membersOnly, memberDiscountPercent: memberDiscountPercent || null, memberFreePerQuarter: memberFreePerQuarter || null }
+      : {}),
     sessionsCount: d.kind === "package" ? d.sessionsCount : null,
     durationMinutes: d.durationMinutes,
     priceMinor,
@@ -701,12 +713,12 @@ export async function addStaff(_: ActionState, fd: FormData): Promise<ActionStat
   const added = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
     const existing = await tx.select({ active: staff.active }).from(staff).where(eq(staff.businessId, business.id));
-    if (existing.filter((s) => s.active).length >= STAFF_LIMIT) return false;
+    if (existing.filter((s) => s.active).length >= staffLimit(business)) return false;
     const taken = new Set((await tx.select({ slug: staff.slug }).from(staff).where(eq(staff.businessId, business.id))).map((s) => s.slug).filter((s): s is string => !!s));
     await tx.insert(staff).values({ businessId: business.id, name: name.slice(0, 60), phone, sortOrder: existing.length, slug: uniqueStaffSlug(name, taken) });
     return true;
   });
-  if (!added) return { error: "Pause a staff member first. Team includes five active staff." };
+  if (!added) return { error: `Pause a staff member first. Your plan includes ${staffLimit(business)} active staff.` };
   refresh();
   return { ok: `${name} added.` };
 }
@@ -717,7 +729,7 @@ export async function setStaffActive(staffId: string, active: boolean) {
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${business.id}))`);
     const members = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, business.id), eq(staff.active, true)));
-    if (active && members.length >= STAFF_LIMIT) return;
+    if (active && members.length >= staffLimit(business)) return;
     await tx.update(staff).set({ active, ...(!active ? { portalTokenHash: null, portalRole: null } : {}) }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
   });
   refresh();

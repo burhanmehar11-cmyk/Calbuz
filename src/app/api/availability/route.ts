@@ -13,6 +13,7 @@ import type { Business, Service } from "@/db/schema";
  * GET /api/availability?b=<business slug>&s=<service slug>&staff=<id>&from=YYYY-MM-DD&days=14
  * or ?link=<single-use token> instead of b and s,
  * or ?reschedule=<booking manage token>: times to move that booking to.
+ * &m=<member link token>: a member (members-only services).
  * &len=<minutes>: one of the service's lengths (a moved booking keeps its own).
  */
 export async function GET(request: NextRequest) {
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     target = data;
     exclude = { id: data.booking.id, start: data.booking.startAt, end: data.booking.endAt };
   } else {
-    target = await resolveBookingTarget({ business: q.get("b"), service: q.get("s"), link: q.get("link"), pack: q.get("pack") });
+    target = await resolveBookingTarget({ business: q.get("b"), service: q.get("s"), link: q.get("link"), pack: q.get("pack"), member: q.get("m") });
   }
   if (!target) return Response.json({ error: "not_found" }, { status: 404 });
   const { business, service } = target;

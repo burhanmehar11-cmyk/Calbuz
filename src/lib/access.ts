@@ -9,6 +9,8 @@ export const hasPro = (b: Account) => b.plan === "starter" || b.plan === "busine
 export const hasTeam = ({ plan }: Account) => plan === "business";
 export const planTier = (b: Account): "free" | "pro" | "team" => (hasTeam(b) ? "team" : hasPro(b) ? "pro" : "free");
 export const STAFF_LIMIT = 5;
+/** Active staff a workspace may have: CalBuz staff can raise it per workspace. */
+export const staffLimit = (b: { staffLimit?: number | null }) => b.staffLimit ?? STAFF_LIMIT;
 export const PACKAGE_LIMIT = 100;
 export const upgradeUrl = (plan: "pro" | "team" = "pro") => `/app/settings/billing?plan=${plan}`;
 

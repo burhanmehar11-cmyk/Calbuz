@@ -101,7 +101,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
   const expected = agenda.reduce(
     (sum, { booking, service }) => {
       if (booking.paymentStatus === "none") return sum;
-      const price = booking.packageSize || booking.discountedTotal ? booking.amountDueMinor : service.priceMinor;
+      const price = booking.packageSize || booking.discountedTotal !== null ? booking.amountDueMinor : service.priceMinor;
       return sum + Math.max(0, price - booking.amountPaidMinor);
     },
     0,

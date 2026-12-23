@@ -11,11 +11,12 @@ import { AccountMenu, CreateMenu } from "./shell-menus";
 import { HelpMenu, NotificationBell, ThemeToggle } from "./top-bar";
 import { DashboardTour } from "./tour";
 import { listNotifications, unreadCount } from "@/server/notifications";
+import { listBrands } from "@/server/brands";
 
 async function TopBarRight({ compact = false }: { compact?: boolean }) {
   const { user, business } = await requireBusiness();
   const path = `/${business.slug}`;
-  const [items, unread] = await Promise.all([listNotifications(business.id), unreadCount(business.id)]);
+  const [items, unread, brands] = await Promise.all([listNotifications(business.id), unreadCount(business.id), listBrands(user.id)]);
   return (
     <div className="flex items-center gap-1 sm:gap-2">
       {compact ? (
@@ -38,6 +39,7 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
         logoId={business.logoId}
         bookingUrl={appUrl(path)}
         bookingPath={path}
+        brands={brands.length > 1 ? brands.map((b) => ({ id: b.id, name: b.name, logoId: b.logoId, current: b.id === business.id })) : []}
       />
     </div>
   );

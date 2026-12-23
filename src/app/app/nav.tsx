@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BadgeCheck,
   BarChart3,
   BellRing,
   Blocks,
@@ -48,6 +49,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
     group: "Clients",
     items: [
       { href: "/app/clients", label: "Clients", icon: Users },
+      { href: "/app/members", label: "Members", icon: BadgeCheck },
       { href: "/app/reminders", label: "Reminders", icon: BellRing },
     ],
   },
@@ -91,7 +93,7 @@ export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true 
           <ul className="space-y-0.5">
             {section.items.filter((item) => visible(item, clinicQueue)).map((item) => (
               <li key={item.href}>
-                <SideLink item={item} active={isActive(item, pathname)} locked={!pro && item.href === "/app/analytics"} />
+                <SideLink item={item} active={isActive(item, pathname)} locked={!pro && (item.href === "/app/analytics" || item.href === "/app/members")} />
               </li>
             ))}
           </ul>
@@ -185,7 +187,7 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
                       }`}
                     >
                       <Icon size={20} />
-                      {item.label}{!pro && item.href === "/app/analytics" && " · Pro"}
+                      {item.label}{!pro && (item.href === "/app/analytics" || item.href === "/app/members") && " · Pro"}
                     </Link>
                   </li>
                 );

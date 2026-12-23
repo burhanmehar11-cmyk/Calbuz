@@ -30,6 +30,8 @@ interface Props {
   businessSlug: string;
   /** Set when booking through a single-use link. */
   linkToken: string | null;
+  /** Booking through a member's personal link: their email is fixed. */
+  member?: { token: string; email: string; price: number | null } | null;
   packageToken?: string;
   guestsEnabled?: boolean;
   recurring: boolean;
@@ -92,6 +94,7 @@ function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[]
 
 export function BookingFlow(props: Props) {
   const { businessSlug, linkToken, packageToken, timezone: businessTz, currency, service, staff, contactMode } = props;
+  const memberToken = props.member?.token ?? null;
   // Times show in the visitor's own zone once the browser tells us; the server renders the business zone.
   const [viewTz, setViewTz] = useState(businessTz);
   const [hour12, setHour12] = useState(true);
@@ -157,6 +160,7 @@ export function BookingFlow(props: Props) {
         q.set("days", String(count));
         if (from) q.set("from", from);
         if (staff) q.set("staff", staff);
+        if (memberToken && !moving) q.set("m", memberToken);
         if (lengthRef.current !== service.durationMinutes) q.set("len", String(lengthRef.current));
         const res = await fetch(`/api/availability?${q}`);
         if (!res.ok || mine !== generation.current) return;
@@ -177,7 +181,7 @@ export function BookingFlow(props: Props) {
         if (mine === generation.current) setLoading(false);
       }
     },
-    [businessSlug, linkToken, packageToken, service.slug, service.durationMinutes, viewTz, businessTz, moving],
+    [businessSlug, linkToken, packageToken, memberToken, service.slug, service.durationMinutes, viewTz, businessTz, moving],
   );
 
   // A slot was taken while the client typed: refresh times and go back.
@@ -225,7 +229,8 @@ export function BookingFlow(props: Props) {
     setMonth(shiftMonth(month, 1));
   }, [loading, monthLoaded, monthOpen.length, month, horizon]);
 
-  const dueNow = service.depositMinor > 0 ? service.depositMinor : 0;
+  const memberPrice = props.member?.price ?? null;
+  const dueNow = service.depositMinor > 0 && memberPrice !== 0 ? service.depositMinor : 0;
 
   const policyBox = props.policy ? (
     <div className="rounded-[12px] border border-line bg-surface p-4 text-sm" data-testid="policy-note">
@@ -329,6 +334,7 @@ export function BookingFlow(props: Props) {
             <>
               <input type="hidden" name="business" value={businessSlug} />
               <input type="hidden" name="service" value={service.slug} />
+              {memberToken ? <input type="hidden" name="member" value={memberToken} /> : null}
             </>
           )}
           <input type="hidden" name="inviteeTimezone" value={viewTz} />
@@ -347,13 +353,13 @@ export function BookingFlow(props: Props) {
           </div>
           {contactMode === "email" ? (
             <>
-              <EmailField required defaultValue={props.prefill?.email} />
+              <EmailField required defaultValue={props.member?.email ?? props.prefill?.email} locked={!!props.member} />
               <PhoneField placeholder={props.phonePlaceholder} required={false} />
             </>
           ) : (
             <>
               <PhoneField placeholder={props.phonePlaceholder} required />
-              <EmailField required={contactMode === "both"} defaultValue={props.prefill?.email} />
+              <EmailField required={contactMode === "both" || !!props.member} defaultValue={props.member?.email ?? props.prefill?.email} locked={!!props.member} />
             </>
           )}
           </>}
@@ -430,13 +436,15 @@ export function BookingFlow(props: Props) {
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
               <div className="flex justify-between">
                 <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : "Price"}</span>
-                <span className="font-semibold">{formatMoney((discount ?? service.priceMinor) * visits, currency)}</span>
+                <span className="font-semibold" data-testid="price-total">
+                  {memberPrice === 0 ? "Free for members" : formatMoney((memberPrice ?? discount ?? service.priceMinor) * visits, currency)}
+                </span>
               </div>
               {dueNow > 0 ? (
                 <p className="mt-2 text-sm text-muted">
                   A {formatMoney(dueNow, currency)} deposit is due {visits > 1 ? "for each visit" : "for this booking"}. Payment details are on the next page.
                 </p>
-              ) : props.allowPayAtVisit ? (
+              ) : props.allowPayAtVisit && memberPrice !== 0 ? (
                 <p className="mt-2 text-sm text-muted">Pay at your visit.</p>
               ) : null}
             </div>
@@ -689,16 +697,16 @@ function PhoneField({ placeholder, required }: { placeholder: string; required: 
   );
 }
 
-function EmailField({ required, defaultValue }: { required: boolean; defaultValue?: string }) {
+function EmailField({ required, defaultValue, locked = false }: { required: boolean; defaultValue?: string; locked?: boolean }) {
   return (
     <div>
       <label className="label" htmlFor="email">
         Email
         {required ? null : <span className="font-normal text-muted"> (optional)</span>}
       </label>
-      <input className="field" id="email" name="email" type="email" autoComplete="email" required={required} defaultValue={defaultValue} />
+      <input className="field read-only:bg-canvas read-only:text-muted" id="email" name="email" type="email" autoComplete="email" required={required} defaultValue={defaultValue} readOnly={locked} />
       <p className="hint">
-        {required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
+        {locked ? "Your member email. Your confirmation and calendar invite go here." : required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
       </p>
     </div>
   );

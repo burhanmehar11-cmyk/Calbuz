@@ -101,6 +101,15 @@ async function Automations() {
               Lets a trusted assistant read your appointments through MCP (list_bookings), and your own tools read up to 100
               appointments per request at <code>GET /api/v1/bookings</code>.
             </Heading>
+            <div className="rounded-[12px] bg-canvas p-3 text-sm" data-testid="members-api">
+              <p className="font-semibold text-ink">Members API</p>
+              <p className="mt-1 text-muted">
+                Keep your <Link href="/app/members" className="font-semibold text-brand">Members</Link> in step with your own membership
+                system. <code>POST /api/v1/members</code> with <code>{"{ email, name, externalId }"}</code> adds or updates a member and
+                returns their personal <code>bookingUrl</code>. <code>PATCH /api/v1/members/&#123;id&#125;</code> with{" "}
+                <code>{"{ active: false }"}</code> ends their perks; <code>GET /api/v1/members?email=…</code> looks one up.
+              </p>
+            </div>
             <p className="text-sm text-muted">
               Send the key as a Bearer token in the client’s secure Authorization header, never in a chat or a URL. Pass the next
               cursor as <code>?after=</code> for the next page. Keys are shown once; revoking one disconnects both.

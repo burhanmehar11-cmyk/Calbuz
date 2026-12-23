@@ -16,10 +16,10 @@ import { requireStaff } from "@/server/staff";
 import { ActivityTable } from "../../activity-table";
 import { KV, Mono, NextPage, Panel, Pill, ago, localTime, td, th, utc, utcDay } from "../../ui";
 import { connectionsFor } from "@/server/integrations/sync";
-import { calendarProvider, enabledConnections, onTrial } from "@/lib/access";
+import { calendarProvider, enabledConnections, onTrial, STAFF_LIMIT, staffLimit } from "@/lib/access";
 import { PLAN_NAME } from "@/server/billing/paddle";
 import { PlanEditor } from "../../plans/editor";
-import { NoteForm, AccessForm } from "../forms";
+import { NoteForm, AccessForm, StaffLimitForm } from "../forms";
 
 export const metadata: Metadata = { title: "Workspace" };
 
@@ -189,10 +189,13 @@ async function Workspace({ params, searchParams }: { params: Params; searchParam
             <KV rows={[
               ["Current access",onTrial(business)?"Pro trial":PLAN_NAME[business.plan]],
               ["Trial ends",business.trialEndsAt ? utc(business.trialEndsAt) + " UTC" : "No trial"],
+              ["Brand of", business.brandOf ? <Link key="b" href={`/admin/customers/${business.brandOf}`} className="font-bold text-brand">Main workspace</Link> : "Main workspace"],
+              ["Active staff limit", String(staffLimit(business))],
             ]}/>
             {roleCan(role,"plans.edit") && (business.paddleSubscriptionId && business.subscriptionStatus !== "canceled"
               ? <p className="mt-4 text-sm text-muted">Paddle manages this subscription. Use Paddle for subscription changes.</p>
               : <PlanEditor id={business.id} previous={onTrial(business)?"trial":business.plan}/>)}
+            {roleCan(role,"plans.edit") ? <StaffLimitForm id={business.id} limit={business.staffLimit} standard={STAFF_LIMIT} /> : null}
           </Panel>
           <Panel title="Usage">
             <KV

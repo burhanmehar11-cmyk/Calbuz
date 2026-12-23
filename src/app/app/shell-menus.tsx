@@ -3,9 +3,11 @@
 import Link from "next/link";
 import {
   CalendarOff,
+  Check,
   ChevronDown,
   Code2,
   ExternalLink,
+  Layers,
   Link2,
   LogOut,
   MessageSquareText,
@@ -19,6 +21,7 @@ import { Menu, menuItemClass } from "@/components/menu";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { BusinessAvatar } from "@/components/business-header";
 import { logout } from "../(auth)/actions";
+import { switchBrand } from "./settings/brands/actions";
 
 const CREATE = [
   { href: "/app/services/new", icon: Sparkles, title: "Service", body: "Something clients can book online" },
@@ -71,7 +74,9 @@ export function AccountMenu({
   logoId,
   bookingUrl,
   bookingPath,
+  brands = [],
 }: {
+  brands?: { id: string; name: string; logoId: string | null; current: boolean }[];
   userName: string;
   userEmail: string;
   businessName: string;
@@ -100,6 +105,24 @@ export function AccountMenu({
           {bookingUrl.replace(/^https?:\/\//, "")} <ExternalLink size={11} />
         </a>
       </div>
+      {brands.length ? (
+        <div className="border-b border-line py-1" data-testid="brand-switcher">
+          <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Brands</p>
+          {brands.map((b) => (
+            <form key={b.id} action={switchBrand}>
+              <input type="hidden" name="id" value={b.id} />
+              <button type="submit" role="menuitem" className={menuItemClass} aria-current={b.current || undefined}>
+                <BusinessAvatar name={b.name} logoId={b.logoId} size={22} />
+                <span className="min-w-0 flex-1 truncate text-left">{b.name}</span>
+                {b.current ? <Check size={15} className="text-brand" /> : null}
+              </button>
+            </form>
+          ))}
+          <Link href="/app/settings/brands" role="menuitem" className={`${menuItemClass} text-muted`}>
+            <Layers size={16} /> Manage brands
+          </Link>
+        </div>
+      ) : null}
       <div className="py-1">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Account settings</p>
         <Link href="/app/settings" role="menuitem" className={menuItemClass}>

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormStatus } from "@/components/form-status";
 import { SubmitButton } from "@/components/submit-button";
-import { addSupportNote, moderateWorkspace } from "./actions";
+import { addSupportNote, moderateWorkspace, setStaffLimit } from "./actions";
 
 export function NoteForm({ businessId }: { businessId: string }) {
   const [state, action] = useActionState(addSupportNote, undefined);
@@ -41,5 +41,20 @@ export function AccessForm({ id, slug, suspended }: { id: string; slug: string; 
         <SubmitButton className={suspended ? "btn-primary" : "btn bg-alert text-white"} pendingText="Updating…">{label}</SubmitButton>
       </form>
     </details>
+  );
+}
+
+export function StaffLimitForm({ id, limit, standard }: { id: string; limit: number | null; standard: number }) {
+  const [state, action] = useActionState(setStaffLimit, undefined);
+  return (
+    <form action={action} className="mt-4 space-y-2 border-t border-line pt-4" data-testid="staff-limit-form">
+      <input type="hidden" name="id" value={id} />
+      <label className="label" htmlFor="staff-limit">Active staff limit</label>
+      <input id="staff-limit" name="limit" type="number" min={1} max={200} className="field" defaultValue={limit ?? ""} placeholder={`Standard: ${standard}`} />
+      <label className="label" htmlFor="staff-limit-reason">Reason</label>
+      <input id="staff-limit-reason" name="limitReason" className="field" minLength={4} maxLength={200} required />
+      <FormStatus state={state} />
+      <SubmitButton className="btn-secondary btn-sm" pendingText="Saving…">Save staff limit</SubmitButton>
+    </form>
   );
 }

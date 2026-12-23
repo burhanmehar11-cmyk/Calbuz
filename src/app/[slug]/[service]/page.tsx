@@ -1,25 +1,27 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getActiveService, getBusinessBySlug, resolveBookingTarget } from "@/server/public";
+import { getBusinessBySlug, resolveBookingTarget } from "@/server/public";
 import { BookingPage } from "./booking-page";
 import { BookingThemeFooter } from "@/components/booking-footer";
 
 type Params = PageProps<"/[slug]/[service]">["params"];
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: PageProps<"/[slug]/[service]">["searchParams"] }): Promise<Metadata> {
   const { slug, service: serviceSlug } = await params;
+  const { m } = await searchParams;
   const business = await getBusinessBySlug(slug);
-  const service = business ? await getActiveService(business, serviceSlug) : null;
+  const target = business ? await resolveBookingTarget({ business: slug, service: serviceSlug, member: typeof m === "string" ? m : null }) : null;
+  const service = target?.service;
   if (!business || !service) return { title: "Not found" };
   return { title: `${service.name} · ${business.name}`, description: `Book ${service.name} with ${business.name}.` };
 }
 
 async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[service]">) {
   const { slug, service: serviceSlug } = await params;
-  const target = await resolveBookingTarget({ business: slug, service: serviceSlug });
+  const { start, staff, name, email, m } = await searchParams;
+  const target = await resolveBookingTarget({ business: slug, service: serviceSlug, member: typeof m === "string" ? m : null });
   if (!target) notFound();
-  const { start, staff, name, email } = await searchParams;
   const one = (v: string | string[] | undefined, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
   return (
     <BookingPage

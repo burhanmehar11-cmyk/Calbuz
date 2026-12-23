@@ -25,6 +25,7 @@ import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime } from "@/lib/time";
 import { recordEventSafe } from "./activity";
+import { businessFrom } from "./sender";
 import { getBookingById, recordBookingEvent, type BookingWithRelations } from "./bookings";
 import { appUrl, manageUrl } from "./messages";
 import { payOptions } from "./payments";
@@ -57,12 +58,18 @@ interface Mail {
 
 export async function sendMail(mail: Mail): Promise<void> {
   // Recheck at dispatch even when a job or request loaded the workspace before suspension.
-  if (mail.businessId && !(await db.query.businesses.findFirst({
-    where: and(eq(businesses.id, mail.businessId), isNull(businesses.suspendedAt)), columns: { id: true },
-  }))) throw new Error("Workspace mail disabled");
-  const from = mail.from ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
+  const owner = mail.businessId
+    ? await db.query.businesses.findFirst({
+        where: and(eq(businesses.id, mail.businessId), isNull(businesses.suspendedAt)),
+        columns: { id: true, name: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true, senderEmail: true, senderName: true, senderVerifiedAt: true },
+      })
+    : null;
+  if (mail.businessId && !owner) throw new Error("Workspace mail disabled");
+  // A business with its own verified sender sends its emails from that address.
+  const from = mail.from ?? (owner ? businessFrom(owner, hasPro(owner)) : null) ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
   const t = getTransport();
   if (!t) {
+    if (!mail.from && owner?.senderVerifiedAt) console.info(`[email-from] to=${mail.to} from=${from}`);
     console.info(`[email] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
     return;
   }
@@ -264,7 +271,7 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   if (booking.meetingUrl) rows.push([`Join on ${meetingLabel(booking.meetingProvider)}`, booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const label = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
+  const label = !booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
   if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
     rows.push([
       label,

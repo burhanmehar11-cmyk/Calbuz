@@ -13,6 +13,8 @@ import { businesses, sessions, users } from "@/db/schema";
 import { randomToken, sha256 } from "@/lib/password";
 
 export const SESSION_COOKIE = "calbuz_session";
+/** Which of the owner's brands (workspaces) the app shows. */
+export const WORKSPACE_COOKIE = "calbuz_ws";
 const COOKIE = SESSION_COOKIE;
 /**
  * Sessions last until the person logs out: each day they use CalBuz the
@@ -101,10 +103,13 @@ export async function requireUser() {
 /** The signed-in owner and their business. Sends new owners to onboarding. */
 export const requireBusiness = cache(async () => {
   const user = await requireUser();
-  const business = await db.query.businesses.findFirst({
+  // An owner with several brands works in the one they picked last (WORKSPACE_COOKIE), else the first.
+  const picked = (await cookies()).get(WORKSPACE_COOKIE)?.value;
+  const owned = await db.query.businesses.findMany({
     where: eq(businesses.ownerId, user.id),
-    orderBy: asc(businesses.createdAt),
+    orderBy: [asc(businesses.createdAt), asc(businesses.id)],
   });
+  const business = owned.find((b) => b.id === picked) ?? owned[0];
   if (!business) redirect("/onboarding");
   if (business.suspendedAt) redirect("/login?error=suspended");
   return { user, business: effectiveBusiness(business) };

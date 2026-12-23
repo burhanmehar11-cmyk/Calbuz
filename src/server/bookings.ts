@@ -17,9 +17,11 @@ import {
   staff,
   singleUseLinks,
   type Booking,
+  type Member,
   type Business,
   type Service,
 } from "@/db/schema";
+import { memberQuote } from "./members";
 import { randomUUID } from "node:crypto";
 import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/lib/booking-options";
 import { pickResourceForSlot } from "@/lib/availability";
@@ -178,6 +180,8 @@ export async function createOnlineBooking(args: {
   durationMinutes?: number;
   /** People the client invited (already validated, at most 10). */
   guestEmails?: string[];
+  /** Booking through a member's personal link: member perks apply. */
+  member?: Member | null;
 }): Promise<Booking[]> {
   const { business, service } = args;
   const lengths = durationChoices(service, business);
@@ -187,7 +191,9 @@ export async function createOnlineBooking(args: {
       (args.count > 1 && (!hasPro(business) || !service.allowRecurring || args.packageToken || args.singleUseLinkId || service.kind === "package"))) {
     throw new BookingError("invalid", "Weekly appointments are unavailable for this link.");
   }
-  const total = args.coupon && hasPro(business) && !args.packageToken ? discountedPrice(service, args.coupon) : null;
+  if (args.member && (args.count > 1 || args.packageToken || args.singleUseLinkId))
+    throw new BookingError("invalid", "Member links book one visit at a time.");
+  let total = args.coupon && hasPro(business) && !args.packageToken ? discountedPrice(service, args.coupon) : null;
   if (args.coupon && total === null) throw new BookingError("invalid", "That discount code is unavailable.");
   const starts = weeklyStarts(new Date(args.startIso), args.count, business.timezone);
   if (!starts) throw new BookingError("invalid", "The clock changes at this time. Please choose another time.");
@@ -214,6 +220,9 @@ export async function createOnlineBooking(args: {
       });
       if (!link) throw new BookingError("invalid", "This link has already been used.");
     }
+    // Counted under the business lock, so two quick bookings can't both use the last free one.
+    const perk = args.member ? await memberQuote(tx, args.member, service, new Date(args.startIso), business.timezone) : null;
+    if (perk?.perk) total = perk.totalMinor;
     const now = new Date();
     const clientId = root?.clientId ?? (await upsertClient(tx, business.id, args.client)).id;
     const visits: Booking[] = [];
@@ -265,7 +274,9 @@ export async function createOnlineBooking(args: {
           guestEmails: args.guestEmails?.length ? args.guestEmails : null,
           inviteeTimezone: args.inviteeTimezone ?? null,
           whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
-          ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total ? { ...service, priceMinor: total } : service, business)),
+          memberId: args.member?.id ?? null,
+          memberPerk: perk?.perk ?? null,
+          ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total !== null ? { ...service, priceMinor: total, ...(perk?.perk === "free" ? { depositMinor: 0 } : {}) } : service, business)),
         })
         .returning();
       if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), booking.staffId);
@@ -283,6 +294,7 @@ export async function createOnlineBooking(args: {
     await recordBookingEvent(visit, "booking.created", { type: "client", id: visit.clientId }, {
       service_kind: service.kind,
       one_time_link: !!args.singleUseLinkId,
+      member_perk: visit.memberPerk ?? null,
       needs_approval: service.requiresApproval,
     });
     if (visit.queueTicket) await recordQueueEvent(visit, "queue.ticket_issued", null, { ticket: visit.queueTicket, source: "online" });

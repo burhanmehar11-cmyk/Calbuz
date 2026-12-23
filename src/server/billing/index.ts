@@ -3,6 +3,7 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, paddleEvents, type Business, type User } from "@/db/schema";
 import { recordEventSafe } from "../activity";
+import { syncBrandPlans } from "../brands";
 import {
   billingMissingSetup,
   changeSubscription,
@@ -72,6 +73,7 @@ export async function applySubscription(sub: PaddleSubscription, occurredAt: Dat
     })
     .where(and(eq(businesses.id, b.id), or(isNull(businesses.subscriptionEventAt), lt(businesses.subscriptionEventAt, occurredAt))))
     .returning();
+  if (updated) await syncBrandPlans(db, updated.id, updated.plan);
   if (updated && updated.plan !== b.plan) {
     await recordEventSafe({
       key: "billing.plan_changed",

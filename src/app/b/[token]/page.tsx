@@ -72,7 +72,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const canCancel = clientChange("cancel", rules, booking);
   const policy = policyForClients(business);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const isDeposit = !booking.packageSize && !booking.discountedTotal && booking.amountDueMinor < service.priceMinor;
+  const isDeposit = !booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor;
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {

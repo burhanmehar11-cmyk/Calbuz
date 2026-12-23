@@ -80,6 +80,11 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         </p>
       ) : null}
 
+      {business.brandOf ? (
+        <p role="status" className="rounded-[12px] border border-line bg-tint p-3 text-sm font-semibold" data-testid="brand-plan">
+          This brand uses the plan of your main workspace. Switch to it to change the plan.
+        </p>
+      ) : null}
       <section className="card flex flex-wrap items-center gap-4 p-5" data-testid="current-plan">
         <span className="inline-flex size-11 items-center justify-center rounded-[12px] bg-tint text-brand">
           <CreditCard size={21} />
@@ -98,6 +103,10 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
             <p className="mt-1 text-sm text-muted">Cancelled. You keep {PLAN_NAME[business.plan]} until {formatLongDate(ends, tz)}, then move to Free.</p>
           ) : live && business.currentPeriodEnd ? (
             <p className="mt-1 text-sm text-muted">Renews on {formatLongDate(business.currentPeriodEnd, tz)}.</p>
+          ) : business.plan !== "free" && !live && !business.brandOf ? (
+            <p className="mt-1 text-sm text-muted" data-testid="plan-for-life">
+              Free for life, a gift from CalBuz. No payment, no renewal, and every future update included.
+            </p>
           ) : business.plan === "free" && !onTrial(business) ? (
             <p className="mt-1 text-sm text-muted">Free forever. Upgrade to remove the CalBuz badge and more.</p>
           ) : null}
@@ -111,7 +120,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         ) : null}
       </section>
 
-      {business.plan === "free" && !business.paddleSubscriptionId && (
+      {business.plan === "free" && !business.paddleSubscriptionId && !business.brandOf && (
         <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
           {onTrial(business) ? (
             <p role="status">Pro trial active through {formatLongDate(business.trialEndsAt!, tz)}. You’ll return to Free automatically unless you subscribe.</p>
@@ -130,7 +139,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         </p>
       ) : null}
 
-      {missing.length ? (
+      {business.brandOf || (business.plan !== "free" && !live) ? null : missing.length ? (
         <section className="card p-5 text-sm" data-testid="billing-unavailable">
           <p className="font-semibold">Paid plans are coming soon.</p>
           <p className="mt-1 text-muted">

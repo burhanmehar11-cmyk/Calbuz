@@ -52,6 +52,11 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   const ics = await (await p.request.get(BASE + icsHref)).text();
   check(ics.includes("BEGIN:VEVENT") && ics.includes("Signature facial"), "ICS invite downloads");
   const manageUrl = p.url().split("?")[0];
+  // The booking's day in the salon's time zone (Asia/Karachi), for the reminders list.
+  const dt = ics.match(/DTSTART:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/);
+  const bookedDay = dt
+    ? new Date(Date.UTC(+dt[1], +dt[2] - 1, +dt[3], +dt[4], +dt[5]) + 5 * 3600_000).toISOString().slice(0, 10)
+    : "";
 
   // Same slot again should now be gone for facial (only Ayesha does facials)
   await p.goto(BASE + "/glow-salon/facial");
@@ -96,7 +101,8 @@ const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log("FAIL:
   await o.getByText("Arrived", { exact: true }).first().waitFor();
   check(await seen(o.locator(".badge", { hasText: "Arrived" })), "mark Arrived shows badge");
 
-  await o.goto(BASE + "/app/reminders");
+  await o.goto(BASE + "/app/reminders" + (bookedDay ? `?date=${bookedDay}` : ""));
+  await o.getByRole("link", { name: /Send/ }).first().waitFor();
   await o.screenshot({ path: SHOTS + "/6-reminders.png", fullPage: true });
   const sendHref = await o.getByRole("link", { name: /Send/ }).first().getAttribute("href");
   const res = await o.request.get(BASE + sendHref, { maxRedirects: 0 });

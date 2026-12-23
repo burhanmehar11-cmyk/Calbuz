@@ -4,7 +4,8 @@ import { getBookingByToken, packageBalance } from "./bookings";
 import { cache } from "react";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { businesses, services, singleUseLinks, type Business, type Service, type SingleUseLink } from "@/db/schema";
+import { businesses, services, singleUseLinks, type Business, type Member, type Service, type SingleUseLink } from "@/db/schema";
+import { memberByToken } from "./members";
 import { isValidBusinessSlug } from "@/lib/slug";
 
 export const getBusinessBySlug = cache(async (slug: string) => {
@@ -13,18 +14,19 @@ export const getBusinessBySlug = cache(async (slug: string) => {
   return b && !b.suspendedAt ? effectiveBusiness(b) : null;
 });
 
-export const getActiveServices = cache(async (business: Business) =>
+/** Bookable services. Members-only ones show only to a member (through their personal link). */
+export const getActiveServices = cache(async (business: Business, forMember = false) =>
   (await db.query.services.findMany({
     where: and(eq(services.businessId, business.id), eq(services.active, true)),
     orderBy: [asc(services.sortOrder), asc(services.name)],
-  })).filter((s) => canOffer(business, s)),
+  })).filter((s) => canOffer(business, s) && (forMember || !s.membersOnly)),
 );
 
-export const getActiveService = cache(async (business: Business, slug: string) => {
+export const getActiveService = cache(async (business: Business, slug: string, forMember = false) => {
   const service = await db.query.services.findFirst({
     where: and(eq(services.businessId, business.id), eq(services.slug, slug), eq(services.active, true)),
   });
-  return service && canOffer(business, service) ? service : null;
+  return service && canOffer(business, service) && (forMember || !service.membersOnly) ? service : null;
 });
 
 /** An unused single-use link with its business and service (the service may be hidden). */
@@ -46,6 +48,8 @@ export interface BookingTarget {
   business: Business;
   service: Service;
   link: SingleUseLink | null;
+  /** Booking through a member's personal link. */
+  member?: Member | null;
 }
 
 /** The business and service a booking is for: by public slugs, or by a single-use link token. */
@@ -54,6 +58,7 @@ export async function resolveBookingTarget(q: {
   service?: string | null;
   link?: string | null;
   pack?: string | null;
+  member?: string | null;
 }): Promise<BookingTarget | null> {
   if (q.pack) {
     const data = await getBookingByToken(q.pack);
@@ -70,6 +75,9 @@ export async function resolveBookingTarget(q: {
   }
   if (q.link) return getOpenSingleUseLink(q.link);
   const business = await getBusinessBySlug(q.business ?? "");
-  const service = business ? await getActiveService(business, q.service ?? "") : null;
-  return business && service ? { business, service, link: null } : null;
+  if (!business) return null;
+  const member = q.member ? await memberByToken(business, q.member) : null;
+  if (q.member && !member) return null;
+  const service = await getActiveService(business, q.service ?? "", !!member);
+  return service ? { business, service, link: null, member } : null;
 }

@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, supportNotes } from "@/db/schema";
 import { looksLikeEmail } from "@/lib/mask";
+import { STAFF_LIMIT } from "@/lib/access";
 import { roleCan } from "@/lib/staff-roles";
 import { recordEvent } from "@/server/activity";
 import { userIdByEmail } from "@/server/admin/queries";
@@ -84,4 +85,27 @@ export async function moderateWorkspace(_: NoteState, fd: FormData): Promise<Not
   }));
   if (result.ok) refresh();
   return result;
+}
+
+/** Raises (or resets) how many active staff one workspace may have. */
+export async function setStaffLimit(_: NoteState, fd: FormData): Promise<NoteState> {
+  const ctx = await requireStaffAction("plans.edit", "admin.workspace.staff_limit");
+  const input = z.object({
+    id: z.uuid(),
+    limit: z.union([z.literal(""), z.coerce.number().int().min(1).max(200)]),
+    limitReason: z.string().trim().min(4).max(200),
+  }).safeParse(Object.fromEntries(fd));
+  if (!input.success) return { error: "Enter 1–200 staff (or leave it empty for the standard limit) and a reason." };
+  const { id, limitReason: reason } = input.data;
+  const limit = input.data.limit === "" ? null : input.data.limit;
+  await db.transaction(async (tx) => {
+    await tx.update(businesses).set({ staffLimit: limit }).where(eq(businesses.id, id));
+    await tx.insert(supportNotes).values({ businessId: id, authorId: ctx.user.id, body: `Set the staff limit to ${limit ?? `the standard ${STAFF_LIMIT}`}. ${reason}` });
+    await recordEvent({
+      key: "staff.staff_limit_changed", category: "staff", businessId: id, actor: { type: "staff", id: ctx.user.id },
+      channel: "web", target: { type: "workspace", id }, result: "ok", metadata: { limit },
+    }, tx);
+  });
+  refresh();
+  return { ok: `Staff limit is now ${limit ?? `the standard ${STAFF_LIMIT}`}.` };
 }

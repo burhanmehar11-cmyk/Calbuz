@@ -21,10 +21,10 @@ export function PlanEditor({ id, previous }: { id: string; previous: string }) {
             Free
           </option>
           <option value="starter" disabled={previous === "starter"}>
-            Pro
+            Pro, free for life
           </option>
           <option value="business" disabled={previous === "business"}>
-            Team
+            Team, free for life
           </option>
           <option value="pro_days" disabled={previous === "business"}>
             Pro, free for a set time, then Free
@@ -39,6 +39,11 @@ export function PlanEditor({ id, previous }: { id: string; previous: string }) {
             Returns to Free automatically after this, unless they subscribe and pay. Their billing page shows the end date.
           </span>
         </label>
+      ) : choice === "starter" || choice === "business" ? (
+        <p className="text-sm text-muted" data-testid="lifetime-note">
+          No payment and no end date: the workspace keeps this plan, with every future update, until you change it here. Their
+          billing page says it is free for life.
+        </p>
       ) : null}
       <label className="label">
         Reason for change

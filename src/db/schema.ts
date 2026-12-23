@@ -17,6 +17,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /** Raw bytes (Postgres bytea), read and written as a Buffer. */
@@ -255,8 +256,20 @@ export const businesses = pgTable("businesses", {
   emailReminders: jsonb("email_reminders").$type<EmailReminder[]>().notNull().default([{ minutesBefore: 1440 }]),
   /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
+  /** Another brand of the same owner: its plan follows this main workspace. Null = a main workspace. */
+  brandOf: uuid("brand_of").references((): AnyPgColumn => businesses.id, { onDelete: "cascade" }),
+  /** Most active staff (set by CalBuz staff); null = STAFF_LIMIT. */
+  staffLimit: integer("staff_limit"),
+  /** Pro: client emails come from this address once its domain is verified. */
+  senderEmail: text("sender_email"),
+  senderName: text("sender_name"),
+  /** DNS records the owner adds for the sender's domain (from the mail provider). */
+  senderDns: jsonb("sender_dns").$type<SenderDnsRecord[]>(),
+  senderVerifiedAt: timestamp("sender_verified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export type SenderDnsRecord = { type: "TXT" | "CNAME"; host: string; value: string; purpose: string; ok?: boolean };
 
 // Keep image bytes out of workspace queries. Replacing the logo rotates its public URL.
 export const businessLogos = pgTable("business_logos", {
@@ -366,6 +379,12 @@ export const services = pgTable(
     collective: boolean("collective").notNull().default(false),
     couponCode: text("coupon_code"),
     couponPercent: integer("coupon_percent"),
+    /** Only members (through their member link) can see and book it. */
+    membersOnly: boolean("members_only").notNull().default(false),
+    /** Percent off for members; null = none. */
+    memberDiscountPercent: integer("member_discount_percent"),
+    /** Free bookings each member gets per calendar quarter; null = none. */
+    memberFreePerQuarter: integer("member_free_per_quarter"),
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
     bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
     maxPerDay: integer("max_per_day"),
@@ -504,6 +523,10 @@ export const bookings = pgTable(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     /** Why it was cancelled, if the client said. */
     cancelReason: text("cancel_reason"),
+    /** Booked through this member's link. */
+    memberId: uuid("member_id").references((): AnyPgColumn => members.id, { onDelete: "set null" }),
+    /** The member perk applied: "free" (counts towards the quarter) or "discount". */
+    memberPerk: text("member_perk").$type<"free" | "discount">(),
   },
   (t) => [
     index("bookings_business_start_idx").on(t.businessId, t.startAt),
@@ -513,6 +536,28 @@ export const bookings = pgTable(
     uniqueIndex("bookings_business_code_idx").on(t.businessId, t.code),
   ],
 );
+
+/** People with a membership elsewhere (e.g. a paid community), added by the owner or through the API. */
+export const members = pgTable(
+  "members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    /** The member's ID in the owner's own system. */
+    externalId: text("external_id"),
+    active: boolean("active").notNull().default(true),
+    /** Secret part of the member's personal booking link. */
+    linkToken: text("link_token").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("members_business_email_idx").on(t.businessId, t.email), index("members_external_idx").on(t.businessId, t.externalId)],
+);
+export type Member = typeof members.$inferSelect;
 
 /** A link that books one service once, then stops working. Works for hidden services too. */
 export const singleUseLinks = pgTable(

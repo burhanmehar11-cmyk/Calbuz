@@ -103,7 +103,10 @@ function webhook(event, secret = SECRET) {
   await a.getByRole("button", { name: /^Log in/ }).click();
   await a.waitForURL("**/app/settings/billing?plan=team&interval=year", { timeout: 15000 }).catch(() => {});
   check(new URL(a.url()).pathname === "/app/settings/billing", "after logging in: back on Plan & billing");
-  check(await seen(a.getByRole("button", { name: "Yearly (2 months free)", pressed: true })), "the chosen billing period is selected");
+  // The demo workspace has a plan given by CalBuz (no subscription): no checkout is offered then.
+  const [demo] = await sql`select b.plan, b.paddle_subscription_id from businesses b join users u on u.id = b.owner_id where u.email = 'demo@calbuz.com' order by b.created_at limit 1`;
+  if (demo.plan !== "free" && !demo.paddle_subscription_id) check(await seen(a.getByTestId("plan-for-life")), "a plan given by CalBuz shows as free for life, with no checkout");
+  else check(await seen(a.getByRole("button", { name: "Yearly (2 months free)", pressed: true })), "the chosen billing period is selected");
   await anon.close();
 
   /* ---------- Sessions last until logout ---------- */

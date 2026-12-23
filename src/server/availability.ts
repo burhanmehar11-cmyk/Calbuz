@@ -1,4 +1,4 @@
-import { enabledConnections, hasTeam, STAFF_LIMIT } from "@/lib/access";
+import { enabledConnections, hasTeam, staffLimit } from "@/lib/access";
 import "server-only";
 import { and, asc, count, eq, gte, lt, ne } from "drizzle-orm";
 import type { DbLike as Db } from "@/db/create";
@@ -44,7 +44,7 @@ export async function staffForService(db: Db, business: Business, serviceId: str
   const businessId = business.id;
   const all = await db.query.staff.findMany({
     where: and(eq(staff.businessId, businessId), eq(staff.active, true)),
-    orderBy: [asc(staff.sortOrder), asc(staff.name), asc(staff.id)], limit: STAFF_LIMIT,
+    orderBy: [asc(staff.sortOrder), asc(staff.name), asc(staff.id)], limit: staffLimit(business),
   });
   if (all.length === 0) return [];
   const links = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, serviceId));

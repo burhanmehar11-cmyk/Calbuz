@@ -20,6 +20,9 @@ export interface ServiceFormValues {
   collective: boolean;
   couponCode: string;
   couponPercent: string;
+  membersOnly: boolean;
+  memberDiscountPercent: string;
+  memberFreePerQuarter: string;
   durationMinutes: number;
   price: string;
   deposit: string;
@@ -195,6 +198,19 @@ export function ServiceForm({
             <label className="label">Code<input className="field" name="couponCode" maxLength={30} defaultValue={initial.couponCode} placeholder="WELCOME" /></label>
             <label className="label">Percent off<input className="field" name="couponPercent" type="number" min={1} max={99} defaultValue={initial.couponPercent} placeholder="15" /></label>
           </div>
+        </details>}
+        {pro && kind !== "package" && <details open={initial.membersOnly || !!initial.memberDiscountPercent || !!initial.memberFreePerQuarter} data-testid="member-perks">
+          <summary className="cursor-pointer font-semibold">Member perks</summary>
+          <p className="hint">For people on your Members list. They get these when they book from their personal member link.</p>
+          <label className="mt-3 flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 accent-brand" name="membersOnly" defaultChecked={initial.membersOnly} />
+            <span><strong>Members only</strong><span className="block text-sm text-muted">Hidden from your public page. Only members can see and book it.</span></span>
+          </label>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <label className="label">Free bookings per member each quarter<input className="field" name="memberFreePerQuarter" type="number" min={0} max={50} defaultValue={initial.memberFreePerQuarter} placeholder="0" /></label>
+            <label className="label">Member discount (% off)<input className="field" name="memberDiscountPercent" type="number" min={0} max={100} defaultValue={initial.memberDiscountPercent} placeholder="0" /></label>
+          </div>
+          <p className="hint">Free bookings are used first, then the discount. Quarters are January–March, April–June, July–September and October–December.</p>
         </details>}
         {kind === "group" ? (
           <div>

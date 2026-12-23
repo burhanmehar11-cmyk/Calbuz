@@ -5,7 +5,7 @@ import { businesses, bookings, services } from "@/db/schema";
 import { sha256 } from "@/lib/password";
 import { hasPro } from "@/lib/access";
 
-// Both API transports recheck the same revocable, read-only key on every request.
+// The REST API and MCP recheck the same revocable key on every request. MCP only reads; REST can also manage members.
 export async function bookingsAccount(request: Request) {
   const key = request.headers.get("authorization")?.match(/^Bearer (cb_[\w-]{32,64})$/)?.[1];
   if (!key) return null;
