@@ -9,6 +9,8 @@ export type Feature = {
   name: string;
   /** Page title and h1, with the words people search for. */
   title: string;
+  /** Shorter title for search results, when `title` is over 60 characters. */
+  seoTitle?: string;
   description: string;
   plan: FeaturePlan;
   /** Extra plan note, such as a Team-only part. */
@@ -82,6 +84,7 @@ export const features: Feature[] = [
   },
   {
     slug: "membership-booking",
+    seoTitle: "Membership booking with member perks",
     name: "Members and member perks",
     title: "Membership booking with member links, discounts and free sessions",
     description: "Give members their own booking link with members-only services, a member discount or free sessions every quarter. Keep members in sync with your membership system through the CalBuz Members API.",
@@ -197,6 +200,7 @@ export const features: Feature[] = [
   },
   {
     slug: "slack-teams-google-chat",
+    seoTitle: "Booking notifications in Slack, Teams and Google Chat",
     brands: ["slack", "microsoft-teams", "google-chat"],
     name: "Slack, Teams and Google Chat",
     title: "Booking notifications in Slack, Microsoft Teams and Google Chat",
@@ -222,6 +226,7 @@ export const features: Feature[] = [
   },
   {
     slug: "hubspot-integration",
+    seoTitle: "HubSpot scheduling integration for bookings",
     brands: ["hubspot"],
     name: "HubSpot",
     title: "HubSpot scheduling integration: contacts and meetings from every booking",
@@ -247,6 +252,7 @@ export const features: Feature[] = [
   },
   {
     slug: "mailchimp-integration",
+    seoTitle: "Mailchimp integration for booking pages",
     brands: ["mailchimp"],
     name: "Mailchimp",
     title: "Mailchimp integration: add clients to your audience when they book",
@@ -272,6 +278,7 @@ export const features: Feature[] = [
   },
   {
     slug: "meta-pixel",
+    seoTitle: "Meta Pixel tracking for booking pages",
     brands: ["meta"],
     name: "Meta Pixel",
     title: "Meta Pixel for booking pages: track Facebook and Instagram ad bookings",

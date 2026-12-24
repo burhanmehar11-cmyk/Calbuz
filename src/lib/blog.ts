@@ -17,6 +17,8 @@ export type Post = {
   category: keyof typeof categories;
   topics: (keyof typeof topics)[];
   title: string;
+  /** Shorter title for search results, when `title` is over 60 characters. */
+  seoTitle?: string;
   description: string;
   date: string;
   lead: string;
@@ -32,6 +34,7 @@ export type Post = {
 export const posts: Post[] = [
   {
     slug: "membership-booking-perks",
+    seoTitle: "Membership booking: member links, perks and free sessions",
     title: "Membership booking: member links, free sessions each quarter and member discounts",
     description: "How to run membership perks through your booking page: a personal booking link for each member, members-only services, free sessions each quarter and member pricing, kept in sync with your membership system.",
     category: "scheduling",
@@ -83,6 +86,7 @@ export const posts: Post[] = [
   },
   {
     slug: "send-booking-emails-from-your-own-domain",
+    seoTitle: "Send booking emails from your own email domain",
     title: "Send booking confirmations and reminders from your own email domain",
     description: "Why booking emails from your own address get trusted and answered, which DNS records make them deliver, and how to set up your own sender for appointment confirmations and reminders.",
     category: "client-communication",
@@ -127,6 +131,7 @@ export const posts: Post[] = [
   },
   {
     slug: "run-multiple-brands-one-booking-account",
+    seoTitle: "Manage several brands from one booking account",
     title: "Running more than one business? Manage several brands from one booking account",
     description: "How to run several brands, like a salon and an academy or a clinic and a wellness line, each with its own booking page, services and clients, from one login.",
     category: "scheduling",
@@ -169,6 +174,7 @@ export const posts: Post[] = [
   },
   {
     slug: "buffer-time-between-appointments",
+    seoTitle: "Buffer time between appointments: how much to add",
     title: "Buffer time between appointments: how much to add and how it works",
     description: "How much buffer time to leave between appointments for cleanup, notes or travel, how gaps before and after a booking add up, and how to set them per service without losing bookable time.",
     category: "scheduling",
@@ -359,6 +365,7 @@ export const posts: Post[] = [
   },
   {
     slug: "booking-limits-notice-window",
+    seoTitle: "Minimum notice, booking windows and daily limits",
     title: "Minimum notice, booking windows and daily limits: protect your schedule",
     description: "How much notice to ask for, how far ahead clients should book, and when to cap bookings per day or week. Practical settings for salons, clinics, coaches and tutors.",
     category: "scheduling",
@@ -439,6 +446,7 @@ export const posts: Post[] = [
   },
   {
     slug: "appointment-cancellation-policy",
+    seoTitle: "Appointment cancellation policy templates",
     title: "Appointment cancellation policy: templates for salons, clinics and coaches",
     description: "How to write a fair appointment cancellation policy, how much notice to ask for, and copy-ready templates for salons, clinics, tutors and coaches. Plus how to enforce it online.",
     category: "client-communication",
@@ -484,6 +492,7 @@ export const posts: Post[] = [
   },
   {
     slug: "appointment-deposits",
+    seoTitle: "How to take deposits for appointments",
     title: "How to take deposits for appointments (and when to ask for one)",
     description: "When to charge a booking deposit, how much to ask for, and how to collect it with bank transfer, PayPal, Stripe payment links or local wallets. A practical guide for service businesses.",
     category: "scheduling",
@@ -529,6 +538,7 @@ export const posts: Post[] = [
   },
   {
     slug: "scheduling-across-time-zones",
+    seoTitle: "Scheduling appointments across time zones",
     title: "How to schedule appointments across time zones without mistakes",
     description: "Avoid missed calls with international clients: show times in each client’s time zone, handle daylight saving changes and send calendar invites that convert automatically.",
     category: "scheduling",
@@ -572,6 +582,7 @@ export const posts: Post[] = [
   },
   {
     slug: "clinic-queue-management",
+    seoTitle: "Clinic queue management for shorter waits",
     title: "Clinic queue management: shorter waits and a calmer waiting room",
     description: "How a live patient queue works for clinics: ticket numbers, walk-ins alongside appointments, live wait estimates and WhatsApp alerts when it’s nearly a patient’s turn.",
     category: "scheduling",
@@ -653,6 +664,7 @@ export const posts: Post[] = [
   },
   {
     slug: "round-robin-scheduling",
+    seoTitle: "Round robin scheduling: share bookings fairly",
     title: "Round robin scheduling: share new bookings fairly across your team",
     description: "What round robin scheduling is, when to use it instead of letting clients pick a person, and how to set it up for salons, clinics and sales teams.",
     category: "scheduling",
@@ -691,6 +703,7 @@ export const posts: Post[] = [
   },
   {
     slug: "whatsapp-appointment-reminders",
+    seoTitle: "WhatsApp appointment reminders without SMS fees",
     title: "WhatsApp appointment reminders: cut no-shows without SMS fees",
     description: "Send appointment reminders on WhatsApp in your client’s language: one tap from your own phone for free, or automatically the day before on Pro. Templates, timing and opt-out explained.",
     category: "client-communication",
@@ -791,6 +804,7 @@ export const posts: Post[] = [
   },
   {
     slug: "booking-page-templates",
+    seoTitle: "Booking page templates that match your brand",
     title: "Booking page templates: design a booking page that matches your brand",
     description: "Choose a booking page template, then set your colour, font, corners, layout and cover. See which template suits a salon, clinic, consultant or studio.",
     category: "scheduling",
@@ -969,6 +983,7 @@ export const posts: Post[] = [
   },
   {
     slug: "calendly-vs-calbuz",
+    seoTitle: "Calendly vs. CalBuz: which scheduling app fits you?",
     title: "Calendly vs. CalBuz: Which scheduling app fits your business?",
     description: "Compare free plans, calendar sync, payments and team pricing for a solo consultant, a sales team and a busy studio.",
     category: "compare-calbuz",

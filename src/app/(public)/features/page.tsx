@@ -8,7 +8,11 @@ import { pageMetadata, siteUrl } from "@/lib/seo";
 const description =
   "New in CalBuz: WhatsApp appointment reminders, routing forms, booking page templates, Slack, Microsoft Teams and Google Chat notifications, HubSpot and Mailchimp integrations, and the Meta Pixel. See what each plan includes.";
 
-export const metadata = pageMetadata("/features", "Scheduling features: WhatsApp reminders, routing forms, templates and integrations", description);
+export const metadata = pageMetadata(
+  "/features",
+  "Scheduling features: reminders, routing forms and more",
+  "CalBuz features: WhatsApp reminders, routing forms, booking page templates, member perks, several brands and integrations, with the plan each is on.",
+);
 
 export default function FeaturesPage() {
   return (

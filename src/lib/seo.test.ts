@@ -6,6 +6,8 @@ import guideSitemap from "@/app/(public)/help/sitemap";
 import blogSitemap from "@/app/(public)/blog/sitemap";
 import { collections, posts, postsFor } from "./blog";
 import { guides } from "./guides";
+import { features } from "./features";
+import { solutions } from "./solutions";
 import { isValidBusinessSlug } from "./slug";
 import { pageMetadata, siteUrl } from "./seo";
 
@@ -48,6 +50,12 @@ describe("public search pages", () => {
         expect(other).not.toBe(slug);
         expect(urls).toContain(siteUrl(`/help/${other}`));
       }
+    }
+  });
+
+  it("keeps search titles short enough to show in full", () => {
+    for (const page of [...posts, ...features, ...solutions, ...guides] as { slug: string; title: string; seoTitle?: string }[]) {
+      expect(`${page.slug}: ${(page.seoTitle ?? page.title).length}`).toMatch(/: ([0-5]?\d|60)$/);
     }
   });
 });

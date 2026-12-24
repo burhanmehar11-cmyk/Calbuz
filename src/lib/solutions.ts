@@ -7,6 +7,8 @@ export type Solution = {
   name: string;
   /** Page title and h1, with the words people search for. */
   title: string;
+  /** Shorter title for search results, when `title` is over 60 characters. */
+  seoTitle?: string;
   description: string;
   intro: string;
   /** What the trade needs, and how CalBuz does it, with the plan it's on. */
@@ -108,6 +110,7 @@ export const solutions: Solution[] = [
   },
   {
     slug: "fitness-studios",
+    seoTitle: "Class booking software for fitness studios",
     name: "Fitness studios",
     title: "Class booking software for fitness studios and personal trainers",
     description:

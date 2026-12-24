@@ -7,9 +7,9 @@ import { paypalMissingSetup } from "@/server/payments";
 import { stripeMissingSetup } from "@/server/payments/stripe";
 
 const description =
-  "Every CalBuz integration and the plan that includes it: Google Calendar, Outlook, Google Meet, Microsoft Teams, Zoom, WhatsApp, Slack, HubSpot, Mailchimp, Zapier, Make, n8n, Google Analytics, Meta Pixel, ChatGPT and Claude.";
+  "CalBuz integrations and their plans: Google Calendar, Outlook, Meet, Teams, Zoom, WhatsApp, Slack, HubSpot, Mailchimp, Zapier, Make, n8n, ChatGPT and Claude.";
 
-export const metadata = pageMetadata("/integrations", "CalBuz integrations: calendars, video, messaging, CRM and automation", description);
+export const metadata = pageMetadata("/integrations", "Integrations: calendars, video, CRM and automation", description);
 
 type Item = { name: string; brands?: Brand[]; plan: string; what: string; href?: string; soon?: boolean };
 

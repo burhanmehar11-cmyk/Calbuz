@@ -19,7 +19,7 @@ async function getFeature(params: PageProps<"/features/[slug]">["params"]) {
 
 export async function generateMetadata({ params }: PageProps<"/features/[slug]">) {
   const f = await getFeature(params);
-  const base = pageMetadata(`/features/${f.slug}`, f.title, f.description);
+  const base = pageMetadata(`/features/${f.slug}`, f.seoTitle ?? f.title, f.description);
   const images = [siteUrl(f.image)];
   return { ...base, openGraph: { ...base.openGraph, images }, twitter: { ...base.twitter, images } };
 }

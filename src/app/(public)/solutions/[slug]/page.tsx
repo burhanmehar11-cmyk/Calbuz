@@ -16,7 +16,7 @@ async function getSolution(params: PageProps<"/solutions/[slug]">["params"]) {
 
 export async function generateMetadata({ params }: PageProps<"/solutions/[slug]">) {
   const s = await getSolution(params);
-  return pageMetadata(`/solutions/${s.slug}`, s.title, s.description);
+  return pageMetadata(`/solutions/${s.slug}`, s.seoTitle ?? s.title, s.description);
 }
 
 const planLabel = (p: string) => (p === "Free" ? "Free" : p === "Pro" ? "Pro" : "Team");

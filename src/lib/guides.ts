@@ -89,7 +89,7 @@ export const guides: Guide[] = [
   {
     slug: "calendly-alternative",
     category: "Compare tools",
-    title: "A Calendly alternative with unlimited booking types on Free",
+    title: "A Calendly alternative with unlimited free booking types",
     description: "Compare CalBuz and Calendly for a solo practice with multiple appointment types, WhatsApp reminders and calendar sync. Plan a safe switch.",
     intro: "A consultant offering a discovery call, a strategy session and a client review needs three ways to book. Start your comparison by asking which of those appointments need to be live at the same time.",
     sections: [

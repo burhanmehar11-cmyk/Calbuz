@@ -1,3 +1,4 @@
+import { JsonLd } from "@/components/landing/json-ld";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { pageMetadata, siteUrl } from "@/lib/seo";
@@ -5,7 +6,11 @@ import { pageMetadata, siteUrl } from "@/lib/seo";
 const description =
   "CalBuz API documentation: authentication, the Bookings API, the Members API, signed booking webhooks for Zapier, Make, n8n and Pipedream, and the MCP server for ChatGPT and Claude.";
 
-export const metadata = pageMetadata("/developers", "CalBuz API documentation: bookings, members, webhooks and MCP", description);
+export const metadata = pageMetadata(
+  "/developers",
+  "API documentation: bookings, members and webhooks",
+  "CalBuz API docs: API keys, the Bookings and Members APIs, signed booking webhooks for Zapier, Make and n8n, and the MCP server for ChatGPT and Claude.",
+);
 
 const Code = ({ children }: { children: string }) => (
   <pre className="overflow-x-auto rounded-xl bg-ink p-4 text-[13px] leading-relaxed text-white"><code>{children}</code></pre>
@@ -36,6 +41,11 @@ export default function DevelopersPage() {
   const api = siteUrl("/api/v1");
   return (
     <div className="mx-auto max-w-3xl px-5 pb-16" data-testid="developer-docs">
+      <JsonLd data={{
+        "@type": "TechArticle", headline: "CalBuz API documentation", description, url: siteUrl("/developers"),
+        inLanguage: "en", proficiencyLevel: "Beginner",
+        publisher: { "@type": "Organization", name: "CalBuz", url: siteUrl("/") },
+      }} />
       <header className="py-12 lg:py-16">
         <p className="eyebrow text-brand">Developers</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-5xl">CalBuz API documentation</h1>

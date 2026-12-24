@@ -62,7 +62,7 @@ const NEW_ICONS: Record<string, typeof Globe> = {
 
 export const metadata = pageMetadata(
   "/",
-  "CalBuz | Free Online Appointment Booking & Scheduling Software",
+  "CalBuz | Free Appointment Booking & Scheduling Software",
   "CalBuz is free appointment booking software for salons, clinics, coaches and tutors. Get a booking page, WhatsApp and email reminders, calendar sync and deposits.",
 );
 

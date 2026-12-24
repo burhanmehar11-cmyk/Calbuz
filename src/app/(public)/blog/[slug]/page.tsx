@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">) {
     return pageMetadata(`/blog/${slug}`, title, collection[1]);
   }
   const post = getPost(slug);
-  const base = pageMetadata(`/blog/${slug}`, post.title, post.description, true);
+  const base = pageMetadata(`/blog/${slug}`, post.seoTitle ?? post.title, post.description, true);
   const images = [siteUrl(`/blog/${slug}.png`)];
   return {
     ...base,
@@ -61,7 +61,22 @@ function StructuredData({ post }: { post: Post }) {
 export default async function BlogPage({ params }: PageProps<"/blog/[slug]">) {
   const { slug } = await params;
   const collection = getCollection(slug);
-  if (collection) return <Archive title={collection[0]} description={collection[1]} posts={postsFor(slug)} />;
+  if (collection) {
+    const list = postsFor(slug);
+    return (
+      <>
+        <JsonLd data={{
+          "@type": "CollectionPage", name: collection[0], description: collection[1], url: siteUrl(`/blog/${slug}`),
+          isPartOf: { "@id": siteUrl("/#website") },
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: list.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: siteUrl(`/blog/${p.slug}`), name: p.title })),
+          },
+        }} />
+        <Archive title={collection[0]} description={collection[1]} posts={list} />
+      </>
+    );
+  }
 
   const post = getPost(slug);
   const score = (p: Post) => (p.category === post.category ? 3 : 0) + p.topics.filter((tag) => post.topics.includes(tag)).length;

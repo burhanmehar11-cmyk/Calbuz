@@ -1,16 +1,27 @@
 import Link from "next/link";
 import { Pricing } from "@/components/landing/pricing";
 import { features } from "@/lib/features";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/landing/json-ld";
+import { brandGraph } from "@/lib/brand-schema";
+import { pageMetadata, siteUrl } from "@/lib/seo";
 
 export const metadata = pageMetadata(
   "/pricing", "Pricing for Free, Pro and Team",
-  "Compare CalBuz plans for online booking. Start free with unlimited bookings and one-tap WhatsApp reminders. Pro adds automatic WhatsApp reminders, routing forms, premium booking page templates, Slack, HubSpot and Mailchimp. Team adds up to five staff.",
+  "Compare CalBuz plans. Free has unlimited bookings and one-tap WhatsApp reminders. Pro adds automatic reminders and integrations. Team adds staff and brands.",
 );
 
 export default function PricingPage() {
   return (
     <div className="bg-canvas px-5 py-16">
+      <JsonLd data={{
+        "@graph": [
+          ...brandGraph(),
+          {
+            "@type": "WebPage", "@id": siteUrl("/pricing"), url: siteUrl("/pricing"), name: "CalBuz pricing",
+            isPartOf: { "@id": siteUrl("/#website") }, about: { "@id": siteUrl("/#software") },
+          },
+        ],
+      }} />
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto mb-10 max-w-2xl text-center">
           <h1 className="text-5xl font-bold tracking-tight">CalBuz pricing</h1>
