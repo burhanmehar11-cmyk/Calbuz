@@ -198,6 +198,8 @@ const FOOTER = [
     l: [
       ["How CalBuz works", "/help/how-calbuz-works"],
       ["Features", "/features"],
+      ["Integrations", "/integrations"],
+      ["API documentation", "/developers"],
       ["WhatsApp reminders", "/features/whatsapp-reminders"],
       ["Time zones", "#timezones"],
       ["Pricing", "/pricing"],
