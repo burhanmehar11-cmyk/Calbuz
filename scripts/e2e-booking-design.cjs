@@ -100,6 +100,23 @@ const seen = (loc, timeout = 8000) => loc.first().waitFor({ timeout }).then(() =
   await guest.waitForURL(new RegExp(`/${slug}/(cut|colour)$`));
   check((await guest.locator("[data-template]").first().getAttribute("data-template")) === "bold", "the service page keeps the template");
 
+  /* ---------- Midnight stays dark for a visitor in light mode ---------- */
+  await sql`update businesses set booking_design = ${sql.json({ template: "midnight" })} where id = ${biz.id}`;
+  const day = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+  await day.goto(`${BASE}/${slug}`);
+  await day.getByTestId("service-list").waitFor();
+  const corner = (await day.screenshot({ clip: { x: 4, y: 600, width: 2, height: 2 } })).toString("base64");
+  const [r, g, b] = await day.evaluate(async (png) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const c = document.createElement("canvas").getContext("2d");
+    c.drawImage(img, 0, 0);
+    return [...c.getImageData(0, 0, 1, 1).data];
+  }, corner);
+  check(r + g + b < 200, `the Midnight page is dark behind its white text (${r}, ${g}, ${b})`);
+  await day.close();
+
   /* ---------- Team: Studio with the team ---------- */
   await sql`update businesses set plan = 'business' where id = ${biz.id}`;
   await o.goto(BASE + "/app/settings/booking-page");

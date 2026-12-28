@@ -43,7 +43,7 @@ export function Brand({ business, children, conversion }: { business: Business; 
   const pro = hasPro(business);
   const design = resolveDesign(business.bookingDesign, planTier(business));
   return (
-    <div {...skinProps(design, business.brandColor)}>
+    <div {...skinProps(design, business.brandColor)} data-skin-page="">
       <div className="booking-skin-bg" aria-hidden="true" />
       {pro && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} conversion={conversion} /> : null}
       {pro && business.metaPixelId ? <MetaPixel id={business.metaPixelId} conversion={conversion} /> : null}

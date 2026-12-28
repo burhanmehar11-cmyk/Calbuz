@@ -314,8 +314,8 @@ html:not(.dark) [data-template="editorial"]:not(.dark) {
   --color-line: #e5dccb;
   --shadow-soft: none;
 }
-/* Keep overscroll areas dark behind an always-dark page. */
-html:has([data-template="midnight"]) {
+/* An always-dark page, whatever the visitor's theme. On body and not html: a background on html would leave body's light one covering the page's. */
+body:has([data-skin-page][data-template="midnight"]) {
   background: #0e0f17;
 }
 
