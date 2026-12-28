@@ -4,11 +4,13 @@ Owners connect these in **Integrations** (`/app/integrations`):
 
 | Integration | What it does |
 | --- | --- |
-| Google Calendar | Busy times block online booking slots. Each confirmed booking becomes an event. Google Meet services that have no fixed link get a Meet link on the event, and that link goes to the client. |
-| Outlook Calendar (Outlook.com and Microsoft 365) | Busy times block online booking slots. Each confirmed booking becomes an event. |
-| Zoom | A Zoom meeting is created for each booking of a service whose location is **Zoom**. The join link goes in the confirmation email, the calendar invite, the client's booking page and the owner's booking details. |
+| Google Calendar | Busy times block online booking slots. Each confirmed booking, or class, becomes an event. Google Meet services that have no fixed link get a Meet link on the event, and that link goes to the client. |
+| Outlook Calendar (Outlook.com and Microsoft 365) | Busy times block online booking slots. Each confirmed booking, or class, becomes an event. |
+| Zoom | A Zoom meeting is created for each booking, or class, of a service whose location is **Zoom**. The join link goes in the confirmation email, the calendar invite, the client's booking page and the owner's booking details. |
 
 When a booking is cancelled, CalBuz deletes its calendar events and its Zoom meeting.
+
+The people in a **class** (same group service, time and staff member) share one event per calendar and one meeting. So do the people booked from a meeting poll. The first booking makes them, and the next ones join: the event's title says how many are booked ("Yoga (3 booked)") and its text lists them. The title names nobody, because people in a Teams or Meet call may see it. When someone cancels or moves, the event is updated; the last one out removes it and the meeting. The text of an event with a Teams meeting is never changed: Outlook keeps the meeting in it, so that event only links to CalBuz for the list.
 
 Each calendar connection can belong to the **whole business** or to **one team member**. A business-wide calendar blocks every slot. A team member's calendar blocks only that person's slots and gets only their bookings. A connection has two switches: "Busy times block booking slots" and "Add confirmed bookings to this calendar".
 
@@ -16,7 +18,7 @@ Desk and phone bookings ignore calendar busy times on purpose: the desk can alwa
 
 ## How it behaves
 
-- **Busy times** are read when the booking page asks for slots. Results are cached for one minute per calendar. If a calendar can't be read, bookings stay open and the error shows on its connection.
+- **Busy times** leave out the events CalBuz added, because those bookings count already. Without that a class would close after its first booking, and a business-wide calendar would block everyone whenever one person is booked. They are read when the booking page asks for slots. Results are cached for one minute per calendar. If a calendar can't be read, bookings stay open and the error shows on its connection.
 - **Events and meetings** are created right after a booking is confirmed (online, approved, walk-in or phone), before the confirmation email is sent, so the email carries the meeting link. Whatever fails is retried by the reminders job (`/api/cron/reminders`, which already runs every 10–15 minutes). Nothing is created twice.
 - **Tokens** are sealed with AES-256-GCM using `INTEGRATIONS_KEY` before they are stored. Tokens are refreshed automatically. If a provider revokes access, the connection shows **Reconnect**.
 - Everything is logged in the activity log under `integration.*`: connected, disconnected, booking synced, event failed, meeting failed, broken.

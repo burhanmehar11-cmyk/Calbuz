@@ -1,7 +1,8 @@
 import { enabledConnections } from "@/lib/access";
 import "server-only";
-import { and, eq, gt, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import type { Tx } from "@/db/create";
 import {
   bookingCalendarEvents,
   bookingHosts,
@@ -11,12 +12,12 @@ import {
   integrationConnections,
   services,
   staff,
-  type IntegrationConnection, type Business,
+  type IntegrationConnection, type Business, type Service,
 } from "@/db/schema";
-import type { BusyBlock } from "@/lib/availability";
+import { cutOut, type BusyBlock } from "@/lib/availability";
 import { recordEventSafe } from "../activity";
 import { appUrl } from "../messages";
-import { busyTimes, createCalendarEvent, createZoomMeeting, deleteCalendarEvent, deleteZoomMeeting } from "./apis";
+import { busyTimes, createCalendarEvent, createZoomMeeting, deleteCalendarEvent, deleteZoomMeeting, updateCalendarEvent } from "./apis";
 import { IntegrationError } from "./oauth";
 
 const CALENDARS = ["google_calendar", "outlook_calendar"] as const;
@@ -30,6 +31,9 @@ const busyCache = new Map<string, { at: number; blocks: { start: Date; end: Date
  * Busy times from the business's connected calendars between two instants.
  * Cached a minute per calendar and range. A calendar that can't be read is
  * skipped (bookings stay open) and its error shows in Integrations.
+ *
+ * Events that CalBuz added are left out, because their bookings count already. If they counted again as busy time, a
+ * class would close after its first booking, and in a whole business's calendar one booking would block everyone.
  */
 export async function externalBusy(business: Business, from: Date, to: Date): Promise<BusyBlock[]> {
   const conns = await db
@@ -41,27 +45,38 @@ export async function externalBusy(business: Business, from: Date, to: Date): Pr
         inArray(integrationConnections.provider, [...CALENDARS]),
       ),
     );
-  const out: BusyBlock[] = [];
-  await Promise.all(
-    enabledConnections(business, conns)
-      .filter((c) => c.status === "active" && c.settings.checkConflicts !== false)
-      .map(async (c) => {
-        const key = `${c.id}:${from.toISOString()}:${to.toISOString()}`;
-        let hit = busyCache.get(key);
-        if (!hit || Date.now() - hit.at > BUSY_CACHE_MS) {
-          try {
-            hit = { at: Date.now(), blocks: await busyTimes(c, from, to) };
-            busyCache.set(key, hit);
-            if (busyCache.size > 500) busyCache.delete(busyCache.keys().next().value!);
-          } catch (err) {
-            await noteError(c, err);
-            return;
-          }
-        }
-        for (const b of hit.blocks) out.push({ staffId: c.staffId, allResources: c.staffId === null, start: b.start, end: b.end });
-      }),
+  const read = enabledConnections(business, conns).filter((c) => c.status === "active" && c.settings.checkConflicts !== false);
+  if (!read.length) return [];
+  const blocks = await Promise.all(read.map((c) => cachedBusy(c, from, to)));
+  // Read after the calendars, so that an event added just now is found too.
+  const ours = await db
+    .select({ connectionId: bookingCalendarEvents.connectionId, start: bookings.startAt, end: bookings.endAt })
+    .from(bookingCalendarEvents)
+    .innerJoin(bookings, eq(bookings.id, bookingCalendarEvents.bookingId))
+    .where(and(eq(bookings.businessId, business.id), lt(bookings.startAt, to), gt(bookings.endAt, from)));
+  return read.flatMap((c, i) =>
+    cutOut(blocks[i], ours.filter((o) => o.connectionId === c.id)).map((b) => ({
+      staffId: c.staffId,
+      allResources: c.staffId === null,
+      start: b.start,
+      end: b.end,
+    })),
   );
-  return out;
+}
+
+async function cachedBusy(c: IntegrationConnection, from: Date, to: Date): Promise<{ start: Date; end: Date }[]> {
+  const key = `${c.id}:${from.toISOString()}:${to.toISOString()}`;
+  const hit = busyCache.get(key);
+  if (hit && Date.now() - hit.at <= BUSY_CACHE_MS) return hit.blocks;
+  try {
+    const blocks = await busyTimes(c, from, to);
+    busyCache.set(key, { at: Date.now(), blocks });
+    if (busyCache.size > 500) busyCache.delete(busyCache.keys().next().value!);
+    return blocks;
+  } catch (err) {
+    await noteError(c, err);
+    return [];
+  }
 }
 
 async function noteError(c: Pick<IntegrationConnection, "id">, err: unknown) {
@@ -75,12 +90,161 @@ async function noteError(c: Pick<IntegrationConnection, "id">, err: unknown) {
 
 /* ---------- Out to calendars and Zoom ---------- */
 
+type Booking = typeof bookings.$inferSelect;
+
+/**
+ * Some bookings are one event and one meeting together: the seats of a class, and everyone who can make a meeting
+ * poll's time. Finds everyone in it, or is undefined for a booking on its own. Below, both are called a class.
+ */
+function classOf(booking: Booking, service: Service): SQL | undefined {
+  const poll = service.kind !== "group";
+  if (poll && booking.source !== "poll") return undefined;
+  return and(
+    eq(bookings.serviceId, booking.serviceId),
+    eq(bookings.startAt, booking.startAt),
+    booking.staffId ? eq(bookings.staffId, booking.staffId) : isNull(bookings.staffId),
+    poll ? eq(bookings.source, "poll") : undefined,
+    ne(bookings.status, "cancelled"),
+  );
+}
+
+/**
+ * People who join or leave the same class at once take turns, so that only one of them makes or removes its event or
+ * meeting. A step answers "wait" while another booking is still making it, and runs again once that's done. After 20
+ * seconds (`waited`) it has to go ahead: the other one may have stopped halfway.
+ */
+async function takeTurns<T>(serviceId: string, step: (tx: Tx, waited: boolean) => Promise<T | "wait">): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    const got = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`calendar:${serviceId}`}))`);
+      return step(tx, tries > 40);
+    });
+    if (got !== "wait") return got as T;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+const meetingOf = {
+  meetingProvider: bookings.meetingProvider,
+  meetingUrl: bookings.meetingUrl,
+  meetingExternalId: bookings.meetingExternalId,
+};
+
+/**
+ * Gives a booking the meeting that the others in its class already have. If there is none, true means that this
+ * booking is the one to make it in Zoom: it's claimed first, so two runs can't both make one.
+ */
+async function claimMeeting(booking: Booking, others: SQL | undefined, zoom: boolean): Promise<boolean> {
+  return takeTurns<boolean>(booking.serviceId, async (tx, waited) => {
+    const theirs = others
+      ? await tx.select(meetingOf).from(bookings).where(and(others, isNotNull(bookings.meetingProvider))).orderBy(asc(bookings.createdAt))
+      : [];
+    const made = theirs.find((m) => m.meetingUrl);
+    if (!made && theirs.length && !waited) return "wait";
+    if (!made && !zoom) return false;
+    const [mine] = await tx
+      .update(bookings)
+      .set(made ?? { meetingProvider: "zoom", meetingExternalId: "pending" })
+      .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)))
+      .returning({ id: bookings.id });
+    return !made && !!mine;
+  });
+}
+
+/**
+ * Claims a booking's event in one calendar. `joins` is the event that the others in its class already have there; the
+ * booking gets their meeting too, if it needs one. Without it, this booking makes the event. Null when it has an event
+ * already, or another run is making it.
+ */
+async function claimEvent(booking: Booking, connectionId: string, others: SQL | undefined, withMeet: boolean) {
+  return takeTurns<{ id: string; joins?: string; meetingUrl?: string | null } | null>(booking.serviceId, async (tx, waited) => {
+    const theirs = others
+      ? await tx
+          .select({ externalId: bookingCalendarEvents.externalId, ...meetingOf })
+          .from(bookingCalendarEvents)
+          .innerJoin(bookings, eq(bookings.id, bookingCalendarEvents.bookingId))
+          .where(and(others, eq(bookingCalendarEvents.connectionId, connectionId)))
+          .orderBy(asc(bookings.createdAt))
+      : [];
+    const made = theirs.find((e) => e.externalId !== "pending" && (e.meetingUrl || !withMeet));
+    if (!made && !waited && theirs.some((e) => e.externalId === "pending")) return "wait";
+    const [mine] = await tx
+      .insert(bookingCalendarEvents)
+      .values({ bookingId: booking.id, connectionId, externalId: made?.externalId ?? "pending" })
+      .onConflictDoNothing()
+      .returning({ id: bookingCalendarEvents.id });
+    if (!mine) return null;
+    if (made && withMeet) {
+      const { meetingProvider, meetingUrl, meetingExternalId } = made;
+      await tx
+        .update(bookings)
+        .set({ meetingProvider, meetingUrl, meetingExternalId })
+        .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)));
+    }
+    return { id: mine.id, joins: made?.externalId, meetingUrl: made?.meetingUrl };
+  });
+}
+
+const openInCalbuz = () => `Open in CalBuz: ${appUrl("/app/bookings")}`;
+
+/**
+ * What a class's event says. Its title can be the name of the meeting, which everyone in it sees, so it names no one.
+ * The text is only for the owner. Calendars take about 8,000 characters.
+ */
+async function classEvent(everyone: SQL, service: string, host: string | null | undefined) {
+  const people = await db
+    .select({ name: clients.name, phone: clients.phone, email: clients.email, code: bookings.code })
+    .from(bookings)
+    .innerJoin(clients, eq(clients.id, bookings.clientId))
+    .where(and(everyone, ne(bookings.status, "pending_approval")))
+    .orderBy(asc(bookings.createdAt));
+  const lines = people.map((p) => `- ${[p.name, p.phone, p.email, `booking #${p.code}`].filter(Boolean).join(", ")}`);
+  let shown = 0;
+  for (let size = 0; shown < lines.length && size + lines[shown].length < 7000; shown++) size += lines[shown].length + 1;
+  return {
+    title: `${service} (${people.length} booked)`,
+    description: [
+      ...lines.slice(0, shown),
+      shown < lines.length ? `and ${lines.length - shown} more in CalBuz` : null,
+      host ? `With: ${host}` : null,
+      openInCalbuz(),
+    ].filter(Boolean).join("\n"),
+  };
+}
+
+/** Writes who's coming into a class's event. Looks again afterwards, in case someone joined or left meanwhile. */
+async function updateClassEvent(conn: IntegrationConnection, externalId: string): Promise<void> {
+  const holdsTeamsMeeting = await db.$count(
+    bookings,
+    and(eq(bookings.businessId, conn.businessId), eq(bookings.meetingProvider, "teams"), eq(bookings.meetingExternalId, externalId)),
+  );
+  let written = "";
+  for (let tries = 0; tries < 5; tries++) {
+    const [one] = await db
+      .select({ booking: bookings, service: services, host: staff.name })
+      .from(bookingCalendarEvents)
+      .innerJoin(bookings, eq(bookings.id, bookingCalendarEvents.bookingId))
+      .innerJoin(services, eq(services.id, bookings.serviceId))
+      .leftJoin(staff, eq(staff.id, bookings.staffId))
+      .where(and(eq(bookingCalendarEvents.connectionId, conn.id), eq(bookingCalendarEvents.externalId, externalId)))
+      .limit(1);
+    const everyone = one && classOf(one.booking, one.service);
+    if (!everyone) return;
+    const { title, description } = await classEvent(everyone, one.service.name, one.host);
+    const text = holdsTeamsMeeting ? { title } : { title, description };
+    if (JSON.stringify(text) === written) return;
+    await updateCalendarEvent(conn, externalId, text);
+    written = JSON.stringify(text);
+  }
+}
+
 /**
  * For a confirmed booking: the Zoom meeting (Zoom services), and an event in
- * each connected calendar that covers this person (with a Meet link for
- * Google Meet services that have no fixed link). Safe to call again: each
- * step is claimed first and skipped once done. Marks the booking synced
- * when nothing is left to do; the reminders job retries the rest.
+ * each connected calendar that covers this person (with a Meet or Teams link
+ * for services that have no fixed link). The seats of a class share one event
+ * per calendar and one meeting. Safe to call again: each step is claimed first
+ * and skipped once done. Marks the booking synced when nothing is left to do;
+ * the reminders job retries the rest.
  */
 export async function syncBooking(bookingId: string, now = new Date()): Promise<void> {
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
@@ -93,18 +257,8 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
     booking.staffId ? db.query.staff.findFirst({ where: eq(staff.id, booking.staffId) }) : Promise.resolve(undefined),
   ]);
   if (!business || business.suspendedAt || !service || !client) return;
-  // Meeting poll: everyone booked at the chosen time shares one video meeting.
-  if (booking.source === "poll" && !booking.meetingProvider) {
-    const sibling = await pollSibling(booking);
-    if (sibling) {
-      await db
-        .update(bookings)
-        .set({ meetingProvider: sibling.meetingProvider, meetingUrl: sibling.meetingUrl, meetingExternalId: null })
-        .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)));
-      booking.meetingProvider = sibling.meetingProvider;
-      booking.meetingUrl = sibling.meetingUrl;
-    }
-  }
+  const everyone = classOf(booking, service);
+  const others = everyone && and(everyone, ne(bookings.id, booking.id));
   // A collective booking goes on every host's calendar.
   const hostIds = new Set<string | null>([
     booking.staffId,
@@ -113,27 +267,22 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
   const accounts = await db
     .select()
     .from(integrationConnections)
-    .where(eq(integrationConnections.businessId, business.id));
+    .where(eq(integrationConnections.businessId, business.id))
+    .orderBy(asc(integrationConnections.createdAt));
   const conns = enabledConnections(business, accounts).filter((c) => c.status === "active");
   let failed = false;
-  let meetingUrl = booking.meetingUrl;
 
-  // Zoom meeting: claim the slot first so two runs can't both make one.
-  const zoom = conns.find((c) => c.provider === "zoom");
-  if (service.locationKind === "zoom" && zoom && !booking.meetingProvider) {
-    const [claimed] = await db
-      .update(bookings)
-      .set({ meetingProvider: "zoom", meetingExternalId: "pending" })
-      .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)))
-      .returning({ id: bookings.id });
-    if (claimed) {
+  // The meeting others in the class already have, or a new one in Zoom.
+  const zoom = service.locationKind === "zoom" ? conns.find((c) => c.provider === "zoom") : undefined;
+  if (!booking.meetingProvider && (others || zoom)) {
+    if ((await claimMeeting(booking, others, !!zoom)) && zoom) {
       try {
         const m = await createZoomMeeting(zoom, {
-          topic: `${service.name}: ${client.name} with ${person?.name ?? business.name}`,
+          // Everyone in the meeting sees its name.
+          topic: `${everyone ? service.name : `${service.name}: ${client.name}`} with ${person?.name ?? business.name}`,
           start: booking.startAt,
           minutes: service.durationMinutes,
         });
-        meetingUrl = m.joinUrl;
         await db.update(bookings).set({ meetingUrl: m.joinUrl, meetingExternalId: m.id }).where(eq(bookings.id, booking.id));
         await used(zoom);
       } catch (err) {
@@ -144,57 +293,68 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
       }
     }
   }
+  const [meeting] = await db.select(meetingOf).from(bookings).where(eq(bookings.id, booking.id));
+  let meetingUrl = meeting?.meetingUrl ?? null;
 
   // Calendar events for whoever's calendar covers this booking.
   // Meet links come with a Google Calendar event, Teams links with an Outlook one.
-  const meetKind = service.locationKind === "google_meet" || service.locationKind === "teams" ? service.locationKind : null;
-  const meetCalendar = meetKind === "teams" ? "outlook_calendar" : "google_calendar";
-  const wantMeet = !!meetKind && !service.locationDetail && !booking.meetingProvider;
   const calendars = conns.filter(
     (c) =>
       (CALENDARS as readonly string[]).includes(c.provider) &&
       c.settings.addEvents !== false &&
       (c.staffId === null || hostIds.has(c.staffId)),
   );
-  let meetAsked = false;
-  for (const c of calendars) {
-    const [claimed] = await db
-      .insert(bookingCalendarEvents)
-      .values({ bookingId: booking.id, connectionId: c.id, externalId: "pending" })
-      .onConflictDoNothing()
-      .returning({ id: bookingCalendarEvents.id });
-    if (!claimed) continue; // done already, or another run has it
-    const withMeet = wantMeet && !meetAsked && c.provider === meetCalendar;
-    if (withMeet) meetAsked = true;
+  const meetKind = service.locationKind === "google_meet" || service.locationKind === "teams" ? service.locationKind : null;
+  const meetCalendar = meetKind === "teams" ? "outlook_calendar" : "google_calendar";
+  const meetHost =
+    meetKind && !service.locationDetail && !meeting?.meetingProvider ? calendars.find((c) => c.provider === meetCalendar) : undefined;
+  // It goes first, so the link is known when the other calendars get their event.
+  for (const c of meetHost ? [meetHost, ...calendars.filter((c) => c !== meetHost)] : calendars) {
+    const withMeet = c === meetHost;
+    const claim = await claimEvent(booking, c.id, others, withMeet);
+    if (!claim) continue; // done already, or another run has it
     try {
-      const lines = [
-        `Client: ${client.name}`,
-        client.phone ? `Phone: ${client.phone}` : null,
-        client.email ? `Email: ${client.email}` : null,
-        person ? `With: ${person.name}` : null,
-        `Booking #${booking.code}`,
-        `Open in CalBuz: ${appUrl(`/app/bookings`)}`,
-      ];
-      const ev = await createCalendarEvent(c, {
-        title: `${service.name}: ${client.name}`,
-        description: lines.filter(Boolean).join("\n"),
-        start: booking.startAt,
-        end: booking.endAt,
-        location: meetingUrl ?? business.address ?? service.locationDetail,
-        withMeet,
-      });
-      await db.update(bookingCalendarEvents).set({ externalId: ev.id }).where(eq(bookingCalendarEvents.id, claimed.id));
-      if (ev.meetUrl) {
-        meetingUrl = ev.meetUrl;
-        await db
-          .update(bookings)
-          .set({ meetingProvider: meetKind ?? "google_meet", meetingUrl: ev.meetUrl, meetingExternalId: ev.id })
-          .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)));
+      if (claim.joins) {
+        if (withMeet) meetingUrl = claim.meetingUrl ?? null;
+        await updateClassEvent(c, claim.joins);
+      } else {
+        const text = everyone
+          ? await classEvent(everyone, service.name, person?.name)
+          : {
+              title: `${service.name}: ${client.name}`,
+              description: [
+                `Client: ${client.name}`,
+                client.phone ? `Phone: ${client.phone}` : null,
+                client.email ? `Email: ${client.email}` : null,
+                person ? `With: ${person.name}` : null,
+                `Booking #${booking.code}`,
+                openInCalbuz(),
+              ].filter(Boolean).join("\n"),
+            };
+        const ev = await createCalendarEvent(c, {
+          title: text.title,
+          // The text of an event with a Teams meeting can't be changed later, so a class's list would soon be wrong.
+          description: everyone && withMeet && meetKind === "teams" ? openInCalbuz() : text.description,
+          start: booking.startAt,
+          end: booking.endAt,
+          location: meetingUrl ?? business.address ?? service.locationDetail,
+          withMeet,
+        });
+        await db.transaction(async (tx) => {
+          if (ev.meetUrl) {
+            await tx
+              .update(bookings)
+              .set({ meetingProvider: meetKind ?? "google_meet", meetingUrl: ev.meetUrl, meetingExternalId: ev.id })
+              .where(and(eq(bookings.id, booking.id), isNull(bookings.meetingProvider)));
+          }
+          await tx.update(bookingCalendarEvents).set({ externalId: ev.id }).where(eq(bookingCalendarEvents.id, claim.id));
+        });
+        if (ev.meetUrl) meetingUrl = ev.meetUrl;
       }
       await used(c);
     } catch (err) {
       failed = true;
-      await db.delete(bookingCalendarEvents).where(eq(bookingCalendarEvents.id, claimed.id));
+      await db.delete(bookingCalendarEvents).where(eq(bookingCalendarEvents.id, claim.id));
       await noteError(c, err);
       await syncEvent(booking, "integration.event_failed", "failed", err, c.provider);
     }
@@ -202,28 +362,14 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
 
   if (!failed) {
     await db.update(bookings).set({ integrationsSyncedAt: now }).where(eq(bookings.id, booking.id));
-    if (calendars.length || (service.locationKind === "zoom" && zoom)) await syncEvent(booking, "integration.booking_synced", "ok");
+    if (calendars.length || zoom) await syncEvent(booking, "integration.booking_synced", "ok");
   }
 }
 
-/** Another live booking from the same meeting poll that already has the video link. */
-async function pollSibling(booking: typeof bookings.$inferSelect) {
-  return db.query.bookings.findFirst({
-    where: and(
-      eq(bookings.businessId, booking.businessId),
-      eq(bookings.serviceId, booking.serviceId),
-      eq(bookings.startAt, booking.startAt),
-      eq(bookings.source, "poll"),
-      ne(bookings.id, booking.id),
-      ne(bookings.status, "cancelled"),
-      isNotNull(bookings.meetingUrl),
-      isNotNull(bookings.meetingProvider),
-    ),
-    columns: { meetingProvider: true, meetingUrl: true },
-  });
-}
-
-/** After a cancellation: remove its calendar events and Zoom meeting. */
+/**
+ * After a cancellation or a move: takes a booking out of its calendar events and Zoom meeting. They're deleted when
+ * nobody else in the class or poll has them.
+ */
 export async function unsyncBooking(bookingId: string): Promise<void> {
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
   if (!booking) return;
@@ -234,27 +380,34 @@ export async function unsyncBooking(bookingId: string): Promise<void> {
     .where(eq(bookingCalendarEvents.bookingId, booking.id));
   for (const { row, conn } of rows) {
     if (row.externalId === "pending") continue;
+    const others = await takeTurns<number>(booking.serviceId, async (tx) => {
+      await tx.delete(bookingCalendarEvents).where(eq(bookingCalendarEvents.id, row.id));
+      return tx.$count(bookingCalendarEvents, and(eq(bookingCalendarEvents.connectionId, conn.id), eq(bookingCalendarEvents.externalId, row.externalId)));
+    });
     try {
-      await deleteCalendarEvent(conn, row.externalId);
-      await db.delete(bookingCalendarEvents).where(eq(bookingCalendarEvents.id, row.id));
+      if (others) await updateClassEvent(conn, row.externalId);
+      else await deleteCalendarEvent(conn, row.externalId);
     } catch (err) {
       await noteError(conn, err);
+      // The event is still in the calendar. Remembering it keeps the freed time from counting as busy.
+      if (!others && booking.status === "cancelled") await db.insert(bookingCalendarEvents).values(row).onConflictDoNothing();
     }
   }
-  // A poll meeting others still use stays.
-  const shared = booking.source === "poll" && (await pollSibling(booking));
-  if (!shared && booking.meetingProvider === "zoom" && booking.meetingExternalId && booking.meetingExternalId !== "pending") {
-    const zoom = await db.query.integrationConnections.findFirst({
-      where: and(eq(integrationConnections.businessId, booking.businessId), eq(integrationConnections.provider, "zoom")),
-    });
-    if (zoom) {
-      try {
-        await deleteZoomMeeting(zoom, booking.meetingExternalId);
-        await db.update(bookings).set({ meetingUrl: null, meetingExternalId: null }).where(eq(bookings.id, booking.id));
-      } catch (err) {
-        await noteError(zoom, err);
-      }
-    }
+  const { meetingProvider, meetingUrl, meetingExternalId } = booking;
+  if (meetingProvider !== "zoom" || !meetingUrl || !meetingExternalId || meetingExternalId === "pending") return;
+  const others = await takeTurns<number>(booking.serviceId, async (tx) => {
+    await tx.update(bookings).set({ meetingUrl: null, meetingExternalId: null }).where(eq(bookings.id, booking.id));
+    return tx.$count(bookings, and(eq(bookings.businessId, booking.businessId), eq(bookings.meetingUrl, meetingUrl), ne(bookings.status, "cancelled")));
+  });
+  if (others) return;
+  const zoom = await db.query.integrationConnections.findFirst({
+    where: and(eq(integrationConnections.businessId, booking.businessId), eq(integrationConnections.provider, "zoom")),
+  });
+  if (!zoom) return;
+  try {
+    await deleteZoomMeeting(zoom, meetingExternalId);
+  } catch (err) {
+    await noteError(zoom, err);
   }
 }
 

@@ -25,7 +25,7 @@ import {
 import { memberQuote } from "./members";
 import { randomUUID } from "node:crypto";
 import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/lib/booking-options";
-import { pickResourceForSlot } from "@/lib/availability";
+import { hasClass, pickResourceForSlot } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
@@ -356,12 +356,12 @@ export async function createFrontDeskBooking(args: {
       }
       return seats < capacity;
     };
-    // Collective: everyone must be free; the first person leads.
+    // Collective: everyone must be free; the first person leads. A class that's already on fills up first.
     const free = sameDay.collective
       ? sameDay.resources.every((r) => isFree(r.id))
         ? (sameDay.resources[0]?.id ?? null)
         : undefined
-      : candidates.find(isFree);
+      : [...candidates.filter((id) => hasClass(sameDay, id, start)), ...candidates].find(isFree);
     if (free === undefined) {
       throw new BookingError(
         "slot_taken",
@@ -515,7 +515,7 @@ export async function rescheduleByClient(
     // Keep the length the client chose when they booked.
     const lengthMs = booking.endAt.getTime() - booking.startAt.getTime();
     const input = await loadAvailabilityInput(tx, business, service, dateKeyInZone(start, business.timezone), 1, now, undefined, {
-      exclude: { id: booking.id, start: booking.startAt, end: booking.endAt },
+      exclude: { id: booking.id },
       durationMinutes: Math.round(lengthMs / 60_000),
     });
     const pick = pickResourceForSlot(input, args.startIso, args.staffId ?? null);

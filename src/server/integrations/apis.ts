@@ -10,7 +10,8 @@ import { integrationsMock } from "./providers";
  * Google Calendar API v3, Microsoft Graph v1.0, Zoom API v2.
  * In mock mode (INTEGRATIONS_MOCK=1) busy times come from
  * INTEGRATIONS_MOCK_FILE (JSON lines {"type":"busy","provider","start","end"})
- * and every event or meeting made or removed is appended to it.
+ * and every event or meeting made, changed or removed is appended to it.
+ * As in a real calendar, the events made there are busy times too.
  */
 
 export interface Busy {
@@ -54,10 +55,21 @@ async function call(conn: IntegrationConnection, url: string, init: RequestInit 
 
 export async function busyTimes(conn: IntegrationConnection, from: Date, to: Date): Promise<Busy[]> {
   if (integrationsMock()) {
-    return mockLines()
-      .filter((l) => l.type === "busy" && l.provider === conn.provider)
+    const lines = mockLines();
+    const gone = new Set(lines.filter((l) => l.type === "event_deleted").map((l) => l.id));
+    const times = lines
+      .filter((l) => (l.type === "busy" && l.provider === conn.provider) || (l.type === "event_created" && l.connection === conn.id && !gone.has(l.id)))
       .map((l) => ({ start: new Date(l.start), end: new Date(l.end) }))
-      .filter((b) => b.end > from && b.start < to);
+      .filter((b) => b.end > from && b.start < to)
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+    // Neighbours come back as one block: a real calendar may do that too.
+    const blocks: Busy[] = [];
+    for (const t of times) {
+      const last = blocks.at(-1);
+      if (last && t.start <= last.end) last.end = t.end > last.end ? t.end : last.end;
+      else blocks.push(t);
+    }
+    return blocks;
   }
   if (conn.provider === "google_calendar") {
     const res = await call(conn, "https://www.googleapis.com/calendar/v3/freeBusy", {
@@ -97,7 +109,7 @@ export async function createCalendarEvent(conn: IntegrationConnection, ev: NewEv
       : conn.provider === "google_calendar"
         ? `https://meet.google.com/mock-${id.slice(-8)}`
         : `https://teams.microsoft.com/l/meetup-join/mock-${id.slice(-8)}`;
-    mockLog({ type: "event_created", provider: conn.provider, id, title: ev.title, start: ev.start, end: ev.end, meetUrl });
+    mockLog({ type: "event_created", provider: conn.provider, connection: conn.id, id, title: ev.title, description: ev.description, start: ev.start, end: ev.end, meetUrl });
     return { id, meetUrl };
   }
   if (conn.provider === "google_calendar") {
@@ -134,6 +146,35 @@ export async function createCalendarEvent(conn: IntegrationConnection, ev: NewEv
     return { id: json.id, meetUrl: json.onlineMeeting?.joinUrl ?? undefined };
   }
   throw new IntegrationError("not_calendar", "Not a calendar");
+}
+
+/**
+ * Changes an event's title, and its text if given. Leave the text out for an event with a Teams meeting: Outlook keeps
+ * the meeting in it, and new text would end the meeting. An event the owner deleted stays deleted.
+ */
+export async function updateCalendarEvent(conn: IntegrationConnection, id: string, ev: { title: string; description?: string }): Promise<void> {
+  if (integrationsMock()) return void mockLog({ type: "event_updated", provider: conn.provider, id, title: ev.title, description: ev.description });
+  if (conn.provider === "google_calendar") {
+    await call(
+      conn,
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(id)}?conferenceDataVersion=1&sendUpdates=none`,
+      { method: "PATCH", body: JSON.stringify({ summary: ev.title, description: ev.description }) },
+      [404, 410],
+    );
+  } else if (conn.provider === "outlook_calendar") {
+    await call(
+      conn,
+      `https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          subject: ev.title,
+          ...(ev.description === undefined ? {} : { body: { contentType: "text", content: ev.description } }),
+        }),
+      },
+      [404],
+    );
+  }
 }
 
 export async function deleteCalendarEvent(conn: IntegrationConnection, id: string): Promise<void> {

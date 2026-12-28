@@ -197,6 +197,24 @@ export function openRangesFor(
 
 const MINUTE = 60_000;
 
+/**
+ * Cuts times out of busy blocks. A calendar may hand back neighbouring events as one block, so what's left of a block
+ * stays busy.
+ */
+export function cutOut<T extends { start: Date; end: Date }>(blocks: T[], times: { start: Date; end: Date }[]): T[] {
+  return times.reduce(
+    (left, t) =>
+      left.flatMap((b) => {
+        if (t.end <= b.start || t.start >= b.end) return [b];
+        return [
+          ...(b.start < t.start ? [{ ...b, end: t.start }] : []),
+          ...(t.end < b.end ? [{ ...b, start: t.end }] : []),
+        ];
+      }),
+    blocks,
+  );
+}
+
 /** The Monday that starts the week holding a local date key. */
 export function weekStartKey(date: string): string {
   return addDaysToKey(date, -((weekdayOfKey(date) + 6) % 7));
@@ -350,19 +368,27 @@ export function pickResourceForSlot(
       ? { ok: true, resourceId: preferredResourceId }
       : { ok: false };
   }
+  // A class that's already on fills up before someone else starts a second one next to it.
+  const on = slot.resourceIds.filter((id) => hasClass(input, id, start));
+  const free = on.length ? on : slot.resourceIds;
   if (assign === "least_busy") {
-    return { ok: true, resourceId: pickLeastBusy(slot.resourceIds, input.bookings, date, input.business.timezone) };
+    return { ok: true, resourceId: pickLeastBusy(free, input.bookings, date, input.business.timezone) };
   }
   // Round robin: only the highest priority among the free people, kept in the given (rotated) order.
   const priorityOf = (id: string | null) => input.resources.find((r) => r.id === id)?.priority ?? 1;
-  const top = Math.max(...slot.resourceIds.map(priorityOf));
-  const pool = slot.resourceIds.filter((id) => priorityOf(id) === top);
+  const top = Math.max(...free.map(priorityOf));
+  const pool = free.filter((id) => priorityOf(id) === top);
   if (assign === "rotate") return { ok: true, resourceId: pool[0] ?? null };
   const load = (id: string | null) => input.weekLoad?.[id ?? ""] ?? 0;
   // Fewest bookings this week; ties keep the rotation order.
   const best = pool.reduce((a, b) => (load(b) < load(a) ? b : a), pool[0] ?? null);
   return { ok: true, resourceId: best };
 }
+
+/** Does this person already have a class of this service at this time? */
+export const hasClass = (input: Pick<AvailabilityInput, "service" | "bookings">, id: string | null, start: Date) =>
+  input.service.capacity > 1 &&
+  input.bookings.some((b) => b.staffId === id && b.serviceId === input.service.id && b.start.getTime() === start.getTime());
 
 /** "Anyone available": choose the free resource with the fewest bookings that day. */
 function pickLeastBusy(

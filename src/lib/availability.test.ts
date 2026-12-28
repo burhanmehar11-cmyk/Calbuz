@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeAvailability, pickResourceForSlot, weekStartKey, type AvailabilityInput } from "./availability";
+import { computeAvailability, cutOut, pickResourceForSlot, weekStartKey, type AvailabilityInput } from "./availability";
 import { formatTime } from "./time";
 
 const TZ = "Asia/Karachi"; // UTC+5, no DST
@@ -218,6 +218,55 @@ describe("pickResourceForSlot", () => {
   it("rejects times that aren't on the grid", () => {
     expect(pickResourceForSlot(input, "2026-12-14T05:10:00.000Z")).toEqual({ ok: false });
     expect(pickResourceForSlot(input, "not a date")).toEqual({ ok: false });
+  });
+});
+
+describe("two people who teach the same class", () => {
+  const ten = "2026-12-14T05:00:00.000Z";
+  const seat = (staffId: string) => ({ staffId, serviceId: "svc", start: new Date(ten), end: new Date("2026-12-14T06:00:00Z") });
+  const input = (bookings: AvailabilityInput["bookings"]) =>
+    base({ service: { ...base().service, capacity: 3 }, resources: [{ id: "ayesha" }, { id: "bilal" }], bookings });
+
+  it("fills the class that's on before starting a second one", () => {
+    for (const mode of ["least_busy", "rotate", "balanced"] as const) {
+      expect(pickResourceForSlot(input([seat("bilal")]), ten, null, mode)).toEqual({ ok: true, resourceId: "bilal" });
+    }
+  });
+
+  it("starts the second one when the first is full", () => {
+    expect(pickResourceForSlot(input([seat("bilal"), seat("bilal"), seat("bilal")]), ten)).toEqual({ ok: true, resourceId: "ayesha" });
+  });
+
+  it("still goes to the person a client chose", () => {
+    expect(pickResourceForSlot(input([seat("bilal")]), ten, "ayesha")).toEqual({ ok: true, resourceId: "ayesha" });
+  });
+});
+
+describe("cutting CalBuz's own events out of busy times", () => {
+  const time = (from: number, to: number) => ({
+    start: new Date(Date.UTC(2026, 11, 14, from)),
+    end: new Date(Date.UTC(2026, 11, 14, to)),
+  });
+  const cut = (blocks: [number, number][], times: [number, number][]) =>
+    cutOut(blocks.map((b) => time(...b)), times.map((t) => time(...t))).map((b) => [b.start.getUTCHours(), b.end.getUTCHours()]);
+
+  it("removes an event that is the whole block", () => {
+    expect(cut([[10, 11]], [[10, 11]])).toEqual([]);
+  });
+
+  it("keeps what the calendar joined to it", () => {
+    expect(cut([[9, 13]], [[10, 11]])).toEqual([[9, 10], [11, 13]]);
+    expect(cut([[10, 13]], [[10, 11], [11, 12]])).toEqual([[12, 13]]);
+  });
+
+  it("leaves other times alone", () => {
+    expect(cut([[9, 10], [14, 15]], [[10, 11], [12, 16]])).toEqual([[9, 10]]);
+    expect(cut([[9, 10]], [])).toEqual([[9, 10]]);
+  });
+
+  it("keeps whose calendar it is", () => {
+    const block = { ...time(9, 12), staffId: "ayesha", allResources: false };
+    expect(cutOut([block], [time(10, 11)]).every((b) => b.staffId === "ayesha")).toBe(true);
   });
 });
 

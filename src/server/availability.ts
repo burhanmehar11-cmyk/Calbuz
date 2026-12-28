@@ -68,8 +68,8 @@ export async function loadAvailabilityInput(
   /** Busy times from connected calendars block slots (online booking). The front desk can book over them. */
   opts: {
     calendarBusy?: boolean;
-    /** A booking being moved: its own time (and its own calendar event) doesn't block the new one. */
-    exclude?: { id: string; start: Date; end: Date } | null;
+    /** A booking being moved: its own time doesn't block the new one. */
+    exclude?: { id: string } | null;
     /** The length the client chose, when the service offers several. */
     durationMinutes?: number;
   } = {},
@@ -180,11 +180,6 @@ export async function loadAvailabilityInput(
           )
       : Promise.resolve([]),
   ]);
-  const ex = opts.exclude;
-  // The moved booking's own calendar event shows as busy at exactly its time.
-  const busyBlocks = ex
-    ? busy.filter((b) => !(b.start.getTime() === ex.start.getTime() && b.end.getTime() === ex.end.getTime()))
-    : busy;
 
   let resources: ResourceInput[] =
     allPeople.length === 0
@@ -235,7 +230,7 @@ export async function loadAvailabilityInput(
       ? [...existing, ...coHosted.map((b) => ({ ...b, serviceId: "__co_host__" }))]
       : existing.map((b) => ({ ...b, staffId: null })),
     collective,
-    busy: hasTeam(business) ? busyBlocks : busyBlocks.filter((b) => !b.staffId),
+    busy: hasTeam(business) ? busy : busy.filter((b) => !b.staffId),
     now,
     fromDate,
     days,
