@@ -20,14 +20,137 @@ export type Feature = {
   steps: string[];
   faq: [question: string, answer: string][];
   /** Blog post with the full walkthrough. */
-  post: string;
-  /** Cover image, reused from the blog post. */
+  post?: string;
+  /** Cover image, the blog post's if it has one. */
   image: string;
   /** Logos of the services it connects to. */
   brands?: Brand[];
+  /** Shows how to install the app on the phone that opens the page. */
+  install?: true;
+  /** Shown only once AI is switched on: see liveFeatures in src/server/site-content.ts. */
+  needs?: "ai";
 };
 
+/** In the order they're shown. The homepage shows the first nine as cards and links to the rest. */
 export const features: Feature[] = [
+  {
+    slug: "phone-app",
+    name: "Phone app",
+    title: "Booking app for iPhone and Android, free on every plan",
+    seoTitle: "Free booking app for iPhone and Android",
+    description: "Put your bookings on your phone's home screen and get a notification when a client books, moves or cancels. For iPhone, iPad and Android, free on every plan.",
+    plan: "Free",
+    intro: "Between clients, your phone is your front desk. Put CalBuz on your home screen, check your day with one tap and hear about each booking the moment it’s made.",
+    benefits: [
+      ["Your day, one tap away", "CalBuz opens from its own icon, full screen, on today’s bookings. Press and hold the icon on Android to jump to the calendar or your bookings."],
+      ["Know when someone books", "Get a notification for new bookings and requests, changes, cancellations and payments. Tap it to open that booking."],
+      ["All your brands on one phone", "Run several brands on Team? Each notification names its brand, and a tap opens the right one."],
+      ["In charge of your devices", "See which phones and computers get your notifications. If you lose one, log it out from another."],
+    ],
+    install: true,
+    steps: [
+      "Open this page on your phone, in Safari on an iPhone or iPad and in Chrome on Android.",
+      "Follow the steps above to add CalBuz to your home screen.",
+      "Open it from its new icon and log in, or sign up free.",
+      "Go to Settings → Phone app, tap Turn on notifications, then Send a test.",
+    ],
+    faq: [
+      ["Is CalBuz in the App Store or Google Play?", "No. It installs from your browser in a few taps, and always opens the latest version, so there are no updates to download."],
+      ["Which phones does it work on?", "iPhones and iPads get notifications from iOS or iPadOS 16.4 on, and so do Android phones with Chrome. You can also install it on a computer with Chrome or Edge."],
+      ["Does it cost extra?", "No. The app and its notifications are included in every plan, Free too."],
+      ["Do my clients need the app?", "No. They book from your link in any browser, without an app or an account."],
+      ["Can my staff use it?", "The app is for the owner’s login. On Team, staff can see their own schedule in the browser with a private code from you."],
+      ["What if I lose my phone?", "Open Settings → Phone app on another device and log the phone out. It stops getting notifications and can’t open your dashboard. The app keeps no bookings or client details on the phone."],
+    ],
+    image: "/blog/phone-app.png",
+  },
+  {
+    slug: "white-label",
+    name: "White label",
+    title: "White label booking software: your brand, none of ours",
+    description: "Booking pages, emails, link previews and calendar files with your name and logo, and no CalBuz branding. Add your own booking domain. On CalBuz Pro.",
+    plan: "Pro",
+    planNote: "Sending from your own email address is on Team",
+    intro: "Clients should remember your business, not your booking tool. On Pro, our name comes off what they see: your pages, the preview of your link, their emails and their calendar.",
+    benefits: [
+      ["Pages with only your brand", "No CalBuz badge. Your logo, colours and fonts are on the page, and your name and icon are in the browser tab and on the home screen."],
+      ["Link previews that sell you", "Share your link on WhatsApp, on Facebook or in a message, and the preview shows your name, logo and colour."],
+      ["Your own booking address", "Clients book at an address like book.yourbusiness.com. Links in their emails and calendar use it too."],
+      ["Emails and calendar files", "Confirmations, reminders and the event clients add to their calendar carry your name, with no mention of CalBuz."],
+    ],
+    steps: [
+      "On Pro, the badge is gone straight away. Add your logo under Settings → Business and your colours under Settings → Booking page.",
+      "Open Settings → White label to check what clients see, including the preview of your link.",
+      "For your own address, enter it under Your own booking domain and add the two DNS records shown.",
+      "We connect the domain and email you when it’s live. Your CalBuz link keeps working.",
+    ],
+    faq: [
+      ["Is white label part of the free month?", "Yes. The one difference is a small line at the end of emails, which says they were sent by CalBuz. It goes when you subscribe to Pro or Team."],
+      ["Which address do emails come from?", "On Pro they show your business’s name and are sent from a shared calbuz.com address. On Team you can send them from your own, like hello@yourbusiness.com."],
+      ["What if I don’t add a domain?", "Your pages carry only your brand, and their address starts with calbuz.com."],
+      ["Can each of my brands have its own domain?", "Yes. On Team, every brand has its own name, logo, colours and booking domain."],
+      ["What happens if I go back to Free?", "A small CalBuz badge returns to your booking page. Your own domain sends clients to your CalBuz page, so links you’ve shared still work."],
+    ],
+    image: "/blog/white-label.png",
+  },
+  {
+    slug: "ai-assistant",
+    name: "AI assistant",
+    title: "AI booking assistant that answers clients and finds a time",
+    seoTitle: "AI booking assistant for your booking page",
+    description: "An AI assistant on your booking page answers clients' questions and shows times they can book. AI also drafts your service descriptions. On CalBuz Pro.",
+    plan: "Pro",
+    planNote: "150 replies a month on Pro, 400 on Team",
+    intro: "“Is parking free? And do you have anything on Friday after work?” The assistant answers from what you’ve published, then shows open times to tap, even while you’re with another client.",
+    benefits: [
+      ["Answers from your own details", "It uses your services, prices, opening hours, booking policy and the notes you add. When it doesn’t know, it sends the client to you."],
+      ["Shows times that are open", "A client asks for “Friday after work” and gets times to tap. Each one opens your normal booking form."],
+      ["Never books by itself", "It can’t make, change or cancel a booking, and it doesn’t see your clients or your calendars."],
+      ["Writes your first draft", "Write with AI drafts a service description and up to three booking questions. You pick what to keep."],
+    ],
+    steps: [
+      "Open Settings → AI assistant in your CalBuz dashboard.",
+      "Add anything clients ask about often, such as parking or what to bring.",
+      "Tick Show the assistant on my booking page and save.",
+      "Try it on your page: ask a question, then ask for a time.",
+    ],
+    faq: [
+      ["Which plans include it?", "Pro and Team. Pro has 150 replies and 40 drafts a month, Team 400 and 100, shared by all your brands. The free month has 30 and 10."],
+      ["What happens when the replies run out?", "The assistant is hidden until the next month, and clients book as usual. We send you a notification."],
+      ["Can the AI get things wrong?", "Yes, any AI can. The booking form always shows your real prices and times, and clients confirm there."],
+      ["Which languages does it speak?", "It answers in the language the client writes in."],
+      ["Where does the chat go?", "To Anthropic, which runs the AI. CalBuz doesn’t keep the chats and sends nothing from your calendars. Our privacy policy has the details."],
+    ],
+    image: "/blog/ai-assistant.png",
+    needs: "ai",
+  },
+  {
+    slug: "booking-form-questions",
+    name: "Booking form questions",
+    title: "Custom booking form fields: ask before the appointment",
+    description: "Add your own fields to the booking form: short answers, choices, tick boxes, numbers, dates, phone numbers and links. Free on every CalBuz plan.",
+    plan: "Free",
+    intro: "Know about the allergy, the car model or the exam date before the appointment starts. Add your own questions to any service, and the answers arrive with the booking.",
+    benefits: [
+      ["Nine kinds of question", "Short answer, paragraph, choose one, choose several, tick box, number, date, phone number and web link."],
+      ["Different for each service", "Ask up to 10 questions per service, and choose which ones a client has to answer."],
+      ["Answers you can use", "CalBuz checks that a date is a date and a phone number is complete before the booking goes through."],
+      ["Where you need them", "Answers show on the booking, in your new-booking email and in the spreadsheet you can export."],
+    ],
+    steps: [
+      "Open Scheduling in your CalBuz dashboard and choose a service.",
+      "Under Booking questions, choose Add a question and pick its type.",
+      "Write the question, add the choices if it has any, and tick Required if you need an answer.",
+      "Save, then open your booking page to see the form as a client.",
+    ],
+    faq: [
+      ["Do custom fields cost extra?", "No. All nine kinds are on every plan, Free too."],
+      ["Can clients agree to my terms when they book?", "Yes. Add a tick box with your own wording, such as “I agree to the cancellation policy”, and make it one that must be ticked to book."],
+      ["Which details are always asked?", "Name, and a phone number, an email address or both, depending on how you contact clients."],
+      ["How is this different from a routing form?", "Booking questions belong to a service the client has already chosen. A routing form asks first, then sends each person to the right service or teammate."],
+    ],
+    image: "/blog/booking-form-questions.png",
+  },
   {
     slug: "multiple-brands",
     name: "Several brands, one login",
@@ -304,6 +427,89 @@ export const features: Feature[] = [
     post: "meta-pixel-booking-tracking",
     image: "/blog/meta-pixel-booking-tracking.png",
   },
+  {
+    slug: "google-analytics",
+    brands: ["google-analytics"],
+    name: "Google Analytics",
+    title: "Google Analytics for your booking page",
+    description: "Connect Google Analytics 4 or Google Ads to your CalBuz booking page and see which channels bring bookings, with the price and service. On Pro and Team.",
+    plan: "Pro",
+    intro: "Is it the newsletter, the search ad or the link in your bio that fills your week? Add your Google tag and see which one leads to bookings, not just visits.",
+    benefits: [
+      ["Visits and bookings together", "Each public booking page counts as a page view, and each booking made there as one generate_lead event."],
+      ["With the price", "The event carries the price the client saw, the currency and the service, so you can compare what each channel brings in."],
+      ["Google Ads too", "Use an Ads tag with a conversion label, and bookings count as conversions for your campaigns."],
+      ["No client details", "CalBuz sends Google no names, emails, phone numbers or notes, and the tag doesn’t run on private pages, such as a client’s booking."],
+    ],
+    steps: [
+      "Copy your measurement ID (G-…) from Google Analytics, or your Google Ads tag ID (AW-…) with its conversion label.",
+      "In CalBuz, open Settings → Tracking & tools and paste it into Google tag ID.",
+      "Make a test booking and look for generate_lead in Google Analytics.",
+      "Mark generate_lead as a key event, so it shows in your reports.",
+    ],
+    faq: [
+      ["Do I need Google Tag Manager?", "No. CalBuz adds the Google tag from the ID you paste."],
+      ["Can I use Google Analytics and the Meta Pixel together?", "Yes. They work side by side, each with its own ID."],
+      ["Which plan includes it?", "The Google tag and the Meta Pixel are included in CalBuz Pro and Team."],
+    ],
+    image: "/blog/google-analytics.png",
+  },
+  {
+    slug: "group-bookings",
+    name: "Group bookings",
+    title: "Group booking software for classes and workshops",
+    description: "Take bookings for classes, workshops and group sessions. Set from 2 to 500 seats per time and show clients how many are left. Free on every CalBuz plan.",
+    plan: "Free",
+    intro: "Eight mats, one instructor, one link. Set how many people fit, and CalBuz takes bookings until the class is full, then stops offering that time.",
+    benefits: [
+      ["From 2 to 500 seats", "Choose how many people can book the same time, for each service."],
+      ["Clients see what’s left", "Every time shows how many seats are left, so nobody signs up for a full class."],
+      ["Everyone gets their own booking", "Each client has a confirmation, reminders and a private link to move or cancel. A cancelled seat opens up again."],
+      ["Next to your one-to-ones", "Offer private sessions and classes on the same page, with one calendar that keeps them from clashing."],
+    ],
+    steps: [
+      "Open Scheduling in your CalBuz dashboard and choose New service.",
+      "Pick Group, then set the length and Seats per time.",
+      "Set your hours under Availability.",
+      "Share the link to the class, or your whole booking page.",
+    ],
+    faq: [
+      ["Is group booking free?", "Yes. It’s on every plan, with unlimited bookings."],
+      ["Can clients pay for a class?", "On Pro you can ask for a deposit when they book, paid straight to you. CalBuz takes no commission."],
+      ["Can I run an online class?", "Yes. Connect Google Calendar for Google Meet links or Outlook for Microsoft Teams, and everyone in the class gets the same link. Zoom is on Pro."],
+      ["How does a class look in my calendar?", "It’s one event with the number of people in its title. The number changes when someone joins or cancels."],
+    ],
+    post: "group-bookings-vs-individual-appointments",
+    image: "/blog/group-bookings-vs-individual-appointments.png",
+  },
+  {
+    slug: "chatgpt-and-claude",
+    brands: ["openai", "claude"],
+    name: "ChatGPT and Claude (MCP)",
+    title: "Find appointment times in ChatGPT and Claude with MCP",
+    description: "Connect ChatGPT, Claude or another MCP client to CalBuz to look up services, check open times and prepare a booking link. Free for public booking pages.",
+    plan: "Free",
+    planNote: "Asking about your own schedule is on Pro and Team",
+    intro: "Clients already ask an AI assistant to plan their week. With the CalBuz MCP server, it can check your real open times and hand them a link with the time filled in.",
+    benefits: [
+      ["Live availability", "The assistant looks up your public services, prices and open times, up to seven days at once."],
+      ["A link, not a surprise", "It prepares a booking link. The client opens it, checks the details and confirms on CalBuz."],
+      ["Ask about your own week", "On Pro and Team, connect with your private key and ask what’s on your schedule."],
+      ["Client details stay out", "Answers about your schedule have services, times and status, not your clients’ contact details."],
+    ],
+    steps: [
+      "Copy the CalBuz server address from our MCP guide.",
+      "In ChatGPT or Claude, add it as a custom connector, without a login for public pages.",
+      "Give the assistant your booking page and ask for a time.",
+      "Open the link it prepares and confirm the booking.",
+    ],
+    faq: [
+      ["What is MCP?", "The Model Context Protocol, an open standard that lets AI assistants use other services."],
+      ["Does it cost anything?", "Looking up public booking pages is free. Reading your own schedule needs a private key, which is on Pro and Team."],
+      ["Can the assistant book for the client?", "No. It prepares a link, and the client confirms the booking."],
+      ["Which assistants work?", "Any that supports remote MCP servers over Streamable HTTP. In ChatGPT and Claude, custom connectors depend on your plan there."],
+    ],
+    post: "appointment-scheduling-chatgpt-claude",
+    image: "/blog/appointment-scheduling-chatgpt-claude.png",
+  },
 ];
-
-export const featureBySlug = (slug: string) => features.find((f) => f.slug === slug);

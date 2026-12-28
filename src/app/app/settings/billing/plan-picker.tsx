@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Check, Sparkles } from "lucide-react";
-import { PLANS } from "@/lib/plans";
+import type { PlanInfo } from "@/lib/plans";
 import { choosePlan, openBillingPortal } from "./actions";
 
 type Plan = "pro" | "team";
@@ -71,6 +71,7 @@ function loadPaddle(token: string, sandbox: boolean): Promise<PaddleJs> {
 
 /** The paid plans with a monthly/yearly switch; buying opens Paddle's checkout over the page. */
 export function PlanPicker({
+  plans,
   prices,
   current,
   currentInterval,
@@ -81,6 +82,8 @@ export function PlanPicker({
   paddle,
   checkoutAt = null,
 }: {
+  /** What each plan includes. */
+  plans: PlanInfo[];
   prices: PriceView[];
   current: "free" | Plan;
   currentInterval: Interval | null;
@@ -214,7 +217,7 @@ export function PlanPicker({
       ) : null}
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {(["pro", "team"] as const).map((plan) => {
-          const info = PLANS.find((p) => p.name.toLowerCase() === plan)!;
+          const info = plans.find((p) => p.name.toLowerCase() === plan)!;
           const price = prices.find((p) => p.plan === plan && p.interval === interval);
           const isCurrent = current === plan && currentInterval === interval;
           return (

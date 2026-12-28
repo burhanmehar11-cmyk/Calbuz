@@ -4,9 +4,9 @@ import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
 import { requestTrial } from "@/app/(auth)/actions";
-import { PLANS } from "@/lib/plans";
+import type { PlanInfo } from "@/lib/plans";
 
-export function Pricing() {
+export function Pricing({ plans }: { plans: PlanInfo[] }) {
   const [yearly, setYearly] = useState(false);
 
   return (
@@ -34,7 +34,7 @@ export function Pricing() {
       </div>
 
       <div className="mt-10 grid gap-5 md:grid-cols-3">
-        {PLANS.map((p, i) => {
+        {plans.map((p, i) => {
           const price = yearly ? p.monthly * 10 : p.monthly;
           return (
             <div

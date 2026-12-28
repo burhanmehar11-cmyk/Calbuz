@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Mail, MessageSquare } from "lucide-react";
 import { AnswerSearch } from "@/components/answer-search";
+import type { AnswerGroup } from "@/lib/support-answers";
 
 /**
  * Searchable instant answers, then "Still need help?" with the two ways to reach
  * the team. The contact form (passed in) opens on demand, or straight away with ?contact=1.
  */
-export function InstantAnswers({ hello, startOpen, children }: { hello: string; startOpen: boolean; children: ReactNode }) {
+export function InstantAnswers({ answers, hello, startOpen, children }: { answers: AnswerGroup[]; hello: string; startOpen: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(startOpen);
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -21,7 +22,7 @@ export function InstantAnswers({ hello, startOpen, children }: { hello: string; 
       <section className="card p-5">
         <h2 className="font-bold text-ink">Instant answers</h2>
         <p className="mt-1 text-sm text-muted">Quick answers to the questions we hear most.</p>
-        <AnswerSearch emptyHint="Our team can help: contact support below." />
+        <AnswerSearch answers={answers} emptyHint="Our team can help: contact support below." />
       </section>
 
       <section className="card flex flex-wrap items-center justify-between gap-4 p-5" data-testid="still-need-help">

@@ -13,6 +13,7 @@ import {
   HeartPulse,
   Menu,
   Scissors,
+  Smartphone,
   Store,
   Wallet,
   X,
@@ -28,6 +29,7 @@ const MENUS = [
       { icon: Wallet, title: "Payments", body: "Deposits and pay at visit, any currency", href: "/#features" },
       { icon: Store, title: "Front desk", body: "Walk-ins, check-in and no-shows", href: "/#features" },
       { icon: Code2, title: "Website embed", body: "Booking on your own site", href: "/help/appointment-scheduling-website" },
+      { icon: Smartphone, title: "Phone app", body: "On your home screen, iPhone or Android", href: "/features/phone-app" },
     ],
   },
   {

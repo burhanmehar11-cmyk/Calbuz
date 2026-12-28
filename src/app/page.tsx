@@ -45,20 +45,21 @@ import { ReviewBadges, ReviewCallout } from "@/components/landing/review-badges"
 import { PROFILES } from "@/lib/brand-profiles";
 import { brandGraph } from "@/lib/brand-schema";
 import { pageMetadata } from "@/lib/seo";
-import { features } from "@/lib/features";
-import { AtSign, BadgeCheck, Contact, Layers, LayoutTemplate, Mail, MessagesSquare, Route, Target } from "lucide-react";
+import { liveFeatures, livePlans } from "@/server/site-content";
+import { AtSign, BadgeCheck, EyeOff, Layers, LayoutTemplate, MessageSquareText, Route, Smartphone, Users } from "lucide-react";
 
-const NEW_ICONS: Record<string, typeof Globe> = {
+/** For the features that have no brand's logo to show. */
+const FEATURE_ICONS: Record<string, typeof Globe> = {
+  "phone-app": Smartphone,
+  "white-label": EyeOff,
+  "ai-assistant": MessageSquareText,
+  "booking-form-questions": ListChecks,
   "multiple-brands": Layers,
   "send-from-your-own-email": AtSign,
   "membership-booking": BadgeCheck,
-  "whatsapp-reminders": MessageCircle,
   "routing-forms": Route,
   "booking-page-templates": LayoutTemplate,
-  "slack-teams-google-chat": MessagesSquare,
-  "hubspot-integration": Contact,
-  "mailchimp-integration": Mail,
-  "meta-pixel": Target,
+  "group-bookings": Users,
 };
 
 export const metadata = pageMetadata(
@@ -176,6 +177,10 @@ const FAQS = [
     a: "No. They open your link, pick a time and give their name and a phone number or email. That's all.",
   },
   {
+    q: "Is there a phone app for me?",
+    a: "Yes, on every plan. You add CalBuz to your home screen from Safari on an iPhone or Chrome on Android, so there's nothing to look for in an app store. It opens full screen and can send you a notification when someone books, moves or cancels.",
+  },
+  {
     q: "Does it work in my country?",
     a: "CalBuz works worldwide. You choose your country, time zone and currency when you sign up, and your country's public holidays are added to your calendar.",
   },
@@ -189,7 +194,7 @@ const FAQS = [
   },
   {
     q: "Can I move from another booking tool?",
-    a: "Yes. Recreate your services in a few minutes and share your new link. An importer is on the way.",
+    a: "Yes. Import your services from a CSV or JSON file, check them and share your new link. Bookings and clients stay in your old tool.",
   },
 ];
 
@@ -200,6 +205,8 @@ const FOOTER = [
       ["How CalBuz works", "/help/how-calbuz-works"],
       ["Features", "/features"],
       ["Integrations", "/integrations"],
+      ["Phone app", "/features/phone-app"],
+      ["White label", "/features/white-label"],
       ["API documentation", "/developers"],
       ["WhatsApp reminders", "/features/whatsapp-reminders"],
       ["Time zones", "#timezones"],
@@ -233,6 +240,7 @@ const FOOTER = [
 ];
 
 export default function Home() {
+  const all = liveFeatures();
   return (
     <div className="theme-light min-h-screen overflow-x-clip bg-white">
       <CalbuzExtras />
@@ -392,7 +400,8 @@ export default function Home() {
                     <FeatureIcon icon={ListChecks} />
                     <h3 className="bento-title">Ask what you need to know</h3>
                     <p className="bento-body">
-                      Add questions to any service: short answers, choices, yes or no. Answers arrive with the booking.
+                      Add questions to any service: text, choices, a date, a number or a box to tick. Answers arrive
+                      with the booking.
                     </p>
                   </div>
                   <div className="space-y-2.5 rounded-[16px] bg-canvas p-4 text-sm">
@@ -550,21 +559,21 @@ export default function Home() {
           </div>
         </section>
 
-        {/* WHO IT'S FOR */}
+        {/* NEW */}
         <section id="new" className="scroll-mt-20 pb-20 sm:pb-28" data-testid="home-new-features">
           <div className="mx-auto max-w-6xl px-5">
             <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="eyebrow text-brand">New in CalBuz</p>
-                <h2 className="section-title text-ink">Several brands, your own email sender, member perks, WhatsApp reminders and more</h2>
+                <h2 className="section-title text-ink">A phone app, white label, your own questions, several brands and more</h2>
               </div>
               <Link href="/features" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
                 All features <ArrowRight size={16} />
               </Link>
             </div>
             <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map((f, i) => {
-                const Icon = NEW_ICONS[f.slug] ?? Sparkles;
+              {all.slice(0, 9).map((f, i) => {
+                const Icon = FEATURE_ICONS[f.slug] ?? Sparkles;
                 return (
                   <li key={f.slug} data-reveal style={delay((i % 3) * 80)}>
                     <Link href={`/features/${f.slug}`} className="bento group block h-full">
@@ -579,9 +588,26 @@ export default function Home() {
                 );
               })}
             </ul>
+            <ul data-reveal className="mt-8 flex flex-wrap gap-3">
+              {all.slice(9).map((f) => {
+                const Icon = FEATURE_ICONS[f.slug] ?? Sparkles;
+                return (
+                  <li key={f.slug}>
+                    <Link
+                      href={`/features/${f.slug}`}
+                      className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-bold text-ink shadow-sm hover:border-brand hover:text-brand"
+                    >
+                      {f.brands ? <BrandLogo brand={f.brands[0]} size={18} /> : <Icon size={17} className="text-brand" />}
+                      {f.name}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
 
+        {/* WHO IT'S FOR */}
         <section id="who" className="scroll-mt-20 bg-canvas py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-5">
             <div data-reveal className="mx-auto max-w-2xl text-center">
@@ -669,7 +695,7 @@ export default function Home() {
               <p className="eyebrow text-brand">Pricing</p>
               <h2 className="section-title text-ink">Start free. Upgrade when you grow.</h2>
             </div>
-            <Pricing />
+            <Pricing plans={livePlans()} />
           </div>
         </section>
 

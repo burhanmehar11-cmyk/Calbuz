@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/page-header";
-import { PLANS } from "@/lib/plans";
 import { onTrial } from "@/lib/access";
 import { PLAN_NAME } from "@/server/billing/paddle";
+import { livePlans } from "@/server/site-content";
 import { requireStaff } from "@/server/staff";
 import { listWorkspaces, decodeCursor, accessCounts } from "@/server/admin/queries";
 import { Empty, Panel, Pill, NextPage, Stat, td, th, utcDay } from "../ui";
@@ -133,7 +133,7 @@ async function Plans({ searchParams }: PageProps<"/admin/plans">) {
         <NextPage href={next ? url(filter, next) : null} />
       </Panel>
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        {PLANS.map((p) => (
+        {livePlans().map((p) => (
           <Panel key={p.name} title={p.name}>
             <p className="mb-3 text-sm text-muted">{p.monthly ? `$${p.monthly} per month` : "Free forever"}</p>
             <ul className="list-inside list-disc space-y-1 text-sm">

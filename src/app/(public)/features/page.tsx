@@ -2,19 +2,17 @@ import Image from "next/image";
 import { BrandTile } from "@/components/brand-logo";
 import Link from "next/link";
 import { JsonLd } from "@/components/landing/json-ld";
-import { features } from "@/lib/features";
 import { pageMetadata, siteUrl } from "@/lib/seo";
-
-const description =
-  "New in CalBuz: WhatsApp appointment reminders, routing forms, booking page templates, Slack, Microsoft Teams and Google Chat notifications, HubSpot and Mailchimp integrations, and the Meta Pixel. See what each plan includes.";
+import { liveFeatures } from "@/server/site-content";
 
 export const metadata = pageMetadata(
   "/features",
-  "Scheduling features: reminders, routing forms and more",
-  "CalBuz features: WhatsApp reminders, routing forms, booking page templates, member perks, several brands and integrations, with the plan each is on.",
+  "Scheduling features: phone app, white label and more",
+  "CalBuz features: a phone app with booking alerts, white label pages, booking questions, WhatsApp reminders, routing forms and integrations, plan by plan.",
 );
 
 export default function FeaturesPage() {
+  const features = liveFeatures();
   return (
     <div className="mx-auto max-w-6xl px-5 pb-16">
       <JsonLd data={{
@@ -23,9 +21,12 @@ export default function FeaturesPage() {
         itemListElement: features.map((f, i) => ({ "@type": "ListItem", position: i + 1, name: f.title, url: siteUrl(`/features/${f.slug}`) })),
       }} />
       <header className="mx-auto max-w-3xl py-12 text-center lg:py-16">
-        <p className="eyebrow text-brand">New in CalBuz</p>
+        <p className="eyebrow text-brand">CalBuz features</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-6xl">Scheduling features that book the right client</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-balance text-muted">{description}</p>
+        <p className="mx-auto mt-4 max-w-2xl text-lg text-balance text-muted">
+          A phone app that tells you when someone books, pages and emails that show only your brand, your own booking questions, WhatsApp reminders and the tools you
+          already use. See what each one does and which plan it&rsquo;s on.
+        </p>
       </header>
       <ul className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
         {features.map((f) => (

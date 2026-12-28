@@ -5,16 +5,17 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { JsonLd } from "@/components/landing/json-ld";
 import { posts } from "@/lib/blog";
-import { featureBySlug, features } from "@/lib/features";
+import { InstallSteps } from "@/components/phone/install";
 import { pageMetadata, siteUrl } from "@/lib/seo";
+import { liveFeatures } from "@/server/site-content";
 
 export function generateStaticParams() {
-  return features.map(({ slug }) => ({ slug }));
+  return liveFeatures().map(({ slug }) => ({ slug }));
 }
 
 async function getFeature(params: PageProps<"/features/[slug]">["params"]) {
   const { slug } = await params;
-  return featureBySlug(slug) ?? notFound();
+  return liveFeatures().find((f) => f.slug === slug) ?? notFound();
 }
 
 export async function generateMetadata({ params }: PageProps<"/features/[slug]">) {
@@ -28,7 +29,7 @@ export default async function FeaturePage({ params }: PageProps<"/features/[slug
   const f = await getFeature(params);
   const url = siteUrl(`/features/${f.slug}`);
   const post = posts.find((p) => p.slug === f.post);
-  const others = features.filter((o) => o.slug !== f.slug).slice(0, 3);
+  const others = liveFeatures().filter((o) => o.slug !== f.slug).slice(0, 3);
   return (
     <div className="mx-auto max-w-5xl px-5 pt-10 pb-16">
       <JsonLd data={{
@@ -69,6 +70,14 @@ export default async function FeaturePage({ params }: PageProps<"/features/[slug
         <Image src={f.image} width={1280} height={696} alt="" preload className="w-full rounded-2xl" sizes="(max-width: 1024px) 95vw, 480px" />
       </header>
 
+      {f.install ? (
+        <section id="install" className="mb-10 scroll-mt-24 rounded-3xl bg-tint p-6 sm:p-8">
+          <h2 className="text-2xl font-bold tracking-tight">Put CalBuz on your phone</h2>
+          <p className="mt-2 mb-6 max-w-2xl leading-relaxed text-muted">It installs from this page, so there&rsquo;s nothing to look for in an app store. New here? Install it first, then sign up in the app.</p>
+          <InstallSteps />
+        </section>
+      ) : null}
+
       <section className="grid gap-5 sm:grid-cols-2">
         {f.benefits.map(([title, text]) => (
           <div key={title} className="rounded-2xl border border-line p-6">
@@ -108,13 +117,13 @@ export default async function FeaturePage({ params }: PageProps<"/features/[slug
       </section>
 
       <nav aria-label="More features" className="mt-14">
-        <h2 className="text-2xl font-bold tracking-tight">More new features</h2>
+        <h2 className="text-2xl font-bold tracking-tight">More features</h2>
         <ul className="mt-5 grid gap-4 sm:grid-cols-3">
           {others.map((o) => (
             <li key={o.slug}>
               <Link href={`/features/${o.slug}`} className="block rounded-2xl bg-canvas p-5 font-bold hover:text-brand">
                 {o.name}
-                <span className="mt-1 block text-sm font-semibold text-muted">{o.plan} plan</span>
+                <span className="mt-1 block text-sm font-semibold text-muted">{o.plan === "Free" ? "Free on every plan" : `${o.plan} plan`}</span>
               </Link>
             </li>
           ))}

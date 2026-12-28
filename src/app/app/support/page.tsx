@@ -6,6 +6,7 @@ import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { helloAddress } from "@/server/platform-email";
+import { liveAnswers } from "@/server/site-content";
 import { categoryLabel, listTicketsForUser, SUPPORT_CATEGORIES } from "@/server/support";
 import { NewTicketForm } from "./forms";
 import { InstantAnswers } from "./instant-answers";
@@ -21,7 +22,7 @@ async function Support({ searchParams }: { searchParams: PageProps<"/app/support
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-6">
-        <InstantAnswers hello={hello} startOpen={startOpen}>
+        <InstantAnswers answers={liveAnswers()} hello={hello} startOpen={startOpen}>
           <section className="card p-5">
             <h2 className="font-bold text-ink">Message the CalBuz team</h2>
             <p className="mt-1 text-sm text-muted">We&rsquo;ll answer by email and here, usually within one working day.</p>

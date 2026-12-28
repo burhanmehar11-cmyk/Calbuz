@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Pricing } from "@/components/landing/pricing";
-import { features } from "@/lib/features";
 import { JsonLd } from "@/components/landing/json-ld";
 import { brandGraph } from "@/lib/brand-schema";
 import { pageMetadata, siteUrl } from "@/lib/seo";
+import { liveFeatures, livePlans } from "@/server/site-content";
 
 export const metadata = pageMetadata(
   "/pricing", "Pricing for Free, Pro and Team",
-  "Compare CalBuz plans. Free has unlimited bookings and one-tap WhatsApp reminders. Pro adds automatic reminders and integrations. Team adds staff and brands.",
+  "Compare CalBuz plans. Free has unlimited bookings and a phone app. Pro adds white label, deposits and integrations. Team adds staff and several brands.",
 );
 
 export default function PricingPage() {
@@ -27,9 +27,9 @@ export default function PricingPage() {
           <h1 className="text-5xl font-bold tracking-tight">CalBuz pricing</h1>
           <p className="mt-5 text-lg text-muted">Start with a free booking page for one person. Every new account gets Pro free for one month. No card or automatic charge. Prices in US dollars.</p>
         </header>
-        <Pricing />
+        <Pricing plans={livePlans()} />
         <section className="mx-auto mt-16 max-w-3xl" data-testid="new-features-by-plan">
-          <h2 className="text-2xl font-bold text-ink">New features and the plans that include them</h2>
+          <h2 className="text-2xl font-bold text-ink">Features and the plans that include them</h2>
           <div className="mt-5 overflow-x-auto rounded-2xl border border-line bg-white">
             <table className="w-full text-left text-[15px]">
               <thead className="border-b border-line text-sm text-muted">
@@ -41,7 +41,7 @@ export default function PricingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {features.map((f) => {
+                {liveFeatures().map((f) => {
                   const has = (plan: "Free" | "Pro" | "Team") =>
                     f.plan === "Free" || (f.plan === "Pro" && plan !== "Free") || (f.plan === "Team" && plan === "Team");
                   return (

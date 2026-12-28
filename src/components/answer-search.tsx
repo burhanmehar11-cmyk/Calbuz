@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { answerMatches, SUPPORT_ANSWERS } from "@/lib/support-answers";
+import { answerMatches, type AnswerGroup } from "@/lib/support-answers";
 
 /** Searchable instant answers, grouped by topic. Used in the app's Help & support and the public help centre. */
-export function AnswerSearch({ emptyHint }: { emptyHint: string }) {
+export function AnswerSearch({ answers, emptyHint }: { answers: AnswerGroup[]; emptyHint: string }) {
   const [query, setQuery] = useState("");
-  const groups = SUPPORT_ANSWERS.map((g) => ({ ...g, answers: g.answers.filter((a) => answerMatches(a, query)) })).filter((g) => g.answers.length);
+  const groups = answers.map((g) => ({ ...g, answers: g.answers.filter((a) => answerMatches(a, query)) })).filter((g) => g.answers.length);
   const searching = query.trim().length > 0;
   return (
     <>

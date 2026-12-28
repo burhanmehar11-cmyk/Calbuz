@@ -1,5 +1,12 @@
 /** Instant answers on Help & support: the questions owners ask most, each with a link to where it's done. */
-export type Answer = { q: string; a: string; link?: { label: string; href: string }; keywords?: string };
+export type Answer = {
+  q: string;
+  a: string;
+  link?: { label: string; href: string };
+  keywords?: string;
+  /** Shown only once AI is switched on: see liveAnswers in src/server/site-content.ts. */
+  needs?: "ai";
+};
 export type AnswerGroup = { title: string; answers: Answer[] };
 
 export const SUPPORT_ANSWERS: AnswerGroup[] = [
@@ -29,6 +36,12 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         a: "Settings → Business has your name, short description, logo, WhatsApp number, address, country, time zone and currency. Booking page design (templates, colours and fonts) is under Settings → Booking page.",
         link: { label: "Business settings", href: "/app/settings" },
         keywords: "logo currency timezone description profile",
+      },
+      {
+        q: "How do I get the app on my phone?",
+        a: "Open CalBuz in Safari on an iPhone, or in Chrome on Android, and go to Settings → Phone app. The steps there put CalBuz on your home screen with its own icon. You won't find it in the App Store or Google Play. It's on every plan.",
+        link: { label: "Phone app", href: "/app/settings/phone" },
+        keywords: "install download mobile iphone ipad android ios app store google play home screen icon",
       },
     ],
   },
@@ -60,6 +73,25 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         keywords: "duration length longer shorter guests invite attendees add people",
       },
       {
+        q: "Can several clients book the same time?",
+        a: "Yes, on every plan. Choose Group as the type of service and set the seats per time. Clients see how many seats are left, and the time closes when the last one is taken. Everyone in an online class gets the same video link.",
+        link: { label: "Scheduling", href: "/app/services" },
+        keywords: "group class workshop seats capacity spots webinar",
+      },
+      {
+        q: "Can I ask clients my own questions?",
+        a: "Yes, on every plan. Open a service under Scheduling and choose Add a question, up to 10 per service. Clients can answer with text, one or several choices, a tick box, a number, a date, a phone number or a web link. The answers show with the booking.",
+        link: { label: "Scheduling", href: "/app/services" },
+        keywords: "custom field fields form intake consent checkbox required",
+      },
+      {
+        q: "What can the AI assistant do on my booking page?",
+        a: "It answers clients' questions from your services, hours, rules and the notes you give it, and shows open times they can tap. It never books, moves or cancels anything itself. Turn it on under Settings → AI assistant, on Pro and Team. The same page shows how many replies are left this month.",
+        link: { label: "AI assistant", href: "/app/settings/assistant" },
+        keywords: "chatbot chat bot artificial intelligence automatic answers",
+        needs: "ai",
+      },
+      {
         q: "How does team assignment and round robin work?",
         a: "On Team, under Team choose who gets “Anyone available” bookings: the least busy that day, round robin taking turns, or round robin evening out the week. Give people high, normal or low priority, a daily cap, and their own booking link (yourpage/with/name).",
         link: { label: "Team", href: "/app/team" },
@@ -88,6 +120,18 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         link: { label: "Business settings", href: "/app/settings" },
         keywords: "email spam not received confirmation",
       },
+      {
+        q: "How do I get notifications on my phone?",
+        a: "On that phone, go to Settings → Phone app and tap Turn on notifications. On an iPhone or iPad, add CalBuz to your home screen first and open it from there (iOS 16.4 or later). You'll hear when a client books, moves, cancels or pays, and when we answer you.",
+        link: { label: "Phone app", href: "/app/settings/phone" },
+        keywords: "push alert sound new booking mobile iphone android",
+      },
+      {
+        q: "Notifications don't arrive on my phone",
+        a: "On that phone, go to Settings → Phone app and tap Send a test. If nothing arrives, check that the phone's own settings allow notifications from CalBuz, and that Do Not Disturb or a Focus isn't on. If you logged out, log in and turn notifications on again.",
+        link: { label: "Phone app", href: "/app/settings/phone" },
+        keywords: "push alert missing not received blocked off",
+      },
     ],
   },
   {
@@ -112,9 +156,15 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
     answers: [
       {
         q: "What's the difference between Free, Pro and Team?",
-        a: "Free covers unlimited services and bookings for one person. Pro adds branding with no CalBuz badge, deposits, automatic WhatsApp reminders, more calendars, Zoom, routing forms and integrations. Team adds up to 5 staff (more on request), round robin, walk-ins, the clinic queue, up to 5 brands under one login, sending from your own email address and the Members API.",
+        a: "Free covers unlimited services and bookings for one person. Pro takes CalBuz's name off your pages and emails (white label) and adds deposits, automatic WhatsApp reminders, more calendars, Zoom, routing forms and integrations. Team adds up to 5 staff (more on request), round robin, walk-ins, the clinic queue, up to 5 brands under one login, sending from your own email address and the Members API.",
         link: { label: "Compare plans", href: "/pricing" },
         keywords: "price pricing plan upgrade pro team free",
+      },
+      {
+        q: "How do I remove CalBuz's name from what clients see?",
+        a: "On Pro and Team it's off your booking pages, link previews, client emails and calendar files without any setup. During the free month, emails keep one small line saying CalBuz sent them. Under Settings → White label you can also use your own address, like book.yourbusiness.com.",
+        link: { label: "White label", href: "/app/settings/white-label" },
+        keywords: "whitelabel white-label badge branding logo powered by own domain custom domain",
       },
       {
         q: "How do I upgrade, cancel or get a refund?",

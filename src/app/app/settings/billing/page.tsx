@@ -12,6 +12,7 @@ import { formatLongDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { hasLiveSubscription, syncAfterCheckout } from "@/server/billing";
 import { billingMissingSetup, checkoutOrigin, clientConfig, describePriceProblem, PLAN_NAME, planPrices, type PlanPrice } from "@/server/billing/paddle";
+import { livePlans } from "@/server/site-content";
 import { adminEmails } from "@/server/staff";
 import { PLANS } from "@/lib/plans";
 import { onTrial } from "@/lib/access";
@@ -152,6 +153,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/setting
         </section>
       ) : (
         <PlanPicker
+          plans={livePlans()}
           prices={shown}
           current={current}
           currentInterval={live ? interval : null}

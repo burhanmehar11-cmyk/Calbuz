@@ -135,6 +135,77 @@ const covers = {
     s += person(300, 300, 70, GREEN);
     return s;
   })(),
+  "phone-app": (() => {
+    // A phone with today's bookings, a new booking popping up, and the app's icon with a count.
+    const text = (x, y, size, t, fill = NAVY) => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-weight="800" font-size="${size}" fill="${fill}">${t}</text>`;
+    let s = sh(`<rect x="475" y="95" width="300" height="520" rx="50" fill="${INDIGO}"/>`);
+    s += `<rect x="493" y="113" width="264" height="484" rx="36" fill="${CREAM}"/><rect x="575" y="130" width="100" height="18" rx="9" fill="${NAVY}"/>`;
+    [[AMBER, 330], [SALMON, 415], [GREEN, 500]].forEach(([f, y], i) => {
+      s += `<rect x="511" y="${y}" width="228" height="70" rx="18" fill="#fff"/><rect x="511" y="${y}" width="14" height="70" rx="7" fill="${f}"/>`;
+      s += `<rect x="543" y="${y + 18}" width="${150 - i * 22}" height="14" rx="7" fill="${NAVY}" fill-opacity="0.8"/><rect x="543" y="${y + 41}" width="${92 + i * 14}" height="12" rx="6" fill="${NAVY}" fill-opacity="0.35"/>`;
+    });
+    s += text(513, 306, 32, "Today");
+    s += sh(`<rect x="600" y="175" width="400" height="92" rx="30" fill="#fff"/>`) + `<circle cx="650" cy="221" r="29" fill="${AMBER}"/>`;
+    s += `<path d="M650 203 c-9 0 -13 7 -13 14 v7 l-5 7 h36 l-5 -7 v-7 c0 -7 -4 -14 -13 -14 z" fill="${NAVY}"/><circle cx="650" cy="236" r="4.5" fill="${NAVY}"/>`;
+    s += text(696, 215, 28, "New booking") + `<rect x="696" y="231" width="210" height="14" rx="7" fill="${NAVY}" fill-opacity="0.35"/>`;
+    s += sh(`<rect x="250" y="300" width="150" height="150" rx="38" fill="${INDIGO}"/>`);
+    s += `<path d="M356 351 a43 43 0 1 0 0 48" stroke="#fff" stroke-width="19" fill="none" stroke-linecap="round"/><rect x="346" y="327" width="26" height="26" rx="8" fill="${AMBER}"/>`;
+    s += sh(`<circle cx="398" cy="302" r="34" fill="${SALMON}"/>`) + `<text x="398" y="316" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" fill="${NAVY}">3</text>`;
+    return s;
+  })(),
+  "white-label": (() => {
+    // A booking page at the business's own address, and a label with the business's star on it.
+    let s = sh(`<rect x="310" y="140" width="560" height="410" rx="30" fill="#fff"/>`);
+    s += `<path d="M310 170 a30 30 0 0 1 30 -30 h500 a30 30 0 0 1 30 30 v48 h-560 z" fill="${INDIGO}"/>`;
+    [345, 373, 401].forEach((x) => { s += `<circle cx="${x}" cy="179" r="8" fill="#fff" fill-opacity="0.55"/>`; });
+    s += `<rect x="432" y="158" width="400" height="42" rx="21" fill="#fff"/><text x="632" y="188" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="25" fill="${NAVY}">book.yourstudio.com</text>`;
+    s += `<circle cx="395" cy="290" r="38" fill="${SALMON}"/><rect x="455" y="264" width="210" height="22" rx="11" fill="${NAVY}" fill-opacity="0.85"/><rect x="455" y="302" width="140" height="16" rx="8" fill="${NAVY}" fill-opacity="0.35"/>`;
+    [0, 1, 2].forEach((i) => { s += `<rect x="${357 + i * 158}" y="370" width="142" height="54" rx="27" fill="${i === 1 ? SALMON : "none"}" stroke="${SALMON}" stroke-width="6"/>`; });
+    s += `<rect x="357" y="456" width="458" height="60" rx="30" fill="${NAVY}"/><rect x="516" y="478" width="140" height="16" rx="8" fill="#fff" fill-opacity="0.85"/>`;
+    s += sh(`<path d="M800 385 l86 -86 h110 a28 28 0 0 1 28 28 v110 l-86 86 a28 28 0 0 1 -40 0 l-98 -98 a28 28 0 0 1 0 -40 z" fill="${AMBER}"/>`);
+    s += `<circle cx="976" cy="347" r="15" fill="${BG}" stroke="${NAVY}" stroke-width="7"/><path d="M897 372 l12 25 27 4 -20 19 5 27 -24 -13 -24 13 5 -27 -20 -19 27 -4 z" fill="${NAVY}"/>`;
+    return s;
+  })(),
+  "ai-assistant": (() => {
+    // A client's question, and an answer with times to tap.
+    const star = (x, y, r, f) => `<path d="M${x} ${y - r} q${r * 0.18} ${r * 0.82} ${r} ${r} q${-r * 0.82} ${r * 0.18} ${-r} ${r} q${-r * 0.18} ${-r * 0.82} ${-r} ${-r} q${r * 0.82} ${-r * 0.18} ${r} ${-r} z" fill="${f}"/>`;
+    let s = sh(`<path d="M480 130 h400 a38 38 0 0 1 38 38 v52 a38 38 0 0 1 -38 38 h-322 l-78 42 22 -42 h-22 a38 38 0 0 1 -38 -38 v-52 a38 38 0 0 1 38 -38 z" fill="#fff"/>`);
+    s += `<text x="680" y="207" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="36" fill="${NAVY}">Any time on Friday?</text>`;
+    s += sh(`<path d="M398 320 h470 a38 38 0 0 1 38 38 v150 a38 38 0 0 1 -38 38 h-22 l22 44 -78 -44 h-392 a38 38 0 0 1 -38 -38 v-150 a38 38 0 0 1 38 -38 z" fill="${INDIGO}"/>`);
+    s += `<rect x="404" y="360" width="330" height="20" rx="10" fill="#fff" fill-opacity="0.9"/><rect x="404" y="396" width="220" height="20" rx="10" fill="#fff" fill-opacity="0.5"/>`;
+    ["10:00", "14:30", "16:00"].forEach((t, i) => {
+      const x = 404 + i * 160;
+      s += `<rect x="${x}" y="444" width="144" height="64" rx="32" fill="${i === 1 ? AMBER : "#fff"}"/><text x="${x + 72}" y="488" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="34" fill="${NAVY}">${t}</text>`;
+    });
+    s += person(330, 200, 66, SALMON);
+    s += sh(star(945, 380, 74, AMBER)) + star(1026, 300, 32, NAVY) + star(1030, 452, 24, NAVY);
+    return s;
+  })(),
+  "booking-form-questions": (() => {
+    // A form with a written answer, a choice of one and a ticked box.
+    let s = sh(`<rect x="400" y="100" width="480" height="500" rx="32" fill="#fff"/>`);
+    s += `<rect x="440" y="142" width="210" height="20" rx="10" fill="${NAVY}" fill-opacity="0.85"/><rect x="440" y="180" width="400" height="66" rx="18" fill="${CREAM}" stroke="${NAVY}" stroke-width="6"/><rect x="464" y="204" width="180" height="18" rx="9" fill="${NAVY}" fill-opacity="0.45"/>`;
+    s += `<rect x="440" y="284" width="260" height="20" rx="10" fill="${NAVY}" fill-opacity="0.85"/>`;
+    [0, 1, 2].forEach((i) => {
+      const y = 342 + i * 48;
+      s += `<circle cx="457" cy="${y}" r="15" fill="${i === 1 ? INDIGO : "#fff"}" stroke="${i === 1 ? INDIGO : NAVY}" stroke-width="6"/>${i === 1 ? `<circle cx="457" cy="${y}" r="6" fill="#fff"/>` : ""}<rect x="490" y="${y - 9}" width="${[170, 230, 130][i]}" height="18" rx="9" fill="${NAVY}" fill-opacity="${i === 1 ? 0.85 : 0.35}"/>`;
+    });
+    s += `<rect x="440" y="498" width="44" height="44" rx="12" fill="${GREEN}"/><path d="M451 520 l9 9 l15 -18" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="504" y="511" width="250" height="18" rx="9" fill="${NAVY}" fill-opacity="0.6"/>`;
+    s += sh(`<circle cx="340" cy="215" r="78" fill="${AMBER}"/>`) + `<text x="340" y="250" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="98" fill="${NAVY}">?</text>`;
+    s += sh(`<path d="M870 340 l118 -118 a22 22 0 0 1 31 0 l27 27 a22 22 0 0 1 0 31 l-118 118 -74 16 z" fill="${SALMON}"/>`) + `<path d="M870 340 l58 58 -74 16 z" fill="${CREAM}"/>`;
+    return s;
+  })(),
+  "google-analytics": (() => {
+    // Visits as bars, with the ones that became bookings marked.
+    let s = sh(`<rect x="340" y="130" width="600" height="430" rx="32" fill="#fff"/>`);
+    s += `<path d="M390 500 H890" stroke="${NAVY}" stroke-width="8" stroke-linecap="round"/>`;
+    [[405, 90, SALMON], [505, 150, INDIGO], [605, 125, SALMON], [705, 215, INDIGO], [805, 285, AMBER]].forEach(([x, h, f]) => { s += `<path d="M${x} 496 v${-h + 16} a16 16 0 0 1 16 -16 h38 a16 16 0 0 1 16 16 v${h - 16} z" fill="${f}"/>`; });
+    s += `<path d="M440 350 L540 285 L640 315 L750 225" stroke="${NAVY}" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    [[440, 350], [540, 285], [640, 315], [750, 225]].forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${NAVY}" stroke-width="8"/>`; });
+    s += sh(`<circle cx="840" cy="165" r="60" fill="${GREEN}"/>`) + `<path d="M815 167 l17 17 l34 -37" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += sh(`<path d="M260 300 l118 46 -48 20 34 48 -28 20 -34 -48 -32 42 z" fill="${AMBER}"/>`);
+    return s;
+  })(),
 };
 
 (async () => {

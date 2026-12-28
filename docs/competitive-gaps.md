@@ -36,6 +36,20 @@ Further work on Calendly's own feature and integration lists:
 
 Not built, by choice: Salesforce (paid API editions), browser extensions (store fees), Gmail workflows (paid Google verification), a mobile app, and partner-only apps such as Yelp and Podium. A meeting notetaker would need paid transcription.
 
+## Status on 28 December 2026
+
+Added after comparing CalBuz with the standout features that AppSumo lists for similar tools:
+
+| Capability | CalBuz now | Plan |
+| --- | --- | --- |
+| White label | Pages, link previews, client emails and calendar files without CalBuz branding, and an own booking domain ([docs](workspace-tools.md)) | Pro; own sending address on Team |
+| Phone app | Installs on iPhone, iPad and Android from the browser, with booking notifications ([docs](phone-app.md)) | All |
+| Booking questions | Nine kinds of answers, up to 10 questions per service | All |
+| AI | An assistant on the booking page and drafts for service texts, hidden until `ANTHROPIC_API_KEY` is set ([docs](ai.md)) | Pro |
+| Classes with a connected calendar | One calendar event and one video meeting per class, and seats stay open after the first booking ([docs](integrations.md)) | All; Zoom on Pro |
+
+The first review lists AI as row 11, and the section above says that a mobile app isn't built. Both are covered now. Still open: SMS (row 9), a CalBuz app in Zapier (row 10), and the phone app in the App Store and Google Play, which needs developer accounts at Apple and Google.
+
 ## Suggested rollout
 
 1. **Free** — allow a client to change a single visit from their private link. Recheck availability when they submit, update calendar invitations, cancel stale reminders and confirm the new time to both parties. Measure completed changes and failed attempts. Add polls next, with votes in each participant’s time zone.

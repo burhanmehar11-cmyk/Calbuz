@@ -4,8 +4,8 @@ import { AnswerSearch } from "@/components/answer-search";
 import { JsonLd } from "@/components/landing/json-ld";
 import { guides } from "@/lib/guides";
 import { pageMetadata, siteUrl } from "@/lib/seo";
-import { SUPPORT_ANSWERS } from "@/lib/support-answers";
 import { helloAddress } from "@/server/platform-email";
+import { liveAnswers } from "@/server/site-content";
 
 export const metadata = pageMetadata(
   "/help", "CalBuz help centre: answers and scheduling guides",
@@ -14,6 +14,7 @@ export const metadata = pageMetadata(
 
 export default function GuidesPage() {
   const hello = helloAddress();
+  const answers = liveAnswers();
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20">
       <JsonLd data={{
@@ -21,7 +22,7 @@ export default function GuidesPage() {
           {
             "@type": "FAQPage",
             url: siteUrl("/help"),
-            mainEntity: SUPPORT_ANSWERS.flatMap((g) => g.answers).map((a) => ({ "@type": "Question", name: a.q, acceptedAnswer: { "@type": "Answer", text: a.a } })),
+            mainEntity: answers.flatMap((g) => g.answers).map((a) => ({ "@type": "Question", name: a.q, acceptedAnswer: { "@type": "Answer", text: a.a } })),
           },
         ],
       }} />
@@ -35,7 +36,7 @@ export default function GuidesPage() {
         <div className="rounded-3xl border border-line bg-surface p-6 sm:p-7">
           <h2 id="answers" className="text-2xl font-bold tracking-tight">Instant answers</h2>
           <p className="mt-1 text-muted">The questions we hear most. Links open your CalBuz dashboard.</p>
-          <AnswerSearch emptyHint="Our team can help: contact support." />
+          <AnswerSearch answers={answers} emptyHint="Our team can help: contact support." />
         </div>
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start" data-testid="help-contact">
           <div className="rounded-3xl border border-tint bg-tint p-6">

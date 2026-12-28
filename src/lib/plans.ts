@@ -1,5 +1,16 @@
+export type PlanInfo = {
+  name: string;
+  monthly: number;
+  who: string;
+  cta: string;
+  highlight?: boolean;
+  points: string[];
+  /** Added after the first point once AI is switched on: see livePlans in src/server/site-content.ts. */
+  aiPoints?: string[];
+};
+
 /** The plans as the pricing section and the billing page describe them (prices in US dollars). */
-export const PLANS = [
+export const PLANS: PlanInfo[] = [
   {
     name: "Free",
     monthly: 0,
@@ -7,15 +18,18 @@ export const PLANS = [
     cta: "Start free",
     points: [
       "Unlimited services and bookings",
+      "Phone app with booking alerts",
       "One Google or Outlook calendar",
       "Google Meet with Google Calendar",
       "Microsoft Teams with Outlook Calendar",
       "Group bookings and approvals",
       "Email confirmations and reminders",
       "WhatsApp links and reminder queue",
-      "Custom questions and one-time links",
+      "Your own booking questions, nine types",
+      "One-time links",
       "Business logo on your booking page",
       "Classic booking page template",
+      "Works with ChatGPT and Claude (MCP)",
       "Filter bookings by event type",
       "Download all your data",
       "Small CalBuz badge",
@@ -29,8 +43,9 @@ export const PLANS = [
     highlight: true,
     points: [
       "Everything in Free",
-      "No CalBuz badge",
-      "Deposits and pay-at-visit tracking",
+      "White label: your brand, not ours",
+      "Deposits with 0% commission",
+      "Pay-at-visit tracking",
       "Your own message templates",
       "Multiple calendars and Zoom",
       "Premium booking page templates",
@@ -46,6 +61,7 @@ export const PLANS = [
       "Multi-session packages",
       "Analytics and website embeds",
     ],
+    aiPoints: ["AI assistant and AI writing"],
   },
   {
     name: "Team",

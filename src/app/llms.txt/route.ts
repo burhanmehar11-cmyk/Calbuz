@@ -1,19 +1,18 @@
 import { posts } from "@/lib/blog";
-import { features } from "@/lib/features";
 import { guides } from "@/lib/guides";
-import { PLANS } from "@/lib/plans";
 import { siteUrl } from "@/lib/seo";
 import { solutions } from "@/lib/solutions";
+import { liveFeatures, livePlans } from "@/server/site-content";
 
 /** A plain summary of CalBuz for AI assistants and AI search (llmstxt.org). */
 export function GET() {
   const list = (items: { title: string; url: string; description: string }[]) =>
     items.map((i) => `- [${i.title}](${i.url}): ${i.description}`).join("\n");
-  const plans = PLANS.map((p) => `- ${p.name} (US$${p.monthly} a month): ${p.who}. ${p.points.slice(0, 6).join("; ")}.`).join("\n");
+  const plans = livePlans().map((p) => `- ${p.name} (US$${p.monthly} a month): ${p.who}. ${p.points.slice(0, 6).join("; ")}.`).join("\n");
   const body = [
     "# CalBuz",
     "",
-    "> CalBuz (calbuz.com) is free online appointment scheduling software for salons, clinics, coaches, fitness studios and tutors worldwide. Businesses get a booking page where clients book in their own time zone, with WhatsApp and email reminders, calendar sync, routing forms, deposits, session packages, staff scheduling and a clinic queue.",
+    "> CalBuz (calbuz.com) is free online appointment scheduling software for salons, clinics, coaches, fitness studios and tutors worldwide. Businesses get a booking page where clients book in their own time zone, with WhatsApp and email reminders, calendar sync, routing forms, group bookings, deposits, session packages, staff scheduling, white label and a clinic queue. The dashboard installs on iPhone and Android from the browser.",
     "",
     "## Plans",
     "",
@@ -27,7 +26,7 @@ export function GET() {
     "",
     "## Features",
     "",
-    list(features.map((f) => ({ title: f.title, url: siteUrl(`/features/${f.slug}`), description: f.description }))),
+    list(liveFeatures().map((f) => ({ title: f.title, url: siteUrl(`/features/${f.slug}`), description: f.description }))),
     "",
     "## Guides",
     "",
