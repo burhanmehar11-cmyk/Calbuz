@@ -66,6 +66,9 @@ export function diffDays(a: string, b: string): number {
 /* ---------- Display formatting (brand rules: "3:00 PM", "Tue, 15 Dec") ---------- */
 
 /** "3:00 PM" */
+/** "December 2026". */
+export const formatMonth = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-US", { timeZone, month: "long", year: "numeric" }).format(instant);
+
 /** "45 min", "1 hour", "1 h 15 min". */
 export function lengthLabel(minutes: number): string {
   const [h, m] = [Math.floor(minutes / 60), minutes % 60];

@@ -93,6 +93,11 @@ export default function PrivacyPage() {
           last day you asked for. For two days we also keep a code made from your IP address, to limit misuse.
         </li>
         <li>
+          If you review a visit: your stars, what you write and the name you choose to show with it. They appear on the business&rsquo;s
+          public booking page, unless the business hides them. You can change a review for 90 days after the visit, and delete it at any
+          time, from the private link to your booking.
+        </li>
+        <li>
           If you tell the business you paid it directly: the method, an optional transaction ID and an optional
           screenshot of the payment, which only that business can see.
         </li>

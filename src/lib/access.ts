@@ -25,6 +25,7 @@ export function effectiveBusiness(b: Business): Business {
     clinicQueueEnabled: hasTeam(b) && b.clinicQueueEnabled,
     allowPayAtVisit: hasPro(b) && b.allowPayAtVisit,
     paymentInstructions: hasPro(b) ? b.paymentInstructions : null,
+    reviews: hasPro(b) ? b.reviews : null,
   };
 }
 

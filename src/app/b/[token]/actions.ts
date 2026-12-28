@@ -8,6 +8,7 @@ import { afterLineChange, setPatientWhatsapp } from "@/server/message-jobs";
 import { afterBookingRescheduled, afterClientCancelled, afterPaymentClaim } from "@/server/booking-hooks";
 import { submitClaim } from "@/server/payments/manual";
 import { notifyBooking } from "@/server/notifications";
+import { deleteReview, saveReview } from "@/server/reviews";
 
 export async function cancelBooking(token: string, reason?: string): Promise<{ error?: string }> {
   const result = await cancelByClient(token, typeof reason === "string" ? reason : null);
@@ -18,6 +19,19 @@ export async function cancelBooking(token: string, reason?: string): Promise<{ e
   after(() => notifyBooking(row.id, "cancelled"));
   refresh();
   return {};
+}
+
+export async function sendReview(token: string, _: { error?: string } | undefined, fd: FormData): Promise<{ error?: string }> {
+  if (typeof token !== "string") return {};
+  const result = await saveReview(token, { rating: fd.get("rating"), body: fd.get("body"), name: fd.get("name") });
+  if (!result.error) refresh();
+  return result;
+}
+
+export async function removeReview(token: string) {
+  if (typeof token !== "string") return;
+  await deleteReview(token);
+  refresh();
 }
 
 export type RescheduleState = { error?: string; slotTaken?: boolean } | undefined;

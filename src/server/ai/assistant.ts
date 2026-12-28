@@ -13,6 +13,7 @@ import { formatPhone } from "@/lib/phone";
 import { addDaysToKey, dateKeyInZone, diffDays, formatMinutes, weekdayOfKey } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "../availability";
 import { getActiveServices } from "../public";
+import { publicRating } from "../reviews";
 import { aiReady, askModel, type Usage } from "./client";
 import { aiMonth } from "./usage";
 
@@ -69,7 +70,8 @@ export async function assistantOpen(b: Business): Promise<boolean> {
 async function publishedFacts(b: Business, services: Service[]) {
   const shown = services.slice(0, 60);
   const about = shown.length > 15 ? 120 : 300;
-  const [hours, people] = await Promise.all([
+  const [rating, hours, people] = await Promise.all([
+    publicRating(b),
     db.select().from(weeklyHours).where(and(eq(weeklyHours.businessId, b.id), isNull(weeklyHours.staffId))).orderBy(asc(weeklyHours.weekday), asc(weeklyHours.startMinute)),
     Promise.all(shown.map((s) => staffForService(db, b, s.id))),
   ]);
@@ -83,6 +85,7 @@ async function publishedFacts(b: Business, services: Service[]) {
       whatsapp: b.whatsappNumber ? formatPhone(b.whatsappNumber) : null,
       opening_hours: hours.map((h) => `${WEEKDAYS[h.weekday]} ${formatMinutes(h.startMinute)} to ${formatMinutes(h.endMinute)}`),
       time_zone: b.timezone,
+      ...(rating ? { stars_from_clients: `${rating.average.toFixed(1)} out of 5 from ${rating.count} review${rating.count === 1 ? "" : "s"}, which are on this page` } : {}),
       changes_and_cancellations: policy ? [...policy.lines, policy.text].filter(Boolean) : ["Clients can change or cancel online with the link in their confirmation."],
     },
     services: shown.map((s, i) => ({

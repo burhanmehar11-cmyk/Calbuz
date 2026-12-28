@@ -20,6 +20,7 @@ import {
   LockKeyhole,
   MoreHorizontal,
   Settings,
+  Star,
   Ticket,
   Users,
   UsersRound,
@@ -51,6 +52,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
     items: [
       { href: "/app/clients", label: "Clients", icon: Users },
       { href: "/app/waitlist", label: "Waiting list", icon: Hourglass, pro: true },
+      { href: "/app/reviews", label: "Reviews", icon: Star, pro: true },
       { href: "/app/members", label: "Members", icon: BadgeCheck, pro: true },
       { href: "/app/reminders", label: "Reminders", icon: BellRing },
     ],

@@ -43,6 +43,7 @@ const agendaColumns = {
     where h.booking_id = ${bookings.id}
   )), '')`,
   claim: pendingClaim,
+  reviewed: sql<boolean>`exists (select 1 from reviews r where r.booking_id = ${bookings.id})`,
 };
 
 /** Bookings with client, service and staff, between two instants. */

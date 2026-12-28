@@ -3,10 +3,10 @@ import { hasPro, hasTeam } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
 import { hostLabel } from "@/lib/hosts";
 import "server-only";
-import { and, eq, gt, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/db";
-import { bookingEmailSends, bookings, businesses, clients, users } from "@/db/schema";
+import { bookingEmailSends, bookings, businesses, clients, reviews, users, type Review } from "@/db/schema";
 import {
   DEFAULT_REMINDERS,
   dueReminder,
@@ -25,6 +25,8 @@ import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
+import { ASK_AGAIN_DAYS, canReview, REVIEWED_DAYS, reviewSettings, starText } from "@/lib/reviews";
+import { siteUrl } from "@/lib/seo";
 import { formatDate, formatTime, lengthLabel } from "@/lib/time";
 import { headerName, whiteLabel, whiteLabelEmail } from "@/lib/white-label";
 import { recordEventSafe } from "./activity";
@@ -136,7 +138,7 @@ export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean }
   });
 }
 
-type LayoutOptions = { badge?: ShellInput["badge"]; business?: BookingWithRelations["business"] | null };
+type LayoutOptions = { badge?: ShellInput["badge"]; noteLink?: ShellInput["noteLink"]; business?: BookingWithRelations["business"] | null };
 
 /** Whose email it is: on Pro the business's own look and nothing of CalBuz's. */
 function dressedFor(b: BookingWithRelations["business"]): Pick<ShellInput, "origin" | "brand" | "business"> {
@@ -173,6 +175,7 @@ function layout(
     rows,
     button,
     note: footer,
+    noteLink: opts.noteLink,
     footer: !b
       ? "Sent by CalBuz to the owner of this booking page."
       : whiteLabelEmail(b)
@@ -644,6 +647,109 @@ async function sendReminderEmails(now: Date): Promise<number> {
   return sent;
 }
 
+const REVIEW_KEY = "review";
+
+/** The booking's client wasn't asked by this business in the last months, and left no review in the last year. */
+function notAskedLately(now: Date) {
+  const since = (days: number) => sql`${new Date(now.getTime() - days * 86_400_000).toISOString()}::timestamptz`;
+  return sql`not exists (
+    select 1 from ${bookingEmailSends} s join ${bookings} b on b.id = s.booking_id
+    where b.client_id = ${bookings.clientId} and s.kind = ${REVIEW_KEY} and s.sent_at > ${since(ASK_AGAIN_DAYS)}
+  ) and not exists (
+    select 1 from ${reviews} r join ${bookings} b on b.id = r.booking_id
+    where b.client_id = ${bookings.clientId} and r.created_at > ${since(REVIEWED_DAYS)}
+  )`;
+}
+
+/** Takes this visit as the one to ask about, when the business asks and it's this client's turn. */
+async function claimReviewAsk({ business, booking }: BookingWithRelations, now: Date): Promise<boolean> {
+  if (!reviewSettings(business)?.ask || !canReview(business, booking, now)) return false;
+  const [turn] = await db.select({ id: bookings.id }).from(bookings).where(and(eq(bookings.id, booking.id), notAskedLately(now)));
+  return !!turn && claimSend(booking.id, [REVIEW_KEY]);
+}
+
+const reviewButton = (data: BookingWithRelations) => ({ label: "Leave a review", url: `${manageUrl(data.business, data.booking)}#review` });
+
+/** Pro: asks clients how it was, within a day of their visit. With a follow-up email on, that one asks instead. */
+async function sendReviewRequests(now: Date): Promise<number> {
+  const due = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .innerJoin(clients, eq(clients.id, bookings.clientId))
+    .innerJoin(businesses, eq(businesses.id, bookings.businessId))
+    .where(
+      and(
+        isNull(businesses.suspendedAt),
+        sql`(${businesses.reviews}->>'ask')::boolean`,
+        isNull(businesses.followUpEmail),
+        eq(bookings.status, "confirmed"),
+        ne(bookings.attendance, "no_show"),
+        ne(bookings.source, "imported"),
+        isNotNull(clients.email),
+        lte(bookings.endAt, now),
+        gt(bookings.endAt, new Date(now.getTime() - 3 * 86_400_000)),
+        notAskedLately(now),
+      ),
+    )
+    .orderBy(desc(bookings.endAt))
+    .limit(200);
+  let sent = 0;
+  for (const { id } of due) {
+    const data = await getBookingById(id);
+    if (!data?.client.email || !(await claimReviewAsk(data, now))) continue;
+    const { booking, business, service, client } = data;
+    const tz = booking.inviteeTimezone ?? business.timezone;
+    const { html, text } = layout(
+      `How was your visit to ${business.name}?`,
+      [["Your visit", `${service.name}, ${formatDate(booking.startAt, tz)}`]],
+      reviewButton(data),
+      "It takes a minute: choose the stars, and add a few words if you like.",
+      `Hi ${client.name.split(" ")[0]}, thanks for coming. Would you tell others how it was?`,
+      { badge: { label: "Your opinion", tone: "info" }, business },
+    );
+    try {
+      await sendMail({ businessId: business.id, toClient: true, to: data.client.email, replyTo: await ownerEmail(business.ownerId), subject: `How was your visit to ${business.name}?`, html, text });
+      sent++;
+      await recordBookingEvent(booking, "messaging.review_request", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
+    } catch (err) {
+      await db.delete(bookingEmailSends).where(and(eq(bookingEmailSends.bookingId, id), eq(bookingEmailSends.kind, REVIEW_KEY)));
+      console.error("[email] review request failed", id, err);
+    }
+  }
+  return sent;
+}
+
+/** A client left a review: the owner hears what they said. */
+export async function sendNewReviewEmail(data: BookingWithRelations, review: Review): Promise<void> {
+  const { booking, business, service, staff } = data;
+  const to = await ownerEmail(business.ownerId);
+  if (!to) return;
+  const { html, text } = layout(
+    `${starText(review.rating)} from ${review.name}`,
+    [["Visit", `${service.name}${staff ? ` with ${staff.name}` : ""}, ${formatDate(booking.startAt, business.timezone)}`], ["Booking", `#${booking.code}`]],
+    { label: review.status === "new" ? "Check it and reply" : "Reply to it", url: siteUrl("/app/reviews") },
+    review.status === "new" ? "It isn't on your booking page yet. It shows once you've checked it." : "It's on your booking page now. A short reply shows others that you care.",
+    review.body || "They gave stars without writing anything.",
+    { badge: { label: "New review", tone: review.rating >= 4 ? "good" : "info" } },
+  );
+  await sendMail({ businessId: business.id, to, subject: `New review: ${starText(review.rating)} from ${review.name}`, html, text });
+}
+
+/** The owner answered a review: its writer gets the answer. */
+export async function sendReviewReplyEmail(data: BookingWithRelations, review: Review): Promise<void> {
+  const { booking, business, service, client } = data;
+  if (!client.email || !review.reply) return;
+  const { html, text } = layout(
+    `${business.name} replied to your review`,
+    [["Your review", [starText(review.rating), review.body].filter(Boolean).join(" ")], ["Your visit", `${service.name}, ${formatDate(booking.startAt, booking.inviteeTimezone ?? business.timezone)}`]],
+    { label: "See your review", url: reviewButton(data).url },
+    `Thanks again for booking with ${business.name}.`,
+    review.reply,
+    { badge: { label: "Reply", tone: "info" }, business },
+  );
+  await sendMail({ businessId: business.id, toClient: true, to: client.email, replyTo: await ownerEmail(business.ownerId), subject: `${business.name} replied to your review`, html, text });
+}
+
 /** Pro: a thank-you email after the visit, with a link to book again. No-shows don't get one. */
 async function sendFollowUpEmails(now: Date): Promise<number> {
   const due = await db
@@ -675,13 +781,16 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
     const tz = data.booking.inviteeTimezone ?? data.business.timezone;
     const vars = emailVars(data, tz);
     const message = renderEmail(f.message || "Thanks for visiting [business], [name]. We hope to see you again soon.", vars);
+    // One email is enough: it asks for the review too.
+    const ask = await claimReviewAsk(data, now);
+    const again = { label: "Book again", url: bookingPageUrl(data.business) };
     const { html, text } = layout(
       `Thank you from ${data.business.name}`,
       [["Your visit", `${data.service.name}, ${formatDate(data.booking.startAt, tz)}`]],
-      { label: "Book again", url: bookingPageUrl(data.business) },
-      `Thanks again for booking with ${data.business.name}.`,
+      ask ? reviewButton(data) : again,
+      ask ? "Tell others how it was: choose the stars, and add a few words if you like." : `Thanks again for booking with ${data.business.name}.`,
       message,
-      { badge: { label: "Thank you", tone: "info" }, business: data.business }
+      { badge: { label: "Thank you", tone: "info" }, noteLink: ask ? again : undefined, business: data.business }
     );
     try {
       const replyTo = await ownerEmail(data.business.ownerId);
@@ -689,17 +798,18 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
       sent++;
       await recordBookingEvent(data.booking, "messaging.follow_up_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
     } catch (err) {
-      await db.delete(bookingEmailSends).where(and(eq(bookingEmailSends.bookingId, id), eq(bookingEmailSends.kind, FOLLOW_UP_KEY)));
+      await db.delete(bookingEmailSends).where(and(eq(bookingEmailSends.bookingId, id), inArray(bookingEmailSends.kind, [FOLLOW_UP_KEY, ...(ask ? [REVIEW_KEY] : [])])));
       console.error("[email] follow-up failed", id, err);
     }
   }
   return sent;
 }
 
-/** Automatic emails: reminders before bookings, follow-ups after, and confirmations that didn't go out. */
-export async function sendDueReminders(now = new Date()): Promise<{ reminders: number; followUps: number; confirmations: number }> {
+/** Automatic emails: reminders before bookings, follow-ups and review requests after, and confirmations that didn't go out. */
+export async function sendDueReminders(now = new Date()): Promise<{ reminders: number; followUps: number; reviewRequests: number; confirmations: number }> {
   const reminders = await sendReminderEmails(now);
   const followUps = await sendFollowUpEmails(now);
+  const reviewRequests = await sendReviewRequests(now);
   // Retry confirmations that didn't go out (best-effort sends can be cut short).
   const unsent = await db
     .select({ id: bookings.id })
@@ -729,9 +839,9 @@ export async function sendDueReminders(now = new Date()): Promise<{ reminders: n
     actor: { type: "worker", id: "reminders" },
     channel: "job",
     result: "ok",
-    metadata: { reminders, followUps, confirmations, retried: unsent.length, transport: mailTransportName() },
+    metadata: { reminders, followUps, reviewRequests, confirmations, retried: unsent.length, transport: mailTransportName() },
   });
-  return { reminders, followUps, confirmations };
+  return { reminders, followUps, reviewRequests, confirmations };
 }
 
 /**

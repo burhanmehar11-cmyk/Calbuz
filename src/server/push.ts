@@ -131,7 +131,7 @@ async function deliver(devices: Device[], m: Message) {
 const address = { id: pushSubscriptions.id, endpoint: pushSubscriptions.endpoint, p256dh: pushSubscriptions.p256dh, auth: pushSubscriptions.auth };
 
 /** What clients do, and our team's answers. News from CalBuz never buzzes anyone's phone. */
-const WORTH_A_BUZZ = new Set(["booking.booked", "booking.requested", "booking.cancelled", "booking.rescheduled", "booking.paid", "poll.vote", "support.reply"]);
+const WORTH_A_BUZZ = new Set(["booking.booked", "booking.requested", "booking.cancelled", "booking.rescheduled", "booking.paid", "poll.vote", "review.new", "support.reply"]);
 
 /** Sends something the bell shows to every device where its owner turned notifications on. Best effort. */
 export async function pushNotice(n: { id: string; businessId: string; kind: string; title: string; body: string | null; href: string | null }) {

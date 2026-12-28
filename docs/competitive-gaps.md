@@ -52,16 +52,15 @@ The first review lists AI as row 11, and the section above says that a mobile ap
 
 ### What AppSumo lists that CalBuz still lacks
 
-Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz has the rest of them, and has added a waiting list, copies of booking emails for colleagues, and extras since. The order is a suggestion, by how many bookings each might bring in, without usage data behind it.
+Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz has the rest of them, and has added a waiting list, copies of booking emails for colleagues, extras and reviews since. The order is a suggestion, by how many bookings each might bring in, without usage data behind it.
 
 | | Missing | Listed by | What a CalBuz customer can do today |
 | --- | --- | --- | --- |
 | 1 | Booking pages in other languages | TidyCal (30+), Trafft | The pages are in English; WhatsApp messages come in six languages |
-| 2 | Ratings and reviews | Trafft | Nothing |
-| 3 | Gift cards | Trafft | One discount code per service |
-| 4 | Rooms and equipment that can't be booked twice | Trafft | Free times are worked out per staff member, not per room |
-| 5 | Invoices with tax | Trafft | Record payments, without an invoice |
-| 6 | Commission per staff member | Trafft | Staff reports without commission |
+| 2 | Gift cards | Trafft | One discount code per service |
+| 3 | Rooms and equipment that can't be booked twice | Trafft | Free times are worked out per staff member, not per room |
+| 4 | Invoices with tax | Trafft | Record payments, without an invoice |
+| 5 | Commission per staff member | Trafft | Staff reports without commission |
 
 Online card payments are on all three lists. Stripe and PayPal are built but shown as "coming soon" until CalBuz's own accounts there are connected ([docs](payments.md)). An owner can write reminders and follow-ups, but not the text of the confirmation email.
 

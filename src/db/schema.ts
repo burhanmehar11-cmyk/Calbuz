@@ -82,6 +82,7 @@ export const templateKeyEnum = pgEnum("template_key", [
   "owner_confirm",
   "reminder",
   "payment_due",
+  "review_request",
   "client_reschedule",
   "rebook",
 ]);
@@ -121,6 +122,16 @@ export interface BookedExtra {
   priceMinor: number;
   minutes: number;
   quantity: number;
+}
+
+/** Reviews from clients (Pro). The rules are in src/lib/reviews.ts. */
+export interface ReviewSettings {
+  /** Show new ones only after the owner has looked at them. */
+  checkFirst: boolean;
+  /** Email clients after their visit to ask for one. */
+  ask: boolean;
+  /** Another place to leave one (a Google page, say), offered to everyone who does. */
+  link: string | null;
 }
 
 /* ---------- Accounts ---------- */
@@ -326,6 +337,8 @@ export const businesses = pgTable("businesses", {
   /** Email reminders before each booking (see src/lib/email-reminders.ts). Custom text and more than one need Pro. */
   emailReminders: jsonb("email_reminders").$type<EmailReminder[]>().notNull().default([{ minutesBefore: 1440 }]),
   /** Pro: a thank-you email after the visit; null = off. */
+  /** Pro: collect reviews and show them on the booking page; null = off. */
+  reviews: jsonb("reviews").$type<ReviewSettings>(),
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   /** Pro: an AI assistant on the booking page that answers questions and finds a time. */
   aiAssistant: boolean("ai_assistant").notNull().default(false),
@@ -824,6 +837,7 @@ export type ContactMode = (typeof contactModeEnum.enumValues)[number];
 export type SingleUseLink = typeof singleUseLinks.$inferSelect;
 export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
 export type BookingCopy = typeof bookingCopies.$inferSelect;
+export type Review = typeof reviews.$inferSelect;
 export type PlatformStaff = typeof platformStaff.$inferSelect;
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
 export type ActivityEvent = typeof activityEvents.$inferSelect;
@@ -1033,6 +1047,34 @@ export const waitlistEntries = pgTable(
     index("waitlist_business_idx").on(t.businessId, t.status, t.createdAt),
     index("waitlist_visitor_idx").on(t.visitor, t.createdAt),
   ],
+);
+
+/** What a client said about a visit (Pro): one per booking, written from their private booking page. */
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .unique()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    /** One to five stars. */
+    rating: integer("rating").notNull(),
+    /** Their words; "" = stars alone. */
+    body: text("body").notNull().default(""),
+    /** The name shown with it, which they choose. */
+    name: text("name").notNull(),
+    /** new = waiting for the owner to look. The average counts all of them. */
+    status: text("status").$type<"new" | "shown" | "hidden">().notNull(),
+    reply: text("reply"),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("reviews_business_idx").on(t.businessId, t.createdAt)],
 );
 
 /** Colleagues who get a copy of booking emails (Pro). They say yes once, from an email, and can stop at any time. */

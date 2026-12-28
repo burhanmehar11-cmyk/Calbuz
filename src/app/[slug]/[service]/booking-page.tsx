@@ -8,6 +8,7 @@ import { resolveDesign } from "@/lib/booking-design";
 import { db } from "@/db";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
+import { RatingLine } from "@/components/reviews";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { allTimeZones } from "@/lib/countries";
 import { formatMoney } from "@/lib/money";
@@ -22,6 +23,7 @@ import { durationChoices } from "@/lib/booking-options";
 import { extrasMinutes, extrasOf, pickExtras } from "@/lib/extras";
 import { memberPrice, quarterOf } from "@/lib/members";
 import { freeUsed } from "@/server/members";
+import { publicRating } from "@/server/reviews";
 import { waitlistOn } from "@/server/waitlist";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
@@ -53,9 +55,10 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const used = member ? await freeUsed(db, member, service, now, business.timezone) : 0;
   const perk = member ? memberPrice(service, used) : null;
   const freeLeft = member ? Math.max(0, (service.memberFreePerQuarter ?? 0) - used) : 0;
-  const [people, guestsEnabled] = await Promise.all([
+  const [people, guestsEnabled, rating] = await Promise.all([
     staffForService(db, business, service.id),
     packageToken ? false : canInviteGuests(db, business.id, now),
+    packageToken || link ? null : publicRating(business),
   ]);
   const pickedStaff = requestedStaff && people.length > 1 && people.some((p) => p.id === requestedStaff) ? requestedStaff : null;
   const length = requestedLength && lengths.includes(requestedLength) ? requestedLength : service.durationMinutes;
@@ -120,6 +123,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               </p>
             ) : null}
             <h1 className="text-2xl font-bold tracking-[-0.02em] text-balance skin-title @3xl:text-[1.65rem] @3xl:leading-tight">{service.name}</h1>
+            {rating ? <p className="mt-2"><RatingLine rating={rating} href={`/${business.slug}#reviews`} /></p> : null}
             <ul className="mt-4 space-y-2.5 text-[15px]">
               {meta.map((m, i) => (
                 <li key={i} className="flex items-start gap-3 font-semibold text-muted" data-testid={m.testid}>

@@ -1,6 +1,6 @@
 import { hasPro } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
-import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, UserX, X, Video } from "lucide-react";
+import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, Star, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
@@ -8,6 +8,7 @@ import { isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
+import { canReview } from "@/lib/reviews";
 import { formatDate, formatTime } from "@/lib/time";
 import type { AgendaItem } from "@/server/owner";
 import { bookingVars, messageLink, type SavedTemplates } from "@/server/messages";
@@ -75,6 +76,10 @@ export function BookingCard({
   const confirmLink = messageLink("owner_confirm", vars, client.phone, templates, language);
   const payLink =
     booking.paymentStatus === "due" ? messageLink("payment_due", vars, client.phone, templates, language) : null;
+
+  const reviewLink = client.phone && !item.reviewed && canReview(business, booking, new Date())
+    ? messageLink("review_request", { ...vars, link: `${vars.link}#review` }, client.phone, templates, language)
+    : null;
 
   const Root = bare ? "div" : "li";
   return (
@@ -275,6 +280,11 @@ export function BookingCard({
                 <Banknote size={15} /> Paid in full
               </button>
             </form>
+          ) : null}
+          {reviewLink ? (
+            <a href={reviewLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
+              <Star size={15} /> Ask for a review
+            </a>
           ) : null}
           {!pending ? (
             <form action={cancelOwnedBooking.bind(null, booking.id)} className="ml-auto">

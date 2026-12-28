@@ -10,12 +10,14 @@ import { notFound } from "next/navigation";
 import { ChevronRight, Clock, MapPin } from "lucide-react";
 import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
+import { RatingLine, ReviewsSection } from "@/components/reviews";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { DEFAULT_TEMPLATES, renderTemplate, waLink } from "@/lib/whatsapp";
 import { assistantOpen } from "@/server/ai/assistant";
 import { clientMetadata } from "@/server/client-metadata";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
+import { publicReviews } from "@/server/reviews";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { Assistant } from "./assistant";
 
@@ -41,7 +43,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
   if (!business) notFound();
-  const services = await getActiveServices(business);
+  const [services, reviews] = await Promise.all([getActiveServices(business), publicReviews(business)]);
   const design = resolveDesign(business.bookingDesign, planTier(business));
   const team = design.showTeam
     ? await db
@@ -68,6 +70,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
         <div className="skin-cover mb-5" data-cover={design.cover} data-testid="booking-cover" aria-hidden="true" />
       ) : null}
       <BusinessHeader business={business} />
+      {reviews ? <p className="mt-3"><RatingLine rating={reviews.rating} href="#reviews" /></p> : null}
       {business.description ? <p className="mt-4 text-[15px] text-muted">{business.description}</p> : null}
     </>
   );
@@ -168,6 +171,8 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
     </>
   );
 
+  const said = reviews ? <ReviewsSection data={reviews} business={business} /> : null;
+
   return (
     <main className={`mx-auto px-4 py-8 ${wide ? "max-w-5xl" : grid ? "max-w-3xl" : "max-w-lg"}`}>
       <Brand business={business} tags>
@@ -182,6 +187,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
             <div className="md:[&>:first-child]:mt-0">
               {assistant}
               {list}
+              {said}
             </div>
           </div>
         ) : (
@@ -190,6 +196,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
             {assistant}
             {list}
             {teamSection}
+            {said}
             {contact}
           </>
         )}

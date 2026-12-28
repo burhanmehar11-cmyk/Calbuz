@@ -26,12 +26,15 @@ import { ClaimForm, CopyButton } from "./pay-direct";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
 import { LiveQueue } from "./live-queue";
+import { ReviewCard } from "./review";
 import { WhatsappUpdates } from "./whatsapp-updates";
 import { patientQueueState } from "@/server/queue";
 import { isOptedOut } from "@/server/message-jobs";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { hasPro } from "@/lib/access";
 import { redirectTarget } from "@/lib/after-booking";
+import { canReview, publicName, reviewSettings } from "@/lib/reviews";
+import { reviewOf } from "@/server/reviews";
 import { AfterBookingRedirect } from "@/components/after-booking-redirect";
 import { liveDomain } from "@/lib/white-label";
 import { clientMetadata } from "@/server/client-metadata";
@@ -70,6 +73,8 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const cancelled = booking.status === "cancelled";
   const pending = booking.status === "pending_approval";
   const past = hasEnded(booking);
+  const review = past ? ((await reviewOf(booking.id)) ?? null) : null;
+  const mayReview = canReview(business, booking, new Date());
 
   const saved = await loadTemplates(business);
   const vars = bookingVars(business, service, booking, client);
@@ -147,6 +152,20 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         ) : null}
         {redirectTo ? <AfterBookingRedirect url={redirectTo} business={business.name} /> : null}
       </div>
+
+      {review || mayReview ? (
+        // Starts afresh once a review is saved or deleted.
+        <ReviewCard
+          key={review?.updatedAt.toISOString() ?? "new"}
+          token={token}
+          business={business.name}
+          review={review && { rating: review.rating, body: review.body, name: review.name, status: reviewSettings(business) ? review.status : "off", reply: review.reply }}
+          canWrite={mayReview}
+          checkFirst={!!reviewSettings(business)?.checkFirst}
+          link={reviewSettings(business)?.link ?? null}
+          suggestedName={publicName(client.name)}
+        />
+      ) : null}
 
       {series.length > 0 && <section className="card mt-6 space-y-3 p-5">
         <h2 className="font-bold">Your weekly appointments</h2>
