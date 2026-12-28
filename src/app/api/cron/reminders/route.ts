@@ -3,6 +3,7 @@ import { purgeSignIns } from "@/server/admin/networks";
 import { forgetVisitors } from "@/server/ai/usage";
 import { checkDueDomains } from "@/server/domains";
 import { sendDueReminders } from "@/server/email";
+import { runGiftCards } from "@/server/gift-cards";
 import { retryIntegrationSync } from "@/server/integrations/sync";
 import { testClock } from "@/server/test-clock";
 import { sendTrialEndedEmails, sendTrialEndingEmails } from "@/server/trial";
@@ -36,10 +37,14 @@ export async function GET(request: Request) {
     console.error("Waiting list checks failed", err);
     return null;
   });
+  const giftCards = await runGiftCards(now).catch((err) => {
+    console.error("Gift card checks failed", err);
+    return null;
+  });
   // Last: a domain that doesn't answer takes seconds to give up on.
   const domains = await checkDueDomains(now).catch((err) => {
     console.error("Booking domain checks failed", err);
     return null;
   });
-  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails, waitlists, domains }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails, waitlists, giftCards, domains }, { headers: { "Cache-Control": "no-store" } });
 }

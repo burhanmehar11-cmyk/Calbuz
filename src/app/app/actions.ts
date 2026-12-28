@@ -5,7 +5,7 @@ import { meetHosts } from "@/server/availability";
 import { hasPro, hasTeam, canOffer, staffLimit, PACKAGE_LIMIT, upgradeUrl } from "@/lib/access";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { NOTICE_CHOICES } from "@/lib/booking-policy";
@@ -41,9 +41,10 @@ import { isDateKey, parseTimeToMinutes, zonedToUtc } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { decideClaim } from "@/server/payments/manual";
 import { recordEventSafe } from "@/server/activity";
-import { BookingError, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
+import { payByGiftCard, takeGiftCardOff } from "@/server/gift-cards";
+import { BookingError, cancelByOwner, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
 import { after } from "next/server";
-import { afterBookingCancelled, afterBookingSaved } from "@/server/booking-hooks";
+import { afterOwnerCancelled, afterBookingSaved } from "@/server/booking-hooks";
 import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
 import { needsOf, ownRooms } from "@/server/rooms";
@@ -103,6 +104,22 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
   refresh();
 }
 
+/** Pays for a booking with a client's gift card. Cards keep working on Free: people paid for them. */
+export async function payWithGiftCard(bookingId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const { user, business } = await requireBusiness();
+  if (!z.uuid().safeParse(bookingId).success) return { error: "This booking wasn’t found." };
+  const result = await payByGiftCard(business, user.id, bookingId, String(fd.get("code") ?? ""));
+  refresh();
+  return result;
+}
+
+export async function takeOffGiftCard(bookingId: string) {
+  const { user, business } = await requireBusiness();
+  if (!z.uuid().safeParse(bookingId).success) return;
+  await takeGiftCardOff(business, user.id, bookingId);
+  refresh();
+}
+
 /** The owner checked their account: the client's "I've paid" is confirmed or not received. */
 export async function decidePaymentClaim(claimId: string, decision: "confirmed" | "rejected") {
   const { business } = await requireBusiness();
@@ -140,20 +157,17 @@ export async function approveBooking(bookingId: string) {
 }
 
 export async function cancelOwnedBooking(bookingId: string) {
-  const { business, booking } = await ownedBooking(bookingId);
-  const changed = await db
-    .update(bookings)
-    .set({ status: "cancelled", cancelledAt: new Date() })
-    .where(and(eq(bookings.id, booking.id), ne(bookings.status, "cancelled")))
-    .returning({ id: bookings.id });
-  if (changed.length > 0) {
+  const { business } = await requireBusiness();
+  if (!z.uuid().safeParse(bookingId).success) return;
+  const booking = await cancelByOwner(business, bookingId);
+  if (booking) {
     await recordBookingEvent({ ...booking, status: "cancelled" }, "booking.cancelled", { type: "user", id: business.ownerId }, {
       by: "host",
       was_pending: booking.status === "pending_approval",
     });
     await touchLineOf(booking);
     if (booking.queueDate) after(() => afterLineChange(booking));
-    after(() => afterBookingCancelled(booking.id));
+    after(() => afterOwnerCancelled(booking.id));
   }
   refresh();
 }

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { CalendarClock, CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
+import { CalendarClock, CalendarPlus, CheckCircle2, CreditCard, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { bookingTotal, isDeposit as depositOf } from "@/lib/booking-price";
@@ -21,8 +21,8 @@ import { getBookingById, packageBalance, getBookingByToken, hasEnded } from "@/s
 import { blockedMessage, clientChange, policyForClients, policyOf } from "@/lib/booking-policy";
 import { payOptions } from "@/server/payments";
 import { manualPayState } from "@/server/payments/manual";
-import { copyValue, displayValue, isMethodKind, KIND_INFO, payUrl } from "@/lib/payment-methods";
-import { ClaimForm, CopyButton } from "./pay-direct";
+import { PayMethods } from "@/components/pay-methods";
+import { ClaimForm } from "./pay-direct";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
 import { LiveQueue } from "./live-queue";
@@ -34,6 +34,7 @@ import { BookingThemeFooter } from "@/components/booking-footer";
 import { hasPro } from "@/lib/access";
 import { redirectTarget } from "@/lib/after-booking";
 import { canReview, publicName, reviewSettings } from "@/lib/reviews";
+import { givesBack, returnedByCancelling } from "@/server/gift-money";
 import { reviewOf } from "@/server/reviews";
 import { AfterBookingRedirect } from "@/components/after-booking-redirect";
 import { liveDomain } from "@/lib/white-label";
@@ -94,6 +95,16 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const isDeposit = depositOf(booking, service);
   const extras = booking.extras ?? [];
   const total = bookingTotal(booking, service);
+  const money = (minor: number) => formatMoney(minor, business.currency);
+  const back = cancelled ? await returnedByCancelling(booking, business.timezone) : null;
+  /** Still to pay once the deposit is there, or on Free, where only gift cards count as paid. */
+  const later = booking.totalMinor !== null && !booking.packageRootId && (booking.paymentStatus === "deposit_paid" || (booking.paymentStatus === "none" && booking.giftMinor > 0)) ? total - booking.amountPaidMinor : 0;
+  const payment = cancelled && ["due", "pay_at_visit", "none"].includes(booking.paymentStatus) ? null
+    : booking.paymentStatus === "none" ? (booking.giftMinor ? (later > 0 ? `${money(later)} left to pay` : "Paid") : null)
+    : booking.paymentStatus === "paid" ? "Paid"
+    : booking.paymentStatus === "pay_at_visit" ? `${money(outstanding)} at your visit`
+    : booking.paymentStatus === "deposit_paid" ? "Deposit paid"
+    : `${money(outstanding)} ${isDeposit ? "deposit due" : "due"}`;
   const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60_000);
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
@@ -247,27 +258,33 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             <dt className="text-muted">Booking</dt>
             <dd className="text-right font-semibold">#{booking.code}</dd>
           </div>
-          {booking.paymentStatus !== "none" && booking.totalMinor !== null && (isDeposit || extrasPrice(extras) > 0) ? (
+          {booking.totalMinor !== null && (booking.giftMinor > 0 || (booking.paymentStatus !== "none" && (isDeposit || extrasPrice(extras) > 0))) ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Total</dt>
-              <dd className="text-right font-semibold" data-testid="booking-total">{formatMoney(total, business.currency)}</dd>
+              <dd className="text-right font-semibold" data-testid="booking-total">{money(total)}</dd>
             </div>
           ) : null}
-          {booking.paymentStatus !== "none" ? (
+          {booking.giftMinor > 0 ? (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Gift card</dt>
+              <dd className="text-right font-semibold" data-testid="booking-gift">−{money(booking.giftMinor)}</dd>
+            </div>
+          ) : null}
+          {payment ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Payment</dt>
-              <dd className="text-right font-semibold">
-                {booking.paymentStatus === "paid"
-                  ? "Paid"
-                  : booking.paymentStatus === "pay_at_visit"
-                    ? `${formatMoney(outstanding, business.currency)} at your visit`
-                    : booking.paymentStatus === "deposit_paid"
-                      ? "Deposit paid"
-                      : `${formatMoney(outstanding, business.currency)} ${isDeposit ? "deposit due" : "due"}`}
+              <dd className="text-right font-semibold" data-testid="booking-payment">
+                {payment}
+                {booking.paymentStatus === "deposit_paid" && later > 0 && !cancelled ? <span className="block text-sm font-normal text-muted">{money(later)} left to pay</span> : null}
               </dd>
             </div>
           ) : null}
         </dl>
+        {back ? (
+          <p className="mt-4 rounded-[10px] bg-success/10 p-3 text-sm" data-testid="gift-back">
+            <strong>{money(back.amountMinor)}</strong> is back on the gift card. {back.usable ? "You can use it for another time." : `That card can’t be used any more, so please ask ${business.name} about the money.`}
+          </p>
+        ) : null}
         {payWith.length ? (
           <div className="mt-4 space-y-2 border-t border-line pt-4" data-testid="pay-online">
             <p className="text-sm font-semibold">
@@ -328,39 +345,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             Send {formatMoney(outstanding, business.currency)} {isDeposit ? "(the deposit) " : ""}to hold this time, then tap “I’ve paid”.
             Add booking #{booking.code} as the note if your app asks.
           </p>
-          <ul className="mt-4 space-y-2.5">
-            {direct.methods.map((m) => {
-              const kind = isMethodKind(m.kind) ? m.kind : "link";
-              const href = payUrl(kind, m.value, {
-                amountMinor: outstanding,
-                currency: business.currency,
-                bookingCode: booking.code,
-                email: client.email,
-              });
-              const copy = copyValue(kind, m.value);
-              return (
-                <li key={m.id} className="rounded-[12px] border border-line p-3" data-testid="pay-method">
-                  <div className="flex items-center gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">
-                        {m.label}
-                        {m.label !== KIND_INFO[kind].name && kind === "bank" ? <span className="font-normal text-muted"> · Bank transfer</span> : null}
-                      </p>
-                      {href ? null : <p className="break-words font-mono text-[15px]">{displayValue(kind, m.value)}</p>}
-                      {m.accountName ? <p className="text-sm text-muted">Account name: {m.accountName}</p> : null}
-                    </div>
-                    {href ? (
-                      <a href={href} target="_blank" rel="noopener noreferrer" className="btn-primary btn-sm shrink-0">
-                        Pay <ExternalLink size={14} />
-                      </a>
-                    ) : copy ? (
-                      <CopyButton value={copy} label={`${m.label} number`} />
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <PayMethods methods={direct.methods} amountMinor={outstanding} currency={business.currency} reference={String(booking.code)} email={client.email} />
           {direct.claimsUsed ? (
             <p className="mt-4 text-sm">Please message {business.name} about your payment.</p>
           ) : (
@@ -406,7 +391,11 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                 </Link>
               ) : null}
               {canCancel.ok && (!pack || (booking.startAt > new Date() && booking.attendance === "unknown")) ? (
-                <CancelButton token={booking.manageToken} note={business.policyText?.trim() || null} />
+                <CancelButton
+                  token={booking.manageToken}
+                  note={business.policyText?.trim() || null}
+                  gift={givesBack(booking) ? `${money(booking.giftMinor)} goes back on the gift card.` : null}
+                />
               ) : null}
               {!canMove.ok || !canCancel.ok ? (
                 <p className="rounded-[12px] bg-canvas p-3 text-center text-sm text-muted" data-testid="change-blocked">

@@ -1,10 +1,10 @@
 import { hasPro } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
-import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, Star, UserX, X, Video } from "lucide-react";
+import { Banknote, Check, Clock, Gift, ImageIcon, MessageCircle, Phone, ReceiptText, Star, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
-import { isDeposit } from "@/lib/booking-price";
+import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -18,11 +18,15 @@ import {
   decidePaymentClaim,
   recordPayment,
   setAttendance,
+  takeOffGiftCard,
 } from "./actions";
+import { GiftField } from "./gift-field";
 
 function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }) {
   const { booking } = item;
   const outstanding = Math.max(0, booking.amountDueMinor - booking.amountPaidMinor);
+  // Nobody has to pay for a visit that's off.
+  if (booking.status === "cancelled" && (booking.paymentStatus === "due" || booking.paymentStatus === "pay_at_visit")) return null;
   switch (booking.paymentStatus) {
     case "none":
       return null;
@@ -81,6 +85,8 @@ export function BookingCard({
     ? messageLink("review_request", { ...vars, link: `${vars.link}#review` }, client.phone, templates, language)
     : null;
 
+  const toPay = booking.packageRootId ? 0 : bookingTotal(booking, service) - booking.amountPaidMinor;
+
   const Root = bare ? "div" : "li";
   return (
     <Root className={bare ? "" : `card overflow-hidden ${cancelled ? "opacity-60" : ""}`}>
@@ -116,6 +122,9 @@ export function BookingCard({
             {cancelled ? <span className="badge bg-line text-ink">Cancelled</span> : null}
             <AttendanceBadge attendance={booking.attendance} />
             {hasPro(business) && <PaymentBadge item={item} currency={business.currency} />}
+            {booking.giftMinor ? (
+              <span className="badge bg-success/10 text-success" data-testid="gift-badge"><Gift size={11} /> Gift card {formatMoney(booking.giftMinor, business.currency)}</span>
+            ) : null}
             {booking.packageSize || booking.packageRootId ? (
               <a href={`/b/${booking.manageToken}`} target="_blank" rel="noopener noreferrer" className="badge bg-tint text-brand">
                 {booking.packageSize ? `Package · ${booking.packageSize} sessions` : "Package session"} ↗
@@ -279,6 +288,14 @@ export function BookingCard({
               <button className="btn-secondary btn-sm">
                 <Banknote size={15} /> Paid in full
               </button>
+            </form>
+          ) : null}
+          {item.giftCards && toPay > 0 ? <GiftField bookingId={booking.id} /> : null}
+          {booking.giftMinor ? (
+            <form action={takeOffGiftCard.bind(null, booking.id)}>
+              <ConfirmButton message={`Put ${formatMoney(booking.giftMinor, business.currency)} back on the gift card? ${client.name} then pays another way.`} className="btn-ghost btn-sm text-muted">
+                <Gift size={15} /> Take gift card off
+              </ConfirmButton>
             </form>
           ) : null}
           {reviewLink ? (

@@ -302,6 +302,13 @@
       "when": 1798490836714,
       "tag": "0042_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798492067905,
+      "tag": "0043_gift_cards",
+      "breakpoints": true
     }
   ]
 }

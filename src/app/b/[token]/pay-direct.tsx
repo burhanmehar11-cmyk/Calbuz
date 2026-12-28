@@ -1,31 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Check, Copy, ImagePlus } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { claimPayment } from "./actions";
-
-/** Copies an account number or IBAN, and says so. */
-export function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      className="btn-secondary btn-sm shrink-0"
-      aria-label={`Copy ${label}`}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        } catch {
-          // Clipboard blocked: the number is on screen to copy by hand.
-        }
-      }}
-    >
-      {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
-    </button>
-  );
-}
 
 const MAX_SIDE = 1600;
 const SEND_LIMIT = 1.5 * 1024 * 1024;

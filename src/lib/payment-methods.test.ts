@@ -48,7 +48,7 @@ describe("cleanMethod", () => {
 });
 
 describe("pay links", () => {
-  const opts = { amountMinor: 2550, currency: "USD", bookingCode: 4821, email: "a@b.co" };
+  const opts = { amountMinor: 2550, currency: "USD", reference: "4821", email: "a@b.co" };
   it("adds the amount to PayPal.me only in currencies PayPal takes", () => {
     expect(payUrl("paypal_me", "sana", opts)).toBe("https://paypal.me/sana/25.5USD");
     expect(payUrl("paypal_me", "sana", { ...opts, currency: "PKR", amountMinor: 50000 })).toBe("https://paypal.me/sana");

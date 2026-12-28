@@ -294,6 +294,22 @@ function httpsFront(host) {
   check(await seen(c.getByTestId("copy-details")) && mentions(await c.content()).length === 0 && (await c.title()) === `Copies of booking emails · ${NAME}`, "and so does the page to stop them");
   check((await at(`/api/copies/stop?t=${copyToken}`, "post")).status() === 204 && (await sql`select status from booking_copies where token = ${copyToken}`)[0].status === "stopped", "which a mail app can do by itself");
 
+  /* ---------- A gift card, on the domain ---------- */
+  const buyer = `buyer.${stamp}@example.com`;
+  await sql`update businesses set gift_cards = ${sql.json({ selling: true, amounts: [5000], other: false, months: null, note: null })} where id = ${biz.id}`;
+  await c.goto(`https://${domain}/`);
+  await c.getByTestId("gift-link").click();
+  await c.waitForURL("**/buy/gift-card");
+  await c.locator("#buyerName").fill("Bea Buyer");
+  await c.locator("#buyerEmail").fill(buyer);
+  await c.getByRole("button", { name: "Order the gift card" }).click();
+  await c.waitForURL(`https://${domain}/g/**`);
+  check(await seen(c.getByTestId("gift-pay")) && mentions(await c.content()).length === 0 && (await c.title()) === `Gift card · ${NAME}`, "a gift card is ordered on the domain, without CalBuz's name");
+  const giftMail = await email(buyer, "Your gift card order:");
+  check(giftMail?.text.includes(c.url()) && mentions(giftMail.text).length === 0, "the email about it links to the domain and never mentions CalBuz");
+  await sql`insert into gift_cards (business_id, number, code, token, status, currency, amount_minor, balance_minor) values (${other.id}, 1001, 'ABCD-EFGH-JKMN', ${`other-${stamp}-gift-card-token`}, 'active', 'USD', 5000, 5000)`;
+  check((await at(`/g/other-${stamp}-gift-card-token`)).status() === 404, "another business's gift card isn't served");
+
   /* ---------- What else the domain answers ---------- */
   const robots = await at("/robots.txt");
   check(robots.status() === 200 && mentions(await robots.text()).length === 0, "robots.txt is neutral");

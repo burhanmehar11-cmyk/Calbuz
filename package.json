@@ -50,7 +50,8 @@
     "test:e2e:copies": "node scripts/e2e-copies.cjs",
     "test:e2e:extras": "node scripts/e2e-extras.cjs",
     "test:e2e:reviews": "node scripts/e2e-reviews.cjs",
-    "test:e2e:rooms": "node scripts/e2e-rooms.cjs"
+    "test:e2e:rooms": "node scripts/e2e-rooms.cjs",
+    "test:e2e:gift-cards": "node scripts/e2e-gift-cards.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

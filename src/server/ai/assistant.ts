@@ -86,6 +86,7 @@ async function publishedFacts(b: Business, services: Service[]) {
       opening_hours: hours.map((h) => `${WEEKDAYS[h.weekday]} ${formatMinutes(h.startMinute)} to ${formatMinutes(h.endMinute)}`),
       time_zone: b.timezone,
       ...(rating ? { stars_from_clients: `${rating.average.toFixed(1)} out of 5 from ${rating.count} review${rating.count === 1 ? "" : "s"}, which are on this page` } : {}),
+      ...(b.giftCards?.selling ? { gift_cards: `For sale on this page, under the services: ${b.giftCards.amounts.map(money).join(", ")}${b.giftCards.other ? " or another amount" : ""}. The code on a card pays for bookings here and at a visit.` } : {}),
       changes_and_cancellations: policy ? [...policy.lines, policy.text].filter(Boolean) : ["Clients can change or cancel online with the link in their confirmation."],
     },
     services: shown.map((s, i) => ({

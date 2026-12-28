@@ -520,6 +520,7 @@ export async function bookingDetail(id: string) {
         paymentStatus: bookings.paymentStatus,
         amountDueMinor: bookings.amountDueMinor,
         amountPaidMinor: bookings.amountPaidMinor,
+        giftMinor: bookings.giftMinor,
         inviteeTimezone: bookings.inviteeTimezone,
         reminderOpenedAt: bookings.reminderOpenedAt,
         reminderConsent: bookings.reminderConsent,

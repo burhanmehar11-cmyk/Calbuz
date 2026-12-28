@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Clock,
   DoorOpen,
+  Gift,
   Home,
   Hourglass,
   LifeBuoy,
@@ -60,6 +61,10 @@ export const NAV: { group?: string; items: Item[] }[] = [
     ],
   },
   {
+    group: "Money",
+    items: [{ href: "/app/gift-cards", label: "Gift cards", icon: Gift, pro: true }],
+  },
+  {
     group: "Grow",
     items: [
       { href: "/app/analytics", label: "Analytics", icon: BarChart3, pro: true },
@@ -84,7 +89,13 @@ const isActive = (item: Item, pathname: string) => (item.match ?? startsWith(ite
 const visible = (item: Item, clinicQueue: boolean) => clinicQueue || item.href !== "/app/queue";
 
 export function SidebarNav({ clinicQueue = false, pro = true }: { clinicQueue?: boolean; pro?: boolean }) {
-  return <SidebarNavView pathname={usePathname()} clinicQueue={clinicQueue} pro={pro} />;
+  const pathname = usePathname();
+  const nav = useRef<HTMLDivElement>(null);
+  // The list can be taller than the screen: keep the page you're on in sight.
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
+  return <div ref={nav}><SidebarNavView pathname={pathname} clinicQueue={clinicQueue} pro={pro} /></div>;
 }
 
 /** With no path nothing is highlighted (used as the prerender fallback). */
@@ -135,7 +146,7 @@ function SideLink({ item, active, locked }: { item: Item; active: boolean; locke
       href={item.href}
       data-tour={`nav:${item.href}`}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-semibold transition-colors ${
+      className={`group relative flex items-center gap-3 scroll-my-6 rounded-[10px] px-3 py-1.5 text-[15px] font-semibold transition-colors ${
         active ? "bg-tint text-brand" : "text-ink/85 hover:bg-canvas hover:text-ink"
       }`}
     >
@@ -173,7 +184,7 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
       {more ? (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="More pages">
           <button type="button" aria-label="Close" className="absolute inset-0 bg-night/60" onClick={() => setMore(false)} />
-          <div className="absolute inset-x-0 bottom-0 animate-fade-up rounded-t-[24px] bg-surface p-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+          <div className="absolute inset-x-0 bottom-0 max-h-[90dvh] animate-fade-up overflow-y-auto rounded-t-[24px] bg-surface p-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="font-bold">More</p>
               <button type="button" onClick={() => setMore(false)} className="btn-ghost btn-sm" aria-label="Close">

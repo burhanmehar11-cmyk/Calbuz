@@ -83,6 +83,7 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
         status: bookings.status,
         attendance: bookings.attendance,
         paid: bookings.amountPaidMinor,
+        gift: bookings.giftMinor,
         source: bookings.source,
         service: services.name,
         staffId: staff.id, staffName: staff.name,
@@ -108,6 +109,7 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
   const past = scheduled.filter((r) => r.startAt < now);
   const noShows = past.filter((r) => r.attendance === "no_show").length;
   const collected = scheduled.reduce((s, r) => s + r.paid, 0);
+  const byGift = scheduled.reduce((s, r) => s + r.gift, 0);
   const prevCollected = live(prev).reduce((s, r) => s + r.paid, 0);
   const cancelled = cur.filter((r) => r.status === "cancelled").length;
   const prevCancelled = prev.filter((r) => r.status === "cancelled").length;
@@ -207,6 +209,7 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
         </Tile>
         <Tile label="Collected" value={formatMoney(collected, business.currency)}>
           <Delta now={collected} before={prevCollected} />
+          {byGift ? <span className="mt-1 block text-xs text-muted" data-testid="collected-gift">{formatMoney(byGift, business.currency)} of it by gift card</span> : null}
         </Tile>
         <Tile label="New clients" value={(newClients?.n ?? 0).toLocaleString("en-US")}>
           <Delta now={newClients?.n ?? 0} before={prevClients?.n ?? 0} />

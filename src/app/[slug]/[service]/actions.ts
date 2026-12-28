@@ -4,6 +4,7 @@ import { hasPro } from "@/lib/access";
 import { addAnswer, readAnswers } from "@/lib/booking-answers";
 import { googleTag, SCRIPTED, type Conversion } from "@/lib/after-booking";
 import { discountedPrice } from "@/lib/booking-options";
+import { cleanGiftCode } from "@/lib/gift-cards";
 import { bookingTotal } from "@/lib/booking-price";
 import { currencyDigits } from "@/lib/money";
 import { redirect } from "next/navigation";
@@ -11,13 +12,15 @@ import { after } from "next/server";
 import { z } from "zod";
 import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
+import { db } from "@/db";
 import type { Booking } from "@/db/schema";
 import { BookingError, createOnlineBooking } from "@/server/bookings";
 import { parseGuestEmails } from "@/lib/guests";
 import { afterBookingSaved } from "@/server/booking-hooks";
 import { notifyBooking } from "@/server/notifications";
 import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
-import { resolveBookingTarget } from "@/server/public";
+import { cardToSpend } from "@/server/gift-money";
+import { getBusinessBySlug, resolveBookingTarget } from "@/server/public";
 
 export type BookState =
   | { error?: string; slotTaken?: boolean; booked?: undefined }
@@ -43,6 +46,9 @@ const schema = z.object({
   durationMinutes: z.coerce.number().int().min(5).max(720).optional(),
   extras: z.string().max(400).optional(),
   guests: z.string().max(3000).optional(),
+  gift: z.string().trim().max(60).optional(),
+  /** What the page said the gift card pays. */
+  giftCredit: z.coerce.number().int().min(0).default(0),
 });
 
 export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
@@ -97,6 +103,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       extras: data.extras,
       guestEmails,
       member,
+      gift: data.gift && !data.pack ? { code: data.gift, credit: data.giftCredit } : null,
     });
     // Sent after the response; the reminders job retries any that don't go out.
     after(async () => {
@@ -130,6 +137,14 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
         : null,
     },
   };
+}
+
+/** What's on a gift card, for someone who has its code. */
+export async function checkGiftCard(slug: string, code: string): Promise<{ balance: number } | { error: string }> {
+  const business = typeof slug === "string" && typeof code === "string" ? await getBusinessBySlug(slug) : null;
+  if (!business) return { error: "This page isn’t available any more." };
+  const card = await cardToSpend(db, business, cleanGiftCode(code));
+  return "error" in card ? card : { balance: card.balanceMinor };
 }
 
 export async function checkCoupon(slug: string, service: string, link: string | null, code: string) {

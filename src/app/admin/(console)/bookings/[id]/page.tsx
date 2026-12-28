@@ -169,7 +169,7 @@ async function BookingPage({ params, searchParams }: { params: Params; searchPar
               rows={[
                 ["Status", b.paymentStatus.replace(/_/g, " ")],
                 ["Due", <Mono key="d">{formatMoney(b.amountDueMinor, business.currency)}</Mono>],
-                ["Recorded paid", <Mono key="p">{formatMoney(b.amountPaidMinor, business.currency)}</Mono>],
+                ["Recorded paid", <Mono key="p">{formatMoney(b.amountPaidMinor, business.currency)}{b.giftMinor ? ` (${formatMoney(b.giftMinor, business.currency)} by gift card)` : ""}</Mono>],
               ]}
             />
             <p className="mt-2 text-[13px] text-muted">Paid to the host, recorded by hand. Not CalBuz revenue.</p>

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BellRing, CalendarDays, CirclePlus, Clock, Globe, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellRing, CalendarDays, CirclePlus, Clock, Gift, Globe, UserPlus, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode, ServiceExtra } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { weeklyStarts } from "@/lib/booking-options";
 import { extraName, extrasMinutes, extrasParam, extrasPrice, extrasText, pickExtras, type Chosen } from "@/lib/extras";
+import { giftSplit } from "@/lib/gift-cards";
+import { forgetGift, rememberedGift } from "@/lib/gift-memory";
 import { formatMoney } from "@/lib/money";
 import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, lengthLabel, zoneLabel } from "@/lib/time";
 import { openPage, thenOpenPage, trackBooking } from "@/components/booking-tags";
@@ -14,7 +16,7 @@ import { ExtrasPicker } from "@/components/extras-picker";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
-import { checkCoupon, bookSlot } from "./actions";
+import { bookSlot, checkCoupon, checkGiftCard } from "./actions";
 import { MonthCalendar, monthEnd, monthOf, monthTitle, shiftMonth } from "./month-calendar";
 import { QuestionField } from "./question-field";
 import { WaitlistForm } from "./waitlist-form";
@@ -76,6 +78,8 @@ interface Props {
   initialLength?: number;
   /** Clients can ask to hear when a time opens. Full classes are listed then, with no seats left. */
   waitlist?: boolean;
+  /** People have gift cards for this business: ask for a code. */
+  giftCards?: boolean;
 }
 
 const PAGE_DAYS = 14;
@@ -154,6 +158,10 @@ export function BookingFlow(props: Props) {
   const [coupon, setCoupon] = useState("");
   const [quote, setQuote] = useState<{code:string; price:number|null}>();
   const [visits, setVisits] = useState(1);
+  // A gift card: the code as typed (null = not asked for yet), and what's on the card behind it.
+  const [giftCode, setGiftCode] = useState<string | null>(null);
+  const [giftFound, setGiftFound] = useState<{ code: string; balance?: number; error?: string }>();
+  const [checkingGift, setCheckingGift] = useState(false);
   const discount = coupon && quote?.code === coupon ? quote.price : undefined;
   const [bookState, action, booking] = useActionState(bookSlot, undefined);
   const [moveState, moveAction] = useActionState(rescheduleBooking, undefined);
@@ -163,11 +171,37 @@ export function BookingFlow(props: Props) {
   const booked = bookState?.booked;
   useEffect(() => {
     if (!booked) return;
+    forgetGift(businessSlug);
     void (async () => {
       if (booked.conversion) await trackBooking(booked.conversion);
       openPage(booked.to);
     })();
-  }, [booked]);
+  }, [booked, businessSlug]);
+
+  const checkGift = useCallback(async (code: string) => {
+    setCheckingGift(true);
+    try {
+      setGiftFound({ code, ...(await checkGiftCard(businessSlug, code)) });
+    } catch {
+      setGiftFound({ code, error: "We couldn’t check the card. Please try again." });
+    } finally {
+      setCheckingGift(false);
+    }
+  }, [businessSlug]);
+  // They came from their gift card's own page: its code is here already.
+  useEffect(() => {
+    const code = props.giftCards ? rememberedGift(businessSlug) : null;
+    if (!code) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after hydration
+    setGiftCode(code);
+    void checkGift(code);
+  }, [props.giftCards, businessSlug, checkGift]);
+  // The booking didn't go through. Someone may have used the card meanwhile, so look at it again.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to a server result
+    if (bookState?.error && giftCode) void checkGift(giftCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookState]);
 
   useEffect(() => {
     const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -292,6 +326,8 @@ export function BookingFlow(props: Props) {
   /** One visit, with its extras. Codes and member prices are for the service alone. */
   const visitPrice = servicePrice + extrasPrice(extras);
   const dueNow = service.depositMinor > 0 && memberPrice !== 0 ? service.depositMinor : 0;
+  const giftCard = giftCode && giftFound?.code === giftCode ? giftFound : undefined;
+  const gift = giftSplit(giftCard?.balance ?? 0, visitPrice, dueNow, visits);
 
   const policyBox = props.policy ? (
     <div className="rounded-[12px] border border-line bg-surface p-4 text-sm" data-testid="policy-note">
@@ -535,6 +571,44 @@ export function BookingFlow(props: Props) {
             {discount === null && <p role="alert" className="text-alert">Invalid discount code</p>}
             {discount && <p role="status" className="text-success">Discount applied</p>}
           </div>}
+          {props.giftCards && visitPrice > 0 ? (giftCode === null ? (
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setGiftCode("")}>
+              <Gift size={16} aria-hidden /> Have a gift card?
+            </button>
+          ) : (
+            <div data-testid="gift-field">
+              <label className="label" htmlFor="gift">Gift card code</label>
+              <div className="flex gap-2">
+                <input
+                  className="field min-w-0 font-mono uppercase placeholder:normal-case"
+                  id="gift"
+                  name="gift"
+                  maxLength={40}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  placeholder="ABCD-EFGH-JKMN"
+                  value={giftCode}
+                  onChange={(e) => setGiftCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault(); // Check the card first, don't book yet.
+                    if (giftCode.trim()) void checkGift(giftCode);
+                  }}
+                />
+                <button type="button" className="btn-secondary" disabled={!giftCode.trim() || checkingGift} onClick={() => void checkGift(giftCode)}>
+                  {checkingGift ? "Checking…" : "Apply"}
+                </button>
+              </div>
+              {giftCard?.error ? <p role="alert" className="mt-1.5 text-sm text-alert">{giftCard.error}</p> : null}
+              {giftCard?.balance ? (
+                <p role="status" className="mt-1.5 text-sm text-success">
+                  The card pays {formatMoney(gift.credit, currency)}.{giftCard.balance > gift.credit ? ` ${formatMoney(giftCard.balance - gift.credit, currency)} stays on it.` : ""}
+                </p>
+              ) : null}
+              <input type="hidden" name="giftCredit" value={gift.credit} />
+            </div>
+          )) : null}
           {service.priceMinor > 0 || visitPrice > 0 ? (
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
               {extras.length ? (
@@ -550,13 +624,22 @@ export function BookingFlow(props: Props) {
                   {visitPrice === 0 ? (memberPrice === 0 ? "Free for members" : "Free") : formatMoney(visitPrice * visits, currency)}
                 </span>
               </div>
-              {dueNow > 0 ? (
-                <p className="mt-2 text-sm text-muted">
-                  A {formatMoney(dueNow, currency)} deposit is due {visits > 1 ? "for each visit" : "for this booking"}. Payment details are on the next page.
-                </p>
-              ) : props.allowPayAtVisit && visitPrice > 0 ? (
-                <p className="mt-2 text-sm text-muted">Pay at your visit.</p>
+              {gift.credit > 0 ? (
+                <>
+                  <div className="mt-1 flex justify-between text-success"><span>Gift card</span><span className="tabular-nums" data-testid="price-gift">−{formatMoney(gift.credit, currency)}</span></div>
+                  <div className="mt-2 flex justify-between border-t border-line pt-2 font-semibold"><span>Left to pay</span><span className="tabular-nums" data-testid="price-left">{gift.toPay ? formatMoney(gift.toPay, currency) : "Nothing"}</span></div>
+                </>
               ) : null}
+              {gift.due > 0 ? (
+                <p className="mt-2 text-sm text-muted">
+                  {gift.credit > 0
+                    ? `${formatMoney(gift.due, currency)} of it is a deposit that’s due now.`
+                    : `A ${formatMoney(dueNow, currency)} deposit is due ${visits > 1 ? "for each visit" : "for this booking"}.`} Payment details are on the next page.
+                </p>
+              ) : props.allowPayAtVisit && gift.toPay > 0 ? (
+                <p className="mt-2 text-sm text-muted">{gift.credit > 0 ? "Pay the rest at your visit." : "Pay at your visit."}</p>
+              ) : null}
+              {gift.credit > 0 && service.requiresApproval ? <p className="mt-2 text-sm text-muted">If they can’t take your booking, the money goes back on the card.</p> : null}
             </div>
           ) : null}
 

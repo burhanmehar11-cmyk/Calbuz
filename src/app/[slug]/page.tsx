@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Clock, MapPin } from "lucide-react";
+import { ChevronRight, Clock, Gift, MapPin } from "lucide-react";
 import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { RatingLine, ReviewsSection } from "@/components/reviews";
@@ -168,6 +168,16 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
           ))}
         </ul>
       )}
+      {business.giftCards?.selling ? (
+        <Link href={`/${business.slug}/buy/gift-card`} className="card mt-3 flex items-center gap-3 p-4 transition-colors hover:border-brand" data-testid="gift-link">
+          <Gift size={22} className="shrink-0 text-brand" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Gift cards</span>
+            <span className="block text-sm text-muted">Give someone a visit. They pick the service and the time.</span>
+          </span>
+          <ChevronRight className="shrink-0 text-muted" size={20} aria-hidden />
+        </Link>
+      ) : null}
     </>
   );
 

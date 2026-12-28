@@ -110,6 +110,10 @@ export function formatDateKey(key: string): string {
   return formatDate(zonedToUtc(key, 12 * 60, "UTC"), "UTC");
 }
 
+/** "15 December 2027" for a date key: a day that can be years away. */
+export const formatDay = (key: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(zonedToUtc(key, 12 * 60, "UTC"));
+
 /** Short pieces for the mobile date strip: { weekday: "Tue", day: "15", month: "Dec" } */
 export function dateKeyParts(key: string) {
   const instant = zonedToUtc(key, 12 * 60, "UTC");

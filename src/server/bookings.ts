@@ -26,12 +26,14 @@ import { memberQuote } from "./members";
 import { randomUUID } from "node:crypto";
 import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/lib/booking-options";
 import { extrasMinutes, extrasOf, extrasPrice, pickExtras } from "@/lib/extras";
+import { cleanGiftCode } from "@/lib/gift-cards";
 import { MAX_MONEY } from "@/lib/money";
 import { hasClass, pickResourceForSlot, roomFree } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "./availability";
+import { cardToSpend, giveBack, givesBack, payWithCard } from "./gift-money";
 import { issueTicket, recordQueueEvent, touchLineOf } from "./queue";
 
 /** Records a booking-lifecycle event (best effort, never blocks the booking). */
@@ -186,6 +188,8 @@ export async function createOnlineBooking(args: {
   guestEmails?: string[];
   /** Booking through a member's personal link: member perks apply. */
   member?: Member | null;
+  /** A gift card's code as typed, and how much of the price the page said it pays. */
+  gift?: { code: string; credit: number } | null;
 }): Promise<Booking[]> {
   const { business, service } = args;
   const lengths = durationChoices(service, business);
@@ -300,7 +304,12 @@ export async function createOnlineBooking(args: {
         .set({ usedAt: new Date(), bookingId: visits[0].id })
         .where(eq(singleUseLinks.id, args.singleUseLinkId));
     }
-    return visits;
+    if (!args.gift || root) return visits;
+    const card = await cardToSpend(tx, business, cleanGiftCode(args.gift.code), { lock: true, now });
+    if ("error" in card) throw new BookingError("invalid", card.error);
+    const paid = await payWithCard(tx, card, visits.map((booking) => ({ booking, total: cost })));
+    if (paid.used < args.gift.credit) throw new BookingError("invalid", "There’s less on this gift card than a moment ago. Please check it again.");
+    return paid.bookings;
   });
   for (const visit of created) {
     await recordBookingEvent(visit, "booking.created", { type: "client", id: visit.clientId }, {
@@ -308,6 +317,7 @@ export async function createOnlineBooking(args: {
       one_time_link: !!args.singleUseLinkId,
       member_perk: visit.memberPerk ?? null,
       extras: extras.length,
+      gift_minor: visit.giftMinor,
       needs_approval: service.requiresApproval,
     });
     if (visit.queueTicket) await recordQueueEvent(visit, "queue.ticket_issued", null, { ticket: visit.queueTicket, source: "online" });
@@ -474,10 +484,13 @@ const cleanReason = (r?: string | null) => r?.trim().slice(0, 500) || null;
 /** The client cancels from their booking page, within the business's policy. */
 export async function cancelByClient(token: string, reason?: string | null, now = new Date()): Promise<ClientChangeResult> {
   const result = await db.transaction(async (tx): Promise<ClientChangeResult> => {
-    const booking = await tx.query.bookings.findFirst({ where: eq(bookings.manageToken, token) });
+    const [booking] = await tx.select().from(bookings).where(eq(bookings.manageToken, token)).for("update");
     if (!booking) return { ok: false, error: "This booking wasn’t found." };
-    const business = await tx.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) });
-    if (!business || business.suspendedAt) return { ok: false, error: "This booking wasn’t found." };
+    const [business, service] = await Promise.all([
+      tx.query.businesses.findFirst({ where: (b, { eq }) => eq(b.id, booking.businessId) }),
+      tx.query.services.findFirst({ where: eq(services.id, booking.serviceId) }),
+    ]);
+    if (!business || business.suspendedAt || !service) return { ok: false, error: "This booking wasn’t found." };
     const rules = policyOf(business);
     const check = clientChange("cancel", rules, booking, now);
     if (!check.ok) return { ok: false, error: blockedMessage("cancel", check, rules, business.name) };
@@ -493,7 +506,8 @@ export async function cancelByClient(token: string, reason?: string | null, now 
         ),
       )
       .returning();
-    return row ? { ok: true, booking: row } : { ok: false, error: `This booking can’t be cancelled online. Please contact ${business.name}.` };
+    if (!row) return { ok: false, error: `This booking can’t be cancelled online. Please contact ${business.name}.` };
+    return { ok: true, booking: givesBack(booking) ? await giveBack(tx, row, business, service) : row };
   });
   if (result.ok) {
     const row = result.booking;
@@ -501,6 +515,18 @@ export async function cancelByClient(token: string, reason?: string | null, now 
     await touchLineOf(row);
   }
   return result;
+}
+
+/** The owner cancels a booking or declines a request. Answers with the booking as it was, or null if it was off already. */
+export async function cancelByOwner(business: Business, bookingId: string, now = new Date()): Promise<Booking | null> {
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select().from(bookings).where(and(eq(bookings.id, bookingId), eq(bookings.businessId, business.id))).for("update");
+    if (!before || before.status === "cancelled") return null;
+    const [row] = await tx.update(bookings).set({ status: "cancelled", cancelledAt: now }).where(eq(bookings.id, before.id)).returning();
+    const service = await tx.query.services.findFirst({ where: eq(services.id, before.serviceId), columns: { priceMinor: true } });
+    if (service && givesBack(before)) await giveBack(tx, row, business, service);
+    return before;
+  });
 }
 
 /**

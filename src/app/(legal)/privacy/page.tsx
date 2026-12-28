@@ -98,6 +98,12 @@ export default function PrivacyPage() {
           time, from the private link to your booking.
         </li>
         <li>
+          If you order a gift card: your name and email address, and, if you give them, the name and email address of the person
+          it&rsquo;s for and your message to them. We email the card to that person when it&rsquo;s paid and you gave us their address. The
+          business sees all of this. We delete the details of an order that isn&rsquo;t paid when the business removes it, or after 30 days
+          unless you told the business that you paid. For a day we also keep a code made from your IP address, to limit misuse.
+        </li>
+        <li>
           If you tell the business you paid it directly: the method, an optional transaction ID and an optional
           screenshot of the payment, which only that business can see.
         </li>

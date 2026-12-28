@@ -335,6 +335,8 @@ const CLARITY = CLARITY_JS
   const pollToken = secret("a poll link", token());
   const waitToken = secret("a waiting list link", token());
   const copyToken = secret("a link to stop copies", token());
+  const giftToken = secret("a gift card's link", token());
+  const giftCode = secret("a gift card's code", "PRVT-GFTC-ARDS");
   await story(async () => {
     await sql`insert into single_use_links (business_id, service_id, token, label) values (${pro.id}, ${pro.service}, ${once}, 'For Eve')`;
     await sql`insert into members (business_id, email, name, link_token) values (${pro.id}, ${secret("an email", `fay.${stamp}@example.com`)}, ${secret("a name", "Fay Orme")}, ${memberToken})`;
@@ -343,6 +345,8 @@ const CLARITY = CLARITY_JS
     await sql`insert into waitlist_entries (business_id, service_id, name, email, from_date, to_date, timezone, token)
               values (${pro.id}, ${pro.service}, 'Eve Lind', ${`eve.${stamp}@example.com`}, current_date + 2, current_date + 3, 'UTC', ${waitToken})`;
     await sql`insert into booking_copies (business_id, email, token) values (${pro.id}, ${`ivy.${stamp}@example.com`}, ${copyToken})`;
+    await sql`insert into gift_cards (business_id, number, code, token, status, currency, amount_minor, balance_minor, activated_at)
+              values (${pro.id}, 1001, ${giftCode}, ${giftToken}, 'active', (select currency from businesses where id = ${pro.id}), 100000, 100000, now())`;
     const eve = await visitor();
     const p = eve.page;
     await p.goto(`${BASE}/s/${once}`);
@@ -361,11 +365,13 @@ const CLARITY = CLARITY_JS
     check(await seen(p.getByTestId("waitlist-request")), "a place on the waiting list opens");
     await p.goto(`${BASE}/c/${copyToken}`);
     check(await seen(p.getByTestId("copy-details")), "a colleague's page opens");
+    await p.goto(`${BASE}/g/${giftToken}`);
+    check(await seen(p.getByTestId("gift-code")), "a gift card opens");
     await settle();
-    check(!eve.hits.length, `one-time links, members' pages, polls, the waiting list and copies load no tag${eve.hits.length ? ` (${[...new Set(eve.hits.map((h) => h.host))].join(", ")})` : ""}`);
+    check(!eve.hits.length, `one-time links, members' pages, polls, the waiting list, copies and gift cards load no tag${eve.hits.length ? ` (${[...new Set(eve.hits.map((h) => h.host))].join(", ")})` : ""}`);
     await eve.close();
   });
-  const PRIVATE = { "a booking": `/b/${adaToken}`, "a one-time link": `/s/${once}`, "a poll": `/p/${pollToken}`, "the waiting list": `/w/${waitToken}`, "a colleague's page": `/c/${copyToken}`, "a member's page": `/${pro.slug}/m/${memberToken}`, "a member's booking form": `/${pro.slug}/intro?m=${memberToken}`, "an unsubscribe link": "/unsubscribe/none" };
+  const PRIVATE = { "a booking": `/b/${adaToken}`, "a one-time link": `/s/${once}`, "a poll": `/p/${pollToken}`, "the waiting list": `/w/${waitToken}`, "a colleague's page": `/c/${copyToken}`, "a gift card": `/g/${giftToken}`, "a member's page": `/${pro.slug}/m/${memberToken}`, "a member's booking form": `/${pro.slug}/intro?m=${memberToken}`, "an unsubscribe link": "/unsubscribe/none" };
   const telling = [];
   for (const [what, path] of Object.entries(PRIVATE)) if ((await fetch(BASE + path)).headers.get("referrer-policy") !== "strict-origin") telling.push(what);
   check(!telling.length, `private pages tell the next page only which site it was${telling.length ? `: not ${telling.join(", ")}` : ""}`);

@@ -3,7 +3,13 @@
 import { useState, useTransition } from "react";
 import { cancelBooking } from "./actions";
 
-export function CancelButton({ token, note }: { token: string; /** The business's policy, shown before the client confirms. */ note?: string | null }) {
+export function CancelButton({ token, note, gift }: {
+  token: string;
+  /** The business's policy, shown before the client confirms. */
+  note?: string | null;
+  /** What goes back on their gift card. */
+  gift?: string | null;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -18,6 +24,7 @@ export function CancelButton({ token, note }: { token: string; /** The business'
   return (
     <div className="rounded-[12px] border border-alert/30 bg-surface p-4 text-center" data-testid="cancel-confirm">
       <p className="font-semibold">Cancel this booking?</p>
+      {gift ? <p className="mt-1 text-sm font-semibold">{gift}</p> : null}
       {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
       <label className="mt-3 block text-left">
         <span className="label">

@@ -190,12 +190,13 @@ function majorString(minor: number, currency: string): string {
 /**
  * Where the Pay button goes, or null for accounts the client pays in their
  * own app (wallets, bank). PayPal.me gets the amount when PayPal takes the
- * currency; a Stripe Payment Link gets the booking code as its reference.
+ * currency; a Stripe Payment Link gets the booking's code, or the gift card's
+ * number, as its reference.
  */
 export function payUrl(
   kind: MethodKind,
   value: string,
-  opts: { amountMinor: number; currency: string; bookingCode: number; email?: string | null },
+  opts: { amountMinor: number; currency: string; reference: string; email?: string | null },
 ): string | null {
   switch (kind) {
     case "paypal_me": {
@@ -205,7 +206,7 @@ export function payUrl(
     }
     case "stripe_link": {
       const u = new URL(value);
-      u.searchParams.set("client_reference_id", `calbuz-${opts.bookingCode}`);
+      u.searchParams.set("client_reference_id", `calbuz-${opts.reference}`);
       if (opts.email) u.searchParams.set("prefilled_email", opts.email);
       return u.toString();
     }

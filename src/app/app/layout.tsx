@@ -116,7 +116,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
         <div className="mb-5" data-tour="create">
           <Suspense fallback={<div className="h-11" />}><OwnerCreateMenu /></Suspense>
         </div>
-        <div className="-mx-4 flex-1 overflow-y-auto px-4">
+        <div className="-mx-4 flex-1 scroll-shade overflow-y-auto px-4">
           <Suspense fallback={<SidebarNavView />}>
             <OwnerSidebarNav />
           </Suspense>

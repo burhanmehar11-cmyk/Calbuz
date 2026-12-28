@@ -178,6 +178,14 @@ body {
 @utility badge {
   @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
 }
+/* A scrolling box with a soft shade at an edge while there's more past it. Two covers move with the content and hide the shade at either end. */
+@utility scroll-shade {
+  background:
+    linear-gradient(var(--color-surface) 40%, transparent) top / 100% 40px no-repeat local,
+    linear-gradient(transparent, var(--color-surface) 60%) bottom / 100% 40px no-repeat local,
+    linear-gradient(color-mix(in oklab, var(--color-ink) 14%, transparent), transparent) top / 100% 12px no-repeat scroll,
+    linear-gradient(transparent, color-mix(in oklab, var(--color-ink) 14%, transparent)) bottom / 100% 12px no-repeat scroll;
+}
 @utility eyebrow {
   @apply text-sm font-bold uppercase tracking-[0.1em];
 }

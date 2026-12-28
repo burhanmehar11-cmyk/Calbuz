@@ -125,6 +125,19 @@ export interface BookedExtra {
 }
 
 /** Reviews from clients (Pro). The rules are in src/lib/reviews.ts. */
+export interface GiftCardSettings {
+  /** On sale on the booking page. The rest is kept while it's off. */
+  selling: boolean;
+  /** The amounts offered, smallest first, in minor units of the business's currency. */
+  amounts: number[];
+  /** People may enter another amount. */
+  other: boolean;
+  /** How long a new card can be used; null = no end. */
+  months: number | null;
+  /** The business's own words, shown with every card. */
+  note: string | null;
+}
+
 export interface ReviewSettings {
   /** Show new ones only after the owner has looked at them. */
   checkFirst: boolean;
@@ -336,9 +349,11 @@ export const businesses = pgTable("businesses", {
   metaPixelId: text("meta_pixel_id"),
   /** Email reminders before each booking (see src/lib/email-reminders.ts). Custom text and more than one need Pro. */
   emailReminders: jsonb("email_reminders").$type<EmailReminder[]>().notNull().default([{ minutesBefore: 1440 }]),
-  /** Pro: a thank-you email after the visit; null = off. */
   /** Pro: collect reviews and show them on the booking page; null = off. */
   reviews: jsonb("reviews").$type<ReviewSettings>(),
+  /** Pro: gift cards on the booking page; null = never set up. */
+  giftCards: jsonb("gift_cards").$type<GiftCardSettings>(),
+  /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   /** Pro: an AI assistant on the booking page that answers questions and finds a time. */
   aiAssistant: boolean("ai_assistant").notNull().default(false),
@@ -659,6 +674,8 @@ export const bookings = pgTable(
     reminderConsent: boolean("reminder_consent").notNull().default(false),
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
+    /** The part of amountPaidMinor that gift cards paid. */
+    giftMinor: integer("gift_minor").notNull().default(0),
     answers: jsonb("answers").$type<Record<string, string>>(),
     /** People the client invited; they get the confirmation, invite, reminders and changes. */
     guestEmails: text("guest_emails").array(),
@@ -868,6 +885,8 @@ export type ContactMode = (typeof contactModeEnum.enumValues)[number];
 export type SingleUseLink = typeof singleUseLinks.$inferSelect;
 export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
 export type BookingCopy = typeof bookingCopies.$inferSelect;
+export type GiftCard = typeof giftCards.$inferSelect;
+export type GiftCardEntry = typeof giftCardEntries.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
 export type PlatformStaff = typeof platformStaff.$inferSelect;
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
@@ -1106,6 +1125,75 @@ export const reviews = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("reviews_business_idx").on(t.businessId, t.createdAt)],
+);
+
+/**
+ * Gift cards (Pro). A card someone orders on the booking page works once the business has its money; one the business
+ * makes itself works at once. The money goes to the business directly, never through CalBuz.
+ */
+export const giftCards = pgTable(
+  "gift_cards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    /** For people to name it by: GIFT-1001. Unique per business. */
+    number: integer("number").notNull(),
+    /** What pays: "ABCD-EFGH-JKMN". Whoever has it can use the card. */
+    code: text("code").notNull(),
+    /** The card's private page: /g/<token>. */
+    token: text("token").notNull().unique(),
+    status: text("status").$type<"ordered" | "active" | "void">().notNull(),
+    currency: text("currency").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    /** What's left on it. */
+    balanceMinor: integer("balance_minor").notNull().default(0),
+    /** Who ordered it; null on cards the business made. */
+    buyerName: text("buyer_name"),
+    buyerEmail: text("buyer_email"),
+    recipientName: text("recipient_name"),
+    /** The card is emailed here. */
+    recipientEmail: text("recipient_email"),
+    message: text("message"),
+    /** How long it can be used from the day it starts to work, as promised when it was ordered. */
+    months: integer("months"),
+    /** The last day it can be used, in the business's time zone. */
+    endsOn: date("ends_on"),
+    /** The buyer says they've paid. The business checks. */
+    saidPaidAt: timestamp("said_paid_at", { withTimezone: true }),
+    paidReference: text("paid_reference"),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+    /** When the card itself was emailed. */
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** Whose orders to count together for an hour (see src/server/visitor.ts), never the address itself. */
+    visitor: text("visitor"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("gift_cards_code_idx").on(t.businessId, t.code),
+    uniqueIndex("gift_cards_number_idx").on(t.businessId, t.number),
+    index("gift_cards_visitor_idx").on(t.visitor, t.createdAt),
+  ],
+);
+
+/** Every change to what's on a gift card. They add up to its balance. */
+export const giftCardEntries = pgTable(
+  "gift_card_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cardId: uuid("card_id")
+      .notNull()
+      .references(() => giftCards.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    /** start = the card began to work, used = paid for a booking, returned = that booking is off, changed = by hand. */
+    kind: text("kind").$type<"start" | "used" | "returned" | "changed">().notNull(),
+    /** Less than 0 when money left the card. */
+    amountMinor: integer("amount_minor").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("gift_card_entries_card_idx").on(t.cardId), index("gift_card_entries_booking_idx").on(t.bookingId)],
 );
 
 /** Colleagues who get a copy of booking emails (Pro). They say yes once, from an email, and can stop at any time. */

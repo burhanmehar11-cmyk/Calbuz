@@ -44,6 +44,8 @@ const agendaColumns = {
   )), '')`,
   claim: pendingClaim,
   reviewed: sql<boolean>`exists (select 1 from reviews r where r.booking_id = ${bookings.id})`,
+  /** People have gift cards here that can still pay for something. */
+  giftCards: sql<boolean>`exists (select 1 from gift_cards g where g.business_id = ${bookings.businessId} and g.status = 'active' and g.balance_minor > 0)`,
 };
 
 /** Bookings with client, service and staff, between two instants. */

@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { bookings, messageJobs } from "@/db/schema";
 import { notifyBooking } from "./automation";
 import { copiesSafe, sendCopies, sendPaidCopies } from "./copies";
-import { sendBookingEmails, sendClientCancelledEmails, sendGuestCancelledEmails, sendPaymentClaimEmail } from "./email";
+import { sendBookingEmails, sendClientCancelledEmails, sendGiftReturnedEmail, sendGuestCancelledEmails, sendPaymentClaimEmail } from "./email";
 import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 import { syncKeyedApps, type BookingChange } from "./integrations/apps";
@@ -62,6 +62,16 @@ export async function afterBookingCancelled(bookingId: string) {
   }
   await copiesSafe(sendCopies(bookingId, "cancelled"));
   await waitlistAfterBooking(bookingId);
+}
+
+/** The business cancelled, or declined a request. The client hears about it from CalBuz only when a gift card got its money back. */
+export async function afterOwnerCancelled(bookingId: string) {
+  await afterBookingCancelled(bookingId);
+  try {
+    await sendGiftReturnedEmail(bookingId);
+  } catch (err) {
+    console.error("[email] gift card note failed", bookingId, err);
+  }
 }
 
 /** A client cancelled: as above, plus the emails to the owner and the client. */

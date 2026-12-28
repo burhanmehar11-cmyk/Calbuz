@@ -41,6 +41,7 @@ export async function GET(request: Request) {
     "Answers",
     "Extras",
     "Total",
+    "Gift card",
   ];
   const rows = items.map(({ booking, client, service, staffName }) => [
     dateKeyInZone(booking.startAt, tz),
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
     booking.answers ? Object.entries(booking.answers).map(([k, v]) => `${k}: ${v}`).join(" | ") : "",
     extrasText(booking.extras ?? []),
     booking.packageRootId ? "" : formatMoney(bookingTotal(booking, service), business.currency),
+    booking.giftMinor ? formatMoney(booking.giftMinor, business.currency) : "",
   ]);
   const csv = "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 

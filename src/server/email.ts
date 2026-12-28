@@ -1,3 +1,4 @@
+import { returnedByCancelling, returnedSince } from "./gift-money";
 import { canInviteGuests } from "./guest-access";
 import { hasPro, hasTeam } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
@@ -156,6 +157,12 @@ export function clientLayout(b: BookingWithRelations["business"], i: Omit<ShellI
   return emailShell({ ...i, ...dressedFor(b), footer: whiteLabelEmail(b) ? i.footer : `${i.footer} ${sentFor(b)}` });
 }
 
+const TO_OWNER = "Sent by CalBuz to the owner of this booking page.";
+
+/** An email to the owner of a booking page that isn't about one booking. */
+export const ownerLayout = (i: Omit<ShellInput, "origin" | "brand" | "business" | "footer" | "unsubscribeUrl">) =>
+  emailShell({ ...i, origin: appUrl(), footer: TO_OWNER });
+
 /** One email: heading, a few rows, one button. With `business` it goes to that business's client, in its own look on Pro. */
 function layout(
   heading: string,
@@ -177,7 +184,7 @@ function layout(
     note: footer,
     noteLink: opts.noteLink,
     footer: !b
-      ? "Sent by CalBuz to the owner of this booking page."
+      ? TO_OWNER
       : whiteLabelEmail(b)
         ? `You're getting this because of a booking with ${b.name}.`
         : sentFor(b),
@@ -262,12 +269,15 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
   const data = await getBookingById(bookingId);
   if (!data || data.booking.status !== "cancelled") return;
   const { booking, business, service, client } = data;
-  const owner = await db.query.users.findFirst({ where: eq(users.id, business.ownerId) });
+  const [owner, back] = await Promise.all([
+    db.query.users.findFirst({ where: eq(users.id, business.ownerId) }),
+    returnedByCancelling(booking, business.timezone),
+  ]);
   try {
     if (owner) {
       const { html, text } = layout(
         `${client.name} cancelled`,
-        ownerRows(data, "cancelled"),
+        [...ownerRows(data, "cancelled"), ...backRows(back, business)],
         { label: "Open in CalBuz", url: appUrl(`/app/bookings`) },
         booking.amountPaidMinor > 0 ? "They had paid: refund them under your own policy if it applies." : "The time is open again for others to book.",
         null,
@@ -280,9 +290,9 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
       const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
       const { html, text } = layout(
         `Your booking with ${business.name} is cancelled`,
-        rows,
+        [...rows, ...backRows(back, business)],
         { label: "Book another time", url: bookingPageUrl(business) },
-        business.policyText?.trim() || "Thanks for letting us know.",
+        [back ? backNote(back, business) : null, business.policyText?.trim()].filter(Boolean).join(" ") || "Thanks for letting us know.",
         null,
         { badge: { label: "Cancelled", tone: "bad" }, business }
       );
@@ -293,6 +303,39 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
     console.error("[email] cancellation email failed", bookingId, err);
     await recordBookingEvent(booking, "messaging.cancellation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName() }, "failed", "send_failed");
   }
+}
+
+type GiftBack = NonNullable<Awaited<ReturnType<typeof returnedByCancelling>>>;
+const backRows = (back: GiftBack | null, b: BookingWithRelations["business"]): [string, string][] =>
+  back ? [["Back on the gift card", formatMoney(back.amountMinor, b.currency)]] : [];
+const backNote = (back: GiftBack, b: BookingWithRelations["business"]) =>
+  back.usable ? "You can use the gift card again for another time." : `That gift card can’t be used any more, so please ask ${b.name} about the money.`;
+
+/**
+ * The business cancelled a booking, or didn't take a request, and a gift card got its money back. Whoever paid with it
+ * hears that, since they can't see it anywhere else.
+ */
+export async function sendGiftReturnedEmail(bookingId: string, since?: Date): Promise<void> {
+  const data = await getBookingById(bookingId);
+  const to = data?.client.email;
+  if (!data || !to) return;
+  const { booking, business, service } = data;
+  const from = since ?? booking.cancelledAt;
+  const back = from && (await returnedSince(booking.id, from, business.timezone));
+  if (!back) return;
+  const tz = booking.inviteeTimezone ?? business.timezone;
+  const cancelled = booking.status === "cancelled";
+  const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
+  const { html, text } = layout(
+    cancelled ? `Your booking with ${business.name} is cancelled` : `${business.name} didn’t answer your request`,
+    [...rows, ...backRows(back, business)],
+    { label: "Book another time", url: bookingPageUrl(business) },
+    backNote(back, business),
+    null,
+    { badge: { label: cancelled ? "Cancelled" : "Not booked", tone: "bad" }, business },
+  );
+  const owner = await db.query.users.findFirst({ where: eq(users.id, business.ownerId) });
+  await sendMail({ businessId: business.id, toClient: true, to, replyTo: owner?.email, subject: `${cancelled ? "Cancelled" : "Not booked"}: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
 }
 
 /** How the client can pay what they owe: checkout in CalBuz, the business's own methods, or neither. */
@@ -321,7 +364,14 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const deposit = isDeposit(booking, service);
   const label = deposit ? "Deposit due" : "To pay";
-  if (booking.extras?.length && deposit && booking.paymentStatus !== "none") rows.push(["Total", formatMoney(bookingTotal(booking, service), business.currency)]);
+  const total = bookingTotal(booking, service);
+  if (booking.giftMinor || (booking.extras?.length && deposit && booking.paymentStatus !== "none")) rows.push(["Total", formatMoney(total, business.currency)]);
+  if (booking.giftMinor) {
+    rows.push(["Paid by gift card", formatMoney(booking.giftMinor, business.currency)]);
+    // Nothing else says so: on Free there's no payment status, and here a deposit is paid already.
+    const left = total - booking.amountPaidMinor;
+    if (left > 0 && (booking.paymentStatus === "none" || booking.paymentStatus === "deposit_paid")) rows.push(["Left to pay", formatMoney(left, business.currency)]);
+  }
   if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
     rows.push([
       label,
@@ -340,7 +390,7 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
 export function ownerRows(data: BookingWithRelations, change: "saved" | "moved" | "cancelled", { answers = true } = {}): [string, string][] {
   const { booking, business, client } = data;
   const tz = business.timezone;
-  const rows = whenRows(data, tz).filter(([k]) => change !== "cancelled" || !["Deposit due", "To pay", "Pay at visit"].includes(k));
+  const rows = whenRows(data, tz).filter(([k]) => change !== "cancelled" || !["Deposit due", "To pay", "Pay at visit", "Left to pay"].includes(k));
   rows.unshift(["Client", [client.name, client.phone, client.email].filter(Boolean).join(" · ")]);
   if (change === "cancelled") {
     if (booking.cancelReason) rows.push(["Reason", booking.cancelReason]);

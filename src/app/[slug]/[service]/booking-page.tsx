@@ -22,6 +22,7 @@ import { policyForClients } from "@/lib/booking-policy";
 import { durationChoices } from "@/lib/booking-options";
 import { extrasMinutes, extrasOf, pickExtras } from "@/lib/extras";
 import { memberPrice, quarterOf } from "@/lib/members";
+import { takesGiftCards } from "@/server/gift-money";
 import { freeUsed } from "@/server/members";
 import { publicRating } from "@/server/reviews";
 import { waitlistOn } from "@/server/waitlist";
@@ -55,10 +56,11 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const used = member ? await freeUsed(db, member, service, now, business.timezone) : 0;
   const perk = member ? memberPrice(service, used) : null;
   const freeLeft = member ? Math.max(0, (service.memberFreePerQuarter ?? 0) - used) : 0;
-  const [people, guestsEnabled, rating] = await Promise.all([
+  const [people, guestsEnabled, rating, giftCards] = await Promise.all([
     staffForService(db, business, service.id),
     packageToken ? false : canInviteGuests(db, business.id, now),
     packageToken || link ? null : publicRating(business),
+    packageToken ? false : takesGiftCards(business, now),
   ]);
   const pickedStaff = requestedStaff && people.length > 1 && people.some((p) => p.id === requestedStaff) ? requestedStaff : null;
   const length = requestedLength && lengths.includes(requestedLength) ? requestedLength : service.durationMinutes;
@@ -177,6 +179,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               extras={extras}
               initialExtras={Object.fromEntries(chosen.map((x) => [x.id, x.quantity]))}
               waitlist={waitlist}
+              giftCards={giftCards}
               staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
               initialStaffId={initialStaffId}
               prefill={member ? { name: member.name, email: member.email } : prefill}
