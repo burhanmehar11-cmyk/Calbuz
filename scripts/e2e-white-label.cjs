@@ -142,7 +142,7 @@ function httpsFront(host) {
   watch(c, "client");
   c.setDefaultTimeout(12000);
   /** A plain request to the booking domain, redirects not followed. */
-  const at = (url) => client.request.get(`https://127.0.0.1:${front.port}${url}`, { headers: { host: domain }, maxRedirects: 0 });
+  const at = (url, method = "get") => client.request.fetch(`https://127.0.0.1:${front.port}${url}`, { method, headers: { host: domain }, maxRedirects: 0 });
 
   let n = 0;
   async function book(origin, slug) {
@@ -283,6 +283,16 @@ function httpsFront(host) {
   check(!!place && mentions(listed.text).length === 0, "the email about it links to the domain and never mentions CalBuz");
   await c.goto(place);
   check(await seen(c.getByTestId("waitlist-request")) && mentions(await c.content()).length === 0 && (await c.title()) === `Waiting list · ${NAME}`, "and so does its page");
+
+  /* ---------- A colleague's copy, on the domain ---------- */
+  const [colleague, copyToken] = [`colleague.${stamp}@example.com`, crypto.randomBytes(18).toString("base64url")];
+  await sql`insert into booking_copies (business_id, email, status, token) values (${biz.id}, ${colleague}, 'on', ${copyToken})`;
+  await book(`https://${domain}`, biz.slug);
+  const copied = await email(colleague, "Booked: Colour session");
+  check(copied?.text.includes(`https://${domain}/c/${copyToken}`) && copied.from.startsWith(`"${NAME}" <`) && mentions(copied.text).length === 0, "a colleague's copy links to the domain and never mentions CalBuz");
+  await c.goto(`https://${domain}/c/${copyToken}`);
+  check(await seen(c.getByTestId("copy-details")) && mentions(await c.content()).length === 0 && (await c.title()) === `Copies of booking emails · ${NAME}`, "and so does the page to stop them");
+  check((await at(`/api/copies/stop?t=${copyToken}`, "post")).status() === 204 && (await sql`select status from booking_copies where token = ${copyToken}`)[0].status === "stopped", "which a mail app can do by itself");
 
   /* ---------- What else the domain answers ---------- */
   const robots = await at("/robots.txt");

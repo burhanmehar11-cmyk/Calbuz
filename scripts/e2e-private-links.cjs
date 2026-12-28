@@ -334,6 +334,7 @@ const CLARITY = CLARITY_JS
   const memberToken = secret("a member's link", token());
   const pollToken = secret("a poll link", token());
   const waitToken = secret("a waiting list link", token());
+  const copyToken = secret("a link to stop copies", token());
   await story(async () => {
     await sql`insert into single_use_links (business_id, service_id, token, label) values (${pro.id}, ${pro.service}, ${once}, 'For Eve')`;
     await sql`insert into members (business_id, email, name, link_token) values (${pro.id}, ${secret("an email", `fay.${stamp}@example.com`)}, ${secret("a name", "Fay Orme")}, ${memberToken})`;
@@ -341,6 +342,7 @@ const CLARITY = CLARITY_JS
     await sql`insert into poll_options (poll_id, start_at) values (${poll.id}, now() + interval '3 days')`;
     await sql`insert into waitlist_entries (business_id, service_id, name, email, from_date, to_date, timezone, token)
               values (${pro.id}, ${pro.service}, 'Eve Lind', ${`eve.${stamp}@example.com`}, current_date + 2, current_date + 3, 'UTC', ${waitToken})`;
+    await sql`insert into booking_copies (business_id, email, token) values (${pro.id}, ${`ivy.${stamp}@example.com`}, ${copyToken})`;
     const eve = await visitor();
     const p = eve.page;
     await p.goto(`${BASE}/s/${once}`);
@@ -357,11 +359,13 @@ const CLARITY = CLARITY_JS
     check(await seen(p.getByTestId("vote-form")), "a poll opens");
     await p.goto(`${BASE}/w/${waitToken}`);
     check(await seen(p.getByTestId("waitlist-request")), "a place on the waiting list opens");
+    await p.goto(`${BASE}/c/${copyToken}`);
+    check(await seen(p.getByTestId("copy-details")), "a colleague's page opens");
     await settle();
-    check(!eve.hits.length, `one-time links, members' pages, polls and the waiting list load no tag${eve.hits.length ? ` (${[...new Set(eve.hits.map((h) => h.host))].join(", ")})` : ""}`);
+    check(!eve.hits.length, `one-time links, members' pages, polls, the waiting list and copies load no tag${eve.hits.length ? ` (${[...new Set(eve.hits.map((h) => h.host))].join(", ")})` : ""}`);
     await eve.close();
   });
-  const PRIVATE = { "a booking": `/b/${adaToken}`, "a one-time link": `/s/${once}`, "a poll": `/p/${pollToken}`, "the waiting list": `/w/${waitToken}`, "a member's page": `/${pro.slug}/m/${memberToken}`, "a member's booking form": `/${pro.slug}/intro?m=${memberToken}`, "an unsubscribe link": "/unsubscribe/none" };
+  const PRIVATE = { "a booking": `/b/${adaToken}`, "a one-time link": `/s/${once}`, "a poll": `/p/${pollToken}`, "the waiting list": `/w/${waitToken}`, "a colleague's page": `/c/${copyToken}`, "a member's page": `/${pro.slug}/m/${memberToken}`, "a member's booking form": `/${pro.slug}/intro?m=${memberToken}`, "an unsubscribe link": "/unsubscribe/none" };
   const telling = [];
   for (const [what, path] of Object.entries(PRIVATE)) if ((await fetch(BASE + path)).headers.get("referrer-policy") !== "strict-origin") telling.push(what);
   check(!telling.length, `private pages tell the next page only which site it was${telling.length ? `: not ${telling.join(", ")}` : ""}`);

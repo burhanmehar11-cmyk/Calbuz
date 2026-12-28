@@ -9,6 +9,7 @@ const tabs = [
   { href: "/app/settings/phone", label: "Phone app" },
   { href: "/app/settings/messages", label: "Messages" },
   { href: "/app/settings/email", label: "Email sender" },
+  { href: "/app/settings/copies", label: "Email copies" },
   { href: "/app/settings/share", label: "Share & embed" },
   { href: "/app/settings/booking-page", label: "Booking page" },
   { href: "/app/settings/assistant", label: "AI assistant" },

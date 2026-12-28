@@ -5,8 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelByClient, rescheduleByClient } from "@/server/bookings";
 import { afterLineChange, setPatientWhatsapp } from "@/server/message-jobs";
-import { afterBookingRescheduled, afterClientCancelled } from "@/server/booking-hooks";
-import { sendPaymentClaimEmail } from "@/server/email";
+import { afterBookingRescheduled, afterClientCancelled, afterPaymentClaim } from "@/server/booking-hooks";
 import { submitClaim } from "@/server/payments/manual";
 import { notifyBooking } from "@/server/notifications";
 
@@ -55,7 +54,7 @@ export async function claimPayment(token: string, fd: FormData): Promise<{ error
     proof: proof instanceof File && proof.size > 0 ? proof : null,
   });
   if ("error" in result) return { error: result.error };
-  after(() => sendPaymentClaimEmail(result.claimId));
+  after(() => afterPaymentClaim(result.claimId));
   after(() => notifyBooking(result.booking.id, "paid"));
   refresh();
   return {};

@@ -63,7 +63,7 @@ See the full matrix in `docs/competitor-analysis.md`. Main gaps:
 | SMS reminders | An SMS provider |
 | Packages, recurring bookings, subscriptions | To do |
 | Collective and round-robin team events, routing forms, polls | To do |
-| Calendar view, CSV export, owner reschedule, waitlist, reviews | To do |
+| Calendar view, CSV export, owner reschedule, reviews | To do |
 | API, webhooks, Zapier, Calendly import | To do |
 
 ## Run it locally

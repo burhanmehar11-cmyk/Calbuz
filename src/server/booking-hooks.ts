@@ -3,7 +3,8 @@ import { and, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, messageJobs } from "@/db/schema";
 import { notifyBooking } from "./automation";
-import { sendBookingEmails, sendClientCancelledEmails, sendGuestCancelledEmails } from "./email";
+import { copiesSafe, sendCopies, sendPaidCopies } from "./copies";
+import { sendBookingEmails, sendClientCancelledEmails, sendGuestCancelledEmails, sendPaymentClaimEmail } from "./email";
 import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 import { syncKeyedApps, type BookingChange } from "./integrations/apps";
@@ -32,6 +33,7 @@ export async function afterBookingSaved(bookingId: string, change?: BookingChang
   }
   await notifyBooking(bookingId);
   await appsSafe(bookingId, change);
+  await copiesSafe(sendCopies(bookingId, change === "rescheduled" ? "moved" : "saved"));
   await waitlistAfterBooking(bookingId);
 }
 
@@ -58,6 +60,7 @@ export async function afterBookingCancelled(bookingId: string) {
   } catch (err) {
     console.error("[email] guest cancel failed", bookingId, err);
   }
+  await copiesSafe(sendCopies(bookingId, "cancelled"));
   await waitlistAfterBooking(bookingId);
 }
 
@@ -65,6 +68,12 @@ export async function afterBookingCancelled(bookingId: string) {
 export async function afterClientCancelled(bookingId: string) {
   await afterBookingCancelled(bookingId);
   await sendClientCancelledEmails(bookingId);
+}
+
+/** A client says they paid: the owner is asked to check, and colleagues hear about it. */
+export async function afterPaymentClaim(claimId: string) {
+  await sendPaymentClaimEmail(claimId);
+  await copiesSafe(sendPaidCopies(claimId));
 }
 
 /**

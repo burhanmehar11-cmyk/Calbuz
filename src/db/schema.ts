@@ -794,6 +794,7 @@ export type Language = (typeof languageEnum.enumValues)[number];
 export type ContactMode = (typeof contactModeEnum.enumValues)[number];
 export type SingleUseLink = typeof singleUseLinks.$inferSelect;
 export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
+export type BookingCopy = typeof bookingCopies.$inferSelect;
 export type PlatformStaff = typeof platformStaff.$inferSelect;
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
 export type ActivityEvent = typeof activityEvents.$inferSelect;
@@ -1001,6 +1002,31 @@ export const waitlistEntries = pgTable(
     index("waitlist_business_idx").on(t.businessId, t.status, t.createdAt),
     index("waitlist_visitor_idx").on(t.visitor, t.createdAt),
   ],
+);
+
+/** Colleagues who get a copy of booking emails (Pro). They say yes once, from an email, and can stop at any time. */
+export const bookingCopies = pgTable(
+  "booking_copies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    /** Only bookings of these services; null = all. */
+    serviceIds: jsonb("service_ids").$type<string[]>(),
+    /** Only bookings with these people (Team); null = everyone. */
+    staffIds: jsonb("staff_ids").$type<string[]>(),
+    status: text("status").$type<"asked" | "on" | "stopped">().notNull().default("asked"),
+    /** Their private link, to say yes or stop: /c/<token>. */
+    token: text("token").notNull().unique(),
+    askedAt: timestamp("asked_at", { withTimezone: true }).notNull().defaultNow(),
+    asks: integer("asks").notNull().default(1),
+    /** Taken off the owner's list after they stopped. Kept so that the address isn't asked again. */
+    hidden: boolean("hidden").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("booking_copies_email_idx").on(t.businessId, t.email)],
 );
 
 /** Meeting poll: the owner proposes times for a service, people vote, the owner books the winner. */

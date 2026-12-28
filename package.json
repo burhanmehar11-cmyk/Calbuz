@@ -46,7 +46,8 @@
     "test:e2e:classes": "node scripts/e2e-classes.cjs",
     "test:e2e:phone": "node scripts/e2e-phone.cjs",
     "test:e2e:login": "node scripts/e2e-login.cjs",
-    "test:e2e:waitlist": "node scripts/e2e-waitlist.cjs"
+    "test:e2e:waitlist": "node scripts/e2e-waitlist.cjs",
+    "test:e2e:copies": "node scripts/e2e-copies.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

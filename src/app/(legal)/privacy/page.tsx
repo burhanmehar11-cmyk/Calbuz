@@ -76,6 +76,11 @@ export default function PrivacyPage() {
           Business details you enter: business name, booking link, country, time zone, currency, address, WhatsApp
           number, services, prices, opening hours, holidays, staff names and message templates.
         </li>
+        <li>
+          If you <strong>send colleagues a copy of your booking emails</strong>: their email addresses, whether they said yes, and which
+          bookings the copies are for. We send them nothing but the question until they say yes, and they can stop at any time. If someone
+          says no we keep their address, so that they aren&rsquo;t asked again.
+        </li>
       </ul>
       <h3>When a client books</h3>
       <ul>
@@ -227,7 +232,8 @@ export default function PrivacyPage() {
       <h2>Who we share it with</h2>
       <ul>
         <li>
-          <strong>The business you book with</strong> sees your booking and the details you entered.
+          <strong>The business you book with</strong> sees your booking and the details you entered, and so do the colleagues it has chosen
+          to get a copy of its booking emails.
         </li>
         <li>
           <strong>Service providers</strong> that run CalBuz for us: our hosting provider (Vercel), our database host,
