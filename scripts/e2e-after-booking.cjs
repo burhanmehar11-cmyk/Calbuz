@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- plain Node script */
 /**
  * End-to-end test for what happens after a booking (Pro): the business's own
- * thank-you page, with booking details, and Google Analytics conversion
- * tracking. Also checks that Team sits in the sidebar. Runs against a server
- * on a LOCAL database:
+ * thank-you page, with booking details. Also the Google tag and Meta Pixel
+ * settings (what the tags send: e2e-private-links.cjs), and that Team sits in
+ * the sidebar. Runs against a server on a LOCAL database:
  *
  *   npm run build && npm start > /tmp/server.log 2>&1
  *   BASE_URL=http://localhost:3000 npm run test:e2e:after-booking
@@ -143,7 +143,7 @@ async function until(fn, timeout = 15000, every = 300) {
   );
   await o.screenshot({ path: `${SHOTS}/01-tools.png`, fullPage: true });
 
-  /* ---------- A client books: tag, conversion, then the thank-you page ---------- */
+  /* ---------- A client books: the tags on the booking page, then the thank-you page ---------- */
   async function client() {
     const cctx = await browser.newContext({ ...devices["iPhone 13"], timezoneId: "UTC" });
     const tags = [];
@@ -168,26 +168,20 @@ async function until(fn, timeout = 15000, every = 300) {
     await c.getByRole("button", { name: "Continue" }).click();
     await c.getByLabel("Your name").fill(name);
     await c.locator("#email").fill(mail);
+    const [google, meta] = await c.evaluate(() => [window.dataLayer, window.fbq?.queue].map((q) => (q || []).map((a) => Array.from(a).map(String))));
     await c.getByRole("button", { name: "Confirm booking" }).click();
     await c.waitForURL("**/b/**", { timeout: 15000 });
-    return new URL(c.url()).pathname.split("/")[2];
+    return { manage: new URL(c.url()).pathname.split("/")[2], google, meta };
   }
 
   // No online payment is set up, so the price is paid at the visit and the client may leave.
   const one = await client();
   const MAIL = `client.after.${stamp}@example.com`;
-  const manage = await book(one.c, "Ada After", MAIL);
+  const { manage, google, meta } = await book(one.c, "Ada After", MAIL);
   check(await seen(one.c.getByTestId("redirect-note")), "confirmation shows the redirect note");
-  const events = await one.c.evaluate(() => (window.dataLayer || []).map((a) => Array.from(a)));
-  const lead = events.find((e) => e[0] === "event" && e[1] === "generate_lead");
-  check(events.some((e) => e[0] === "config" && e[1] === "G-TEST12345"), "the page configures the business's tag");
-  check(!!lead && lead[2].value === 25 && lead[2].currency === "GBP", "a generate_lead conversion with the price is sent");
+  check(google.some((e) => e[0] === "config" && e[1] === "G-TEST12345"), "the booking page configures the business's tag");
   check(one.tags.some((u) => u.includes("id=G-TEST12345")), "gtag.js loads with the business's ID");
-  const fb = await one.c.evaluate(() => (window.fbq?.queue || []).map((a) => JSON.parse(JSON.stringify(Array.from(a)))));
-  check(fb.some((e) => e[0] === "init" && e[1] === "123456789012345") && fb.some((e) => e[0] === "track" && e[1] === "PageView"), "the Meta Pixel starts with the business's ID");
-  const sched = fb.find((e) => e[0] === "track" && e[1] === "Schedule");
-  check(!!sched && sched[2].value === 25 && sched[2].currency === "GBP" && fb.some((e) => e[1] === "Lead"), "Schedule and Lead events with the price are sent");
-  check(!JSON.stringify(fb).includes(MAIL) && !JSON.stringify(fb).includes("Ada"), "no client details go to Meta");
+  check(meta.some((e) => e[0] === "init" && e[1] === "123456789012345") && meta.some((e) => e[0] === "track" && e[1] === "PageView"), "the Meta Pixel starts with the business's ID");
   await one.c.screenshot({ path: `${SHOTS}/02-confirmation.png` });
   await one.c.waitForURL("https://thanks.example.com/**", { timeout: 10000 }).catch(() => {});
   const landed = new URL(one.c.url());
@@ -201,11 +195,10 @@ async function until(fn, timeout = 15000, every = 300) {
       landed.searchParams.get("email") === MAIL,
     "booking details are added to the link",
   );
-  // Going back to the booking page later: no second conversion, no redirect.
+  // Going back to the booking page later: no redirect.
   await one.c.goto(`${BASE}/b/${manage}`);
   await one.c.getByText(/Your booking/).first().waitFor();
-  const again = await one.c.evaluate(() => (window.dataLayer || []).filter((a) => a[1] === "generate_lead").length);
-  check(again === 0 && !(await one.c.getByTestId("redirect-note").count()), "opening the booking later sends no conversion and stays");
+  check(!(await one.c.getByTestId("redirect-note").count()), "opening the booking later stays there");
   await one.close();
 
   /* ---------- On Free the tag and redirect are off, but kept ---------- */

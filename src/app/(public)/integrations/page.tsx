@@ -38,7 +38,7 @@ export default function IntegrationsPage() {
         { name: "Slack, Microsoft Teams and Google Chat", brands: ["slack", "microsoft-teams", "google-chat"], plan: "Pro and Team", what: "A message in your channel for every new, moved or cancelled booking.", href: "/features/slack-teams-google-chat" },
         { name: "HubSpot", brands: ["hubspot"], plan: "Pro and Team", what: "Clients become contacts and bookings become meetings on their record.", href: "/features/hubspot-integration" },
         { name: "Mailchimp", brands: ["mailchimp"], plan: "Pro and Team", what: "Clients join your audience, tagged with the service they booked.", href: "/features/mailchimp-integration" },
-        { name: "Google Analytics", brands: ["google-analytics"], plan: "Pro and Team", what: "Booking page views, and a generate_lead event for each completed booking." },
+        { name: "Google Analytics", brands: ["google-analytics"], plan: "Pro and Team", what: "Views of your public booking pages, and a generate_lead event for each booking made there." },
         { name: "Meta Pixel", brands: ["meta"], plan: "Pro and Team", what: "Booking conversions for your Facebook and Instagram ads.", href: "/features/meta-pixel" },
       ],
     },

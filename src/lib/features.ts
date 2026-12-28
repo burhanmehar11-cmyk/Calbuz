@@ -282,12 +282,12 @@ export const features: Feature[] = [
     brands: ["meta"],
     name: "Meta Pixel",
     title: "Meta Pixel for booking pages: track Facebook and Instagram ad bookings",
-    description: "Add your Meta Pixel to your booking page and measure Facebook and Instagram ads by real bookings with Schedule and Lead events. No client details are shared.",
+    description: "Add your Meta Pixel to your booking page and measure Facebook and Instagram ads by real bookings with Schedule and Lead events. CalBuz sends no client details.",
     plan: "Pro",
     intro: "Clicks don’t pay the rent; bookings do. With your Meta Pixel on your CalBuz booking page, Meta can count the appointments your ads bring in and optimise for more of them.",
     benefits: [
       ["Schedule and Lead events", "Each booking sends both standard events with the price, currency and service name, so you can pick either as a conversion."],
-      ["No personal data", "Names, emails, phone numbers, notes and private links are never sent to Meta."],
+      ["No personal data", "CalBuz sends Meta no names, emails, phone numbers or notes. The Pixel doesn’t run on private pages, such as a client’s booking or a member’s link."],
       ["Counted once", "A booking is only counted once, even if the client reloads the confirmation page."],
     ],
     steps: [
@@ -297,7 +297,8 @@ export const features: Feature[] = [
       "Choose Schedule as the conversion event for your campaigns.",
     ],
     faq: [
-      ["Which events does CalBuz send?", "PageView on every booking page, and Schedule and Lead when a booking is confirmed."],
+      ["Which events does CalBuz send?", "PageView on your public booking pages, and Schedule and Lead when someone books there."],
+      ["Can Meta still collect my clients’ details?", "CalBuz turns off the Pixel’s own collection of button clicks and page details. If you turn on automatic advanced matching in Meta Events Manager, Meta’s script looks for details such as an email address on your booking form, so leave it off if you don’t want that."],
       ["Which plan includes the Meta Pixel?", "The Meta Pixel and the Google tag are included in CalBuz Pro and Team."],
     ],
     post: "meta-pixel-booking-tracking",

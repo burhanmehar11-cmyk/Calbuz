@@ -95,8 +95,8 @@ async function Agenda({ searchParams }: PageProps<"/m/staff">) {
 }
 export default function StaffPage(props: PageProps<"/m/staff">) {
   return (
-    <main className="mx-auto max-w-2xl px-5 py-14">
-      <CalbuzExtras />
+    <main className="mx-auto max-w-2xl px-5 py-14" data-clarity-mask="True">
+      <CalbuzExtras details />
       <Suspense>
         <Agenda {...props} />
       </Suspense>

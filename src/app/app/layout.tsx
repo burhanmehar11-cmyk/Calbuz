@@ -92,9 +92,9 @@ const barFallback = <div className="size-9 rounded-full bg-canvas" />;
 
 export default function OwnerLayout({ children }: LayoutProps<"/app">) {
   return (
-    // data-clarity-mask: Clarity recordings never show client details or calendar data.
+    // data-clarity-mask: hides everything here in the moment before CalbuzExtras stops a Clarity recording.
     <div className="min-h-screen bg-canvas md:flex" data-clarity-mask="True">
-      <CalbuzExtras />
+      <CalbuzExtras details />
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-surface px-4 pb-4 pt-5 md:flex">
         <Link href="/app" className="mb-5 px-2">
           <Logo />

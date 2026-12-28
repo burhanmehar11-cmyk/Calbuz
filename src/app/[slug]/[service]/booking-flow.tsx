@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Clock, Globe, UserPlus, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { weeklyStarts } from "@/lib/booking-options";
 import { formatMoney } from "@/lib/money";
 import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
+import { openPage, thenOpenPage, trackBooking } from "@/components/booking-tags";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
@@ -130,6 +131,16 @@ export function BookingFlow(props: Props) {
   const [bookState, action, booking] = useActionState(bookSlot, undefined);
   const [moveState, moveAction] = useActionState(rescheduleBooking, undefined);
   const state = moving ? moveState : bookState;
+
+  // Booked: on to the client's own page. The business's tags hear about it here, on the page anyone may open.
+  const booked = bookState?.booked;
+  useEffect(() => {
+    if (!booked) return;
+    void (async () => {
+      if (booked.conversion) await trackBooking(booked.conversion);
+      openPage(booked.to);
+    })();
+  }, [booked]);
 
   useEffect(() => {
     const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -320,12 +331,8 @@ export function BookingFlow(props: Props) {
         </div>
 
         <form
-          // Submit without React's automatic reset, so an error keeps what the client typed.
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            startTransition(() => action(fd));
-          }}
+          action={action}
+          onSubmit={thenOpenPage(action)}
           className="mt-5 space-y-4"
         >
           <FormError message={state?.error} />
@@ -452,7 +459,7 @@ export function BookingFlow(props: Props) {
           ) : null}
 
           {policyBox}
-          {dates && <SubmitButton pendingText="Booking…" busy={booking}>
+          {dates && <SubmitButton pendingText="Booking…" busy={booking || !!booked}>
             {service.requiresApproval ? "Request booking" : "Confirm booking"}
           </SubmitButton>}
           {service.requiresApproval ? (

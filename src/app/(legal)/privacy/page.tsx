@@ -103,9 +103,9 @@ export default function PrivacyPage() {
       <p>
         We use Microsoft Clarity to understand how people use CalBuz, for example where they click, how far they
         scroll and where they get stuck, so we can improve the product. Clarity records page interactions and
-        technical details such as device, browser and approximate location. Text you type into forms is masked, and
-        everything inside the owner dashboard is masked, so client details and calendar data are not recorded. Microsoft
-        processes this data under its{" "}
+        technical details such as device, browser and approximate location. Text you type into forms is masked. Clarity
+        does not run in the owner dashboard, on staff schedules or on a client&apos;s private pages, such as their booking,
+        so client details and calendar data are not recorded. Microsoft processes this data under its{" "}
         <a href="https://privacy.microsoft.com/privacystatement" rel="noopener noreferrer">
           privacy statement
         </a>

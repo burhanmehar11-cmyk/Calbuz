@@ -12,8 +12,6 @@ declare global {
   }
 }
 
-export type Conversion = { id: string; value: number; currency: string; service: string };
-
 function gtag(): Gtag {
   window.dataLayer = window.dataLayer ?? [];
   if (!window.gtag) {
@@ -27,24 +25,11 @@ function gtag(): Gtag {
   return window.gtag;
 }
 
-/**
- * The business's own Google tag on its public booking pages (Pro). Sends a page view,
- * and with `conversion`, one generate_lead event per booking (and the Ads conversion if a label is set).
- */
-export function GoogleTag({ id, conversion }: { id: string; conversion?: Conversion | null }) {
-  const { tag, sendTo } = googleTag(id);
+/** The business's own Google tag (Pro): a page view for each public booking page. See booking-tags.tsx. */
+export function GoogleTag({ id }: { id: string }) {
+  const { tag } = googleTag(id);
   useEffect(() => {
-    const g = gtag();
-    g("config", tag);
-    if (!conversion) return;
-    const key = `calbuz-conversion-${conversion.id}`;
-    try {
-      if (sessionStorage.getItem(key)) return; // a reload doesn't count twice
-      sessionStorage.setItem(key, "1");
-    } catch {}
-    const params = { value: conversion.value, currency: conversion.currency, transaction_id: conversion.id, items: [{ item_name: conversion.service }] };
-    g("event", "generate_lead", params);
-    if (sendTo) g("event", "conversion", { ...params, send_to: sendTo });
-  }, [tag, sendTo, conversion]);
+    gtag()("config", tag);
+  }, [tag]);
   return <Script id="calbuz-gtag" src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(tag)}`} strategy="afterInteractive" />;
 }

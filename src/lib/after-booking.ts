@@ -20,6 +20,35 @@ export function googleTag(id: string): { tag: string; sendTo: string | null } {
   return { tag, sendTo: label ? id : null };
 }
 
+/**
+ * Set on a form that the page's scripts send: they open the next page themselves. A form sent before they have
+ * loaded comes without it, and its action redirects instead.
+ */
+export const SCRIPTED = "scripted";
+
+/** A booking as the business's own tags hear about it: never who booked, or the link to it. */
+export type Conversion = {
+  /** The booking code. */
+  id: string;
+  value: number;
+  currency: string;
+  service: string;
+  /** The Google Ads conversion to count it as, if the business set one. */
+  sendTo: string | null;
+};
+
+/**
+ * An address without the name and email a link can carry to fill in the booking form, or null when it has
+ * neither. Any other value with an email address in it goes too.
+ */
+export function withoutDetails(address: string): string | null {
+  const url = new URL(address);
+  const personal = [...url.searchParams].filter(([key, value]) => key === "name" || key === "email" || /\S@\S/.test(value));
+  if (!personal.length) return null;
+  for (const [key] of personal) url.searchParams.delete(key);
+  return url.toString();
+}
+
 /** An https URL on a public host, or null for blank, or "invalid". */
 export function normalizeRedirectUrl(raw: string): string | null | "invalid" {
   const value = raw.trim();

@@ -47,13 +47,13 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
       const id = normalizeGaId(String(fd.get("gaId") ?? ""));
       if (id === "invalid") return { error: "Enter a Google tag ID that starts with G- or AW-." };
       await save({ gaMeasurementId: id });
-      return { ok: id ? "Google Analytics is on for your booking pages." : "Google Analytics is off." };
+      return { ok: id ? "Google Analytics is on for your public booking pages." : "Google Analytics is off." };
     }
     case "pixel": {
       const id = normalizePixelId(String(fd.get("pixelId") ?? ""));
       if (id === "invalid") return { error: "Enter your Meta Pixel ID: the 15 or 16 digit number from Events Manager." };
       await save({ metaPixelId: id });
-      return { ok: id ? "Meta Pixel is on for your booking pages." : "Meta Pixel is off." };
+      return { ok: id ? "Meta Pixel is on for your public booking pages." : "Meta Pixel is off." };
     }
     case "key": {
       const key = "cb_" + randomToken(32);

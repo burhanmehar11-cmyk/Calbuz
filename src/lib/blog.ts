@@ -894,7 +894,7 @@ export const posts: Post[] = [
   {
     slug: "meta-pixel-booking-tracking",
     title: "How to track booking conversions with the Meta Pixel",
-    description: "Add your Meta Pixel to your booking page to measure Facebook and Instagram ads by real bookings, with Schedule and Lead events and no client details shared.",
+    description: "Add your Meta Pixel to your booking page to measure Facebook and Instagram ads by real bookings, with Schedule and Lead events and without sending client details.",
     category: "scheduling",
     topics: ["integrations", "small-business"],
     date: "2026-12-15",
@@ -903,11 +903,11 @@ export const posts: Post[] = [
       {
         heading: "What CalBuz sends to Meta",
         paragraphs: [
-          "Once your Pixel ID is saved, every booking page sends a PageView. When someone books, CalBuz sends two standard events, Schedule and Lead, with the booking’s price, currency and service name. You can pick either one as the conversion event for a campaign.",
-          "CalBuz never sends the client’s name, email, phone number, notes or private booking links. Each booking is counted once, even if the client reloads the confirmation page.",
+          "Once your Pixel ID is saved, your public booking pages send a PageView. When someone books, CalBuz sends two standard events, Schedule and Lead, with the booking’s price, currency and service name. You can pick either one as the conversion event for a campaign.",
+          "CalBuz never sends the client’s name, email, phone number or notes, and the Pixel doesn’t run on private pages, such as a client’s own booking or a member’s link. Each booking is counted once, even if the client reloads the confirmation page.",
         ],
         table: { columns: ["Event", "When it fires", "Details sent"], rows: [
-          ["PageView", "Any booking page opens", "The page address"],
+          ["PageView", "A public booking page opens", "The page address"],
           ["Schedule", "A booking is confirmed", "Price, currency, service name"],
           ["Lead", "A booking is confirmed", "Price, currency, service name"],
         ] },

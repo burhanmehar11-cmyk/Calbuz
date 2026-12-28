@@ -2,12 +2,15 @@
 
 import { hasPro } from "@/lib/access";
 import { addAnswer, readAnswers } from "@/lib/booking-answers";
+import { googleTag, SCRIPTED, type Conversion } from "@/lib/after-booking";
 import { discountedPrice } from "@/lib/booking-options";
+import { currencyDigits } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
+import type { Booking } from "@/db/schema";
 import { BookingError, createOnlineBooking } from "@/server/bookings";
 import { parseGuestEmails } from "@/lib/guests";
 import { afterBookingSaved } from "@/server/booking-hooks";
@@ -15,7 +18,11 @@ import { notifyBooking } from "@/server/notifications";
 import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { resolveBookingTarget } from "@/server/public";
 
-export type BookState = { error?: string; slotTaken?: boolean } | undefined;
+export type BookState =
+  | { error?: string; slotTaken?: boolean; booked?: undefined }
+  /** Made: the client's own page, and what to tell the business's tags first (Pro). */
+  | { error?: undefined; slotTaken?: undefined; booked: { to: string; conversion: Conversion | null } }
+  | undefined;
 
 const schema = z.object({
   business: z.string().optional(),
@@ -69,10 +76,10 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
   const guestEmails = data.pack ? [] : parseGuestEmails(data.guests ?? "", email);
   if (!Array.isArray(guestEmails)) return { error: guestEmails.error };
 
-  let token: string;
+  let visits: Booking[];
   try {
     if (fd.has("reminderConsent") && !phone) return { error: "Add your WhatsApp number for reminders." };
-    const visits = await createOnlineBooking({
+    visits = await createOnlineBooking({
       count: data.count, coupon: data.coupon, reminderConsent: fd.get("reminderConsent") === "on",
       business,
       service,
@@ -88,7 +95,6 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       guestEmails,
       member,
     });
-    token = visits[0].manageToken;
     // Sent after the response; the reminders job retries any that don't go out.
     after(async () => {
       await notifyBooking(visits[0].id, visits[0].status === "pending_approval" ? "requested" : "booked");
@@ -104,7 +110,23 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
     if (err instanceof BookingError) return { error: err.message, slotTaken: err.code === "slot_taken" };
     throw err;
   }
-  redirect(`/b/${token}?new=1`);
+  const [first] = visits;
+  const to = `/b/${first.manageToken}?new=1`;
+  if (!fd.has(SCRIPTED)) redirect(to);
+  return {
+    booked: {
+      to,
+      conversion: hasPro(business)
+        ? {
+            id: String(first.code),
+            value: ((first.discountedTotal ?? service.priceMinor) * visits.length) / 10 ** currencyDigits(business.currency),
+            currency: business.currency,
+            service: service.name,
+            sendTo: business.gaMeasurementId ? googleTag(business.gaMeasurementId).sendTo : null,
+          }
+        : null,
+    },
+  };
 }
 
 export async function checkCoupon(slug: string, service: string, link: string | null, code: string) {

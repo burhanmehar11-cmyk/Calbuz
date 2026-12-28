@@ -2,7 +2,9 @@ import Image from "next/image";
 import type { Business } from "@/db/schema";
 import { hasPro, planTier } from "@/lib/access";
 import { resolveDesign, skinProps } from "@/lib/booking-design";
-import { GoogleTag, type Conversion } from "./google-tag";
+import { CleanAddress } from "./booking-tags";
+import { Clarity } from "./clarity";
+import { GoogleTag } from "./google-tag";
 import { MetaPixel } from "./meta-pixel";
 
 export function BusinessAvatar({ name, logoId, size = 56 }: { name: string; logoId?: string | null; size?: number }) {
@@ -38,15 +40,24 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
   );
 }
 
-/** A public booking page: its template and colour, and its Google tag and Meta Pixel (Pro). */
-export function Brand({ business, children, conversion }: { business: Business; children: React.ReactNode; conversion?: Conversion | null }) {
+/**
+ * A page a business's clients open, in its template and colour. `tags` is only for pages anyone may open, never for a
+ * client's private link: there the business's own Google tag and Meta Pixel run (Pro), or CalBuz's Clarity (Free).
+ * See booking-tags.tsx.
+ */
+export function Brand({ business, children, tags = false }: { business: Business; children: React.ReactNode; tags?: boolean }) {
   const pro = hasPro(business);
   const design = resolveDesign(business.bookingDesign, planTier(business));
   return (
     <div {...skinProps(design, business.brandColor)} data-skin-page="">
       <div className="booking-skin-bg" aria-hidden="true" />
-      {pro && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} conversion={conversion} /> : null}
-      {pro && business.metaPixelId ? <MetaPixel id={business.metaPixelId} conversion={conversion} /> : null}
+      {tags ? (
+        <CleanAddress>
+          {pro && business.gaMeasurementId ? <GoogleTag id={business.gaMeasurementId} /> : null}
+          {pro && business.metaPixelId ? <MetaPixel id={business.metaPixelId} /> : null}
+          {pro ? null : <Clarity />}
+        </CleanAddress>
+      ) : null}
       {children}
     </div>
   );

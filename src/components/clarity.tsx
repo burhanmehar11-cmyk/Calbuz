@@ -12,9 +12,10 @@ export function clarityId(): string | null {
 }
 
 /**
- * Microsoft Clarity (heatmaps and session recordings) on CalBuz's own pages and Free booking pages. Dashboard
- * content is masked (see data-clarity-mask in the app layout) so client details
- * and calendar data never appear in recordings.
+ * Microsoft Clarity (heatmaps and session recordings) on CalBuz's own public pages and public Free booking pages.
+ * Never on a client's private link (see booking-tags.tsx), nor in the dashboard, admin console and staff schedule: it
+ * can mask their text, but it still sends the address of the page, with what was searched for, and of every link
+ * clicked, such as a client's email address, phone number or booking.
  */
 export function Clarity() {
   const id = clarityId();

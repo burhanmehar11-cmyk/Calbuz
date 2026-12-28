@@ -1,14 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { ArrowRight } from "lucide-react";
+import { openPage, thenOpenPage } from "@/components/booking-tags";
 import { FormError } from "@/components/form-error";
-import { keepFields } from "@/components/keep-fields";
 import type { RoutingQuestion } from "@/lib/routing";
 import { submitRouting } from "./actions";
 
 export function RoutingFormView({ businessSlug, formSlug, questions }: { businessSlug: string; formSlug: string; questions: RoutingQuestion[] }) {
   const [state, action, pending] = useActionState(submitRouting.bind(null, businessSlug, formSlug), undefined);
+  const to = state?.to;
+  useEffect(() => {
+    if (to) openPage(to);
+  }, [to]);
+  const busy = pending || !!to;
   if (state?.message)
     return (
       <div className="card p-6" role="status" data-testid="routing-message">
@@ -16,7 +21,7 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
       </div>
     );
   return (
-    <form action={action} onSubmit={keepFields(action)} className="card space-y-5 p-5" data-testid="routing-form">
+    <form action={action} onSubmit={thenOpenPage(action)} className="card space-y-5 p-5" data-testid="routing-form">
       {questions.map((q) => {
         const id = `q_${q.id}`;
         const label = (
@@ -66,8 +71,8 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
       })}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       {state?.error ? <FormError message={state.error} /> : null}
-      <button className="btn-primary w-full" disabled={pending}>
-        {pending ? "One moment…" : "Continue"} <ArrowRight size={18} />
+      <button className="btn-primary w-full" disabled={busy}>
+        {busy ? "One moment…" : "Continue"} <ArrowRight size={18} />
       </button>
     </form>
   );

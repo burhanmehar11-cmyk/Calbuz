@@ -170,7 +170,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
 
   return (
     <main className={`mx-auto px-4 py-8 ${wide ? "max-w-5xl" : grid ? "max-w-3xl" : "max-w-lg"}`}>
-      <Brand business={business}>
+      <Brand business={business} tags>
         {wide ? (
           <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <aside className="md:sticky md:top-8 md:self-start">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleTag, normalizeGaId, normalizePixelId, normalizeRedirectUrl, redirectTarget } from "./after-booking";
+import { googleTag, normalizeGaId, normalizePixelId, normalizeRedirectUrl, redirectTarget, withoutDetails } from "./after-booking";
 
 describe("normalizeGaId", () => {
   it("accepts GA4 and Ads tags", () => {
@@ -57,5 +57,20 @@ describe("normalizePixelId", () => {
   it("refuses anything else", () => {
     expect(normalizePixelId("fbq('init')")).toBe("invalid");
     expect(normalizePixelId("12345")).toBe("invalid");
+  });
+});
+
+describe("withoutDetails", () => {
+  const page = "https://www.calbuz.com/studio/intro";
+  it("takes a name and email out of an address and keeps the rest", () => {
+    expect(withoutDetails(`${page}?utm_source=news&name=Ada+Quill&email=ada%40example.com&staff=7#times`)).toBe(`${page}?utm_source=news&staff=7#times`);
+    expect(withoutDetails(`${page}?name=Ada`)).toBe(page);
+  });
+  it("takes out an email address under any other name", () => {
+    expect(withoutDetails(`${page}?ref=ada%40example.com&utm_campaign=winter`)).toBe(`${page}?utm_campaign=winter`);
+    expect(withoutDetails(`${page}?utm_content=for+ada%40example.com&utm_content=b`)).toBe(page);
+  });
+  it("says when there is nothing to take out", () => {
+    for (const a of [page, `${page}?gclid=abc&start=2026-12-28T10%3A00%3A00.000Z`, `${page}?firstname=x`, `${page}?at=@`]) expect(withoutDetails(a)).toBeNull();
   });
 });

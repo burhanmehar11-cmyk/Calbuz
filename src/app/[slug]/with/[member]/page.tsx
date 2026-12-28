@@ -52,7 +52,7 @@ async function MemberPage({ params }: { params: PageProps<"/[slug]/with/[member]
   });
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
-      <Brand business={business}>
+      <Brand business={business} tags>
         <div className="mb-5 flex items-center justify-between gap-3">
           <BusinessHeader business={business} compact />
           <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">

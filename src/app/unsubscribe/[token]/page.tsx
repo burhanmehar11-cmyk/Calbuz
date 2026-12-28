@@ -1,10 +1,8 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 import { setProductEmails } from "@/server/announcements";
 
@@ -58,10 +56,11 @@ async function Prefs({ params, searchParams }: PageProps<"/unsubscribe/[token]">
 export default function Page(props: PageProps<"/unsubscribe/[token]">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center px-6 py-16">
-      <CalbuzExtras />
-      <Link href="/" className="mb-8 inline-block" aria-label="CalBuz home">
+      {/* A private link, so no tags here, and not a Link to a page that has them. See booking-tags.tsx. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a href="/" className="mb-8 inline-block" aria-label="CalBuz home">
         <Logo />
-      </Link>
+      </a>
       <Suspense fallback={<p className="text-muted">Loading…</p>}>
         <Prefs {...props} />
       </Suspense>

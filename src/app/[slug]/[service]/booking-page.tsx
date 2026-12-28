@@ -81,7 +81,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   if (together) meta.push({ icon: <Users size={18} />, text: <>With {hostLabel(people.map((p) => p.name))}</>, testid: "collective-hosts" });
 
   return (
-    <Brand business={business}>
+    <Brand business={business} tags={!packageToken && !link && !member}>
       <div className="@container">
         <div className="mx-auto max-w-lg @3xl:grid @3xl:max-w-none @3xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] @3xl:card @3xl:overflow-hidden">
           {design.cover !== "none" ? (

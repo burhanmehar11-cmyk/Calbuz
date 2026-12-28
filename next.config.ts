@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const PRIVATE_LINK = [{ key: "Referrer-Policy", value: "strict-origin" }];
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -18,8 +20,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    // Preview and branch deployments (*.vercel.app) must never appear in search results.
     return [
+      // Clients' private links: the next page they open learns which site it was, not the link. See booking-tags.tsx.
+      ...["/b/:path+", "/s/:path+", "/p/:path+", "/:slug/m/:token", "/unsubscribe/:token"].map((source) => ({ source, headers: PRIVATE_LINK })),
+      { source: "/:slug/:service", has: [{ type: "query" as const, key: "m" }], headers: PRIVATE_LINK },
+      // Preview and branch deployments (*.vercel.app) must never appear in search results.
       {
         source: "/:path*",
         has: [{ type: "host", value: "(?<host>.*\\.vercel\\.app)" }],

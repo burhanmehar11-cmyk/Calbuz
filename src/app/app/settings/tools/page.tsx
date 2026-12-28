@@ -38,9 +38,13 @@ async function Tools() {
       <section className="card space-y-3 p-5" data-testid="analytics-settings">
         <h2 className="flex items-center gap-2.5"><BrandLogo brand="google-analytics" size={22} />Google Analytics and Ads</h2>
         <p>
-          Add your Google tag to your booking pages. CalBuz sends a <code>page_view</code> for each page and a{" "}
+          Add your Google tag to your public booking pages. CalBuz sends a <code>page_view</code> for each page and a{" "}
           <code>generate_lead</code> event when someone books, so you can mark it as a conversion. Mention Google
           Analytics in your own privacy notice.
+        </p>
+        <p>
+          The tag never runs on private pages: a client&apos;s booking, a member&apos;s page, one-time links and polls. Bookings made
+          from a private link aren&apos;t counted.
         </p>
         <p>For Google Ads, add your conversion label after a slash, like AW-123456789/AbCdEfGh.</p>
         <ToolForm tool="analytics" label="Save tag">
@@ -57,9 +61,9 @@ async function Tools() {
       <section className="card space-y-3 p-5" data-testid="pixel-settings">
         <h2 className="flex items-center gap-2.5"><BrandLogo brand="meta" size={22} />Meta Pixel (Facebook and Instagram ads)</h2>
         <p>
-          Add your Meta Pixel to your booking pages. CalBuz sends a <code>PageView</code> for each page and{" "}
+          Add your Meta Pixel to your public booking pages. CalBuz sends a <code>PageView</code> for each page and{" "}
           <code>Schedule</code> and <code>Lead</code> events when someone books, with the price but never the client&apos;s
-          details. Mention Meta in your own privacy notice.
+          details. Like the Google tag, it never runs on private pages. Mention Meta in your own privacy notice.
         </p>
         <ToolForm tool="pixel" label="Save pixel">
           <input

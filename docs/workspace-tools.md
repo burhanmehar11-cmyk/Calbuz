@@ -8,7 +8,7 @@
 - **Service editor** offers weekly visits on Pro for regular services, excluding single-use links and package redemptions. Two to four appointments share a local start time in the host zone. They are reserved together, managed individually and charged separately. Each service can have one percentage code, from 1% to 99%, with no deposit. For packages the discount applies to the total price.
 - **Team** rotates online assignments for clients who choose anyone. A host preference takes priority. Invite a signed-in staff member with a one-time code at `/m/staff`. Personal access shows their next seven days and front desk access shows all staff for that period. Both are read-only. Each account can hold one schedule. Reissuing a code revokes the old access. Analytics includes staff performance.
 - **White label** (Pro) shows what clients see in place of CalBuz's name: browser title and icon, home screen icon, link preview, emails and calendar files. The booking domain is set up here. Emails are fully unmarked on a paid plan. During the trial they end with one line naming CalBuz.
-- **Tracking & tools** holds analytics tags, WhatsApp reminder controls and developer access. Credentials can be disconnected here, and domains under White label, even after a downgrade.
+- **Tracking & tools** holds analytics tags, WhatsApp reminder controls and developer access. Tags run on public booking pages only, never on a client's private link (`/b`, `/s`, `/p`, `/{slug}/m` and `?m=`). The rules are in `src/components/booking-tags.tsx`. Credentials can be disconnected here, and domains under White label, even after a downgrade.
 
 ## Operator setup
 

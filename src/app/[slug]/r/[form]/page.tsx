@@ -31,7 +31,7 @@ async function RoutingPage({ params }: { params: Params }) {
   if (!found) notFound();
   const { business, form } = found;
   return (
-    <Brand business={business}>
+    <Brand business={business} tags>
       <BusinessHeader business={business} compact />
       <h1 className="mt-6 text-2xl font-bold tracking-[-0.01em] skin-title">{form.title}</h1>
       {form.intro ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted">{form.intro}</p> : null}

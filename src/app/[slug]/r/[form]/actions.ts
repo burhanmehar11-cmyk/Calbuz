@@ -4,11 +4,13 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { routingSubmissions } from "@/db/schema";
 import { hasPro } from "@/lib/access";
+import { SCRIPTED } from "@/lib/after-booking";
 import { cleanAnswers, route } from "@/lib/routing";
 import { getBusinessBySlug } from "@/server/public";
 import { publicRoutingForm, resolveDestination } from "@/server/routing";
 
-export type RoutingState = { error?: string; message?: string } | undefined;
+/** `to`: the page the answers lead to. */
+export type RoutingState = { error?: string; message?: string; to?: string } | undefined;
 
 export async function submitRouting(businessSlug: string, formSlug: string, _: RoutingState, fd: FormData): Promise<RoutingState> {
   const business = await getBusinessBySlug(businessSlug);
@@ -32,5 +34,7 @@ export async function submitRouting(businessSlug: string, formSlug: string, _: R
 
   if (!target) return { message: `Thanks! ${business.name} will be in touch.` };
   if (target.kind === "message") return { message: target.text };
-  redirect(target.href);
+  // The form opens it as a new document: the address can hold their name and email. See booking-tags.tsx.
+  if (!fd.has(SCRIPTED)) redirect(target.href);
+  return { to: target.href };
 }
