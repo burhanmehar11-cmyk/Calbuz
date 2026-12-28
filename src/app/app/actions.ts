@@ -9,6 +9,7 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { NOTICE_CHOICES } from "@/lib/booking-policy";
+import { cleanQuestions } from "@/lib/booking-questions";
 import { normalizeRedirectUrl } from "@/lib/after-booking";
 import { MEET_LINK, TEAMS_LINK } from "@/lib/meetings";
 import { db } from "@/db";
@@ -266,41 +267,14 @@ function parseFollowUp(choice: string | undefined, custom: string | undefined): 
   return days;
 }
 
-const questionsSchema = z
-  .array(
-    z.object({
-      id: z.string().regex(/^[a-z0-9]{4,16}$/),
-      label: z.string().trim().max(200),
-      type: z.enum(["text", "textarea", "select"]),
-      options: z.array(z.string().trim().max(80)).max(20).optional(),
-      required: z.boolean(),
-    }),
-  )
-  .max(10);
-
-/** Reads the editor's JSON, dropping blank questions and empty choices. */
+/** Reads the question editor's JSON. */
 function parseQuestions(raw: string | undefined): BookingQuestion[] | string {
   if (!raw) return [];
-  let json: unknown;
   try {
-    json = JSON.parse(raw);
+    return cleanQuestions(JSON.parse(raw));
   } catch {
     return "Please check the booking questions.";
   }
-  const parsed = questionsSchema.safeParse(json);
-  if (!parsed.success) return "Please check the booking questions.";
-  const out: BookingQuestion[] = [];
-  for (const q of parsed.data) {
-    if (!q.label) continue;
-    if (q.type === "select") {
-      const options = [...new Set((q.options ?? []).filter(Boolean))];
-      if (options.length < 2) return `Give "${q.label}" at least two choices.`;
-      out.push({ ...q, options });
-    } else {
-      out.push({ id: q.id, label: q.label, type: q.type, required: q.required });
-    }
-  }
-  return out;
 }
 
 export async function saveService(_: ActionState, fd: FormData): Promise<ActionState> {

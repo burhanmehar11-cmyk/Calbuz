@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { FormStatus } from "@/components/form-status";
+import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { vote } from "./actions";
 
@@ -14,9 +15,9 @@ const CHOICES = [
 ] as const;
 
 export function VoteForm({ token, options }: { token: string; options: VoteOption[] }) {
-  const [state, action] = useActionState(vote.bind(null, token), undefined);
+  const [state, action, pending] = useActionState(vote.bind(null, token), undefined);
   return (
-    <form action={action} className="space-y-4" data-testid="vote-form">
+    <form action={action} onSubmit={keepFields(action)} className="space-y-4" data-testid="vote-form">
       <ul className="space-y-2">
         {options.map((o) => (
           <li key={o.id} className="rounded-xl border border-line p-3" data-testid="vote-option">
@@ -49,7 +50,7 @@ export function VoteForm({ token, options }: { token: string; options: VoteOptio
           <input className="field" name="email" type="email" required autoComplete="email" />
         </label>
       </div>
-      <SubmitButton>Send my answers</SubmitButton>
+      <SubmitButton busy={pending}>Send my answers</SubmitButton>
       <FormStatus state={state} />
     </form>
   );

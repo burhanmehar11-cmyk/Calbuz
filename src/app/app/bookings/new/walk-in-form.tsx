@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createWalkIn } from "../../actions";
 import { FormError } from "@/components/form-error";
+import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
 
 export function WalkInForm({
@@ -21,9 +22,9 @@ export function WalkInForm({
   /** Clinic queue on: offer WhatsApp ticket, turn and follow-up messages. */
   whatsappUpdates?: boolean;
 }) {
-  const [state, action] = useActionState(createWalkIn, undefined);
+  const [state, action, pending] = useActionState(createWalkIn, undefined);
   return (
-    <form action={action} className="card space-y-4 p-5">
+    <form action={action} onSubmit={keepFields(action)} className="card space-y-4 p-5">
       <FormError message={state?.error} />
       <fieldset>
         <legend className="label">How did they book?</legend>
@@ -99,7 +100,7 @@ export function WalkInForm({
           </span>
         </label>
       ) : null}
-      <SubmitButton pendingText="Booking…">Book it</SubmitButton>
+      <SubmitButton busy={pending} pendingText="Booking…">Book it</SubmitButton>
       <p className="text-center text-sm text-muted">With an email, the confirmation and calendar file are emailed. Next, you can also send it on WhatsApp.</p>
     </form>
   );

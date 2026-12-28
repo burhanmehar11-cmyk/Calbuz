@@ -1,6 +1,7 @@
 "use server";
 
 import { hasPro } from "@/lib/access";
+import { addAnswer, readAnswers } from "@/lib/booking-answers";
 import { discountedPrice } from "@/lib/booking-options";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -61,14 +62,10 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
   if (!data.pack && business.contactMode !== "whatsapp" && !email) return { error: "Please enter your email address." };
 
   // The service's own questions.
-  const answers: Record<string, string> = {};
-  for (const q of service.questions ?? []) {
-    const value = String(fd.get(`q_${q.id}`) ?? "").trim().slice(0, q.type === "textarea" ? 1000 : 300);
-    if (q.required && !value) return { error: `Please answer: ${q.label}` };
-    if (value && q.type === "select" && !q.options?.includes(value)) return { error: `Please choose an answer for: ${q.label}` };
-    if (value) answers[q.label] = value;
-  }
-  if (data.notes) answers.Notes = data.notes;
+  const read = readAnswers(service.questions ?? [], fd, business.country);
+  if ("error" in read) return { error: read.error };
+  const { answers } = read;
+  if (data.notes) addAnswer(answers, "Notes", data.notes);
   const guestEmails = data.pack ? [] : parseGuestEmails(data.guests ?? "", email);
   if (!Array.isArray(guestEmails)) return { error: guestEmails.error };
 

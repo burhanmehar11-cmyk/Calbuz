@@ -13,6 +13,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
 import { checkCoupon, bookSlot } from "./actions";
 import { MonthCalendar, monthEnd, monthOf, monthTitle, shiftMonth } from "./month-calendar";
+import { QuestionField } from "./question-field";
 import { rescheduleBooking } from "@/app/b/[token]/actions";
 
 export interface FlowService {
@@ -708,41 +709,6 @@ function EmailField({ required, defaultValue, locked = false }: { required: bool
       <p className="hint">
         {locked ? "Your member email. Your confirmation and calendar invite go here." : required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
       </p>
-    </div>
-  );
-}
-
-function QuestionField({ question: q }: { question: BookingQuestion }) {
-  const id = `q_${q.id}`;
-  const label = (
-    <label className="label" htmlFor={id}>
-      {q.label}
-      {q.required ? null : <span className="font-normal text-muted"> (optional)</span>}
-    </label>
-  );
-  if (q.type === "select") {
-    return (
-      <div>
-        {label}
-        <select className="field" id={id} name={id} required={q.required} defaultValue="">
-          <option value="" disabled={q.required}>
-            Choose…
-          </option>
-          {(q.options ?? []).map((o) => (
-            <option key={o} value={o}>{o}</option>
-          ))}
-        </select>
-      </div>
-    );
-  }
-  return (
-    <div>
-      {label}
-      {q.type === "textarea" ? (
-        <textarea className="field min-h-20" id={id} name={id} required={q.required} maxLength={1000} />
-      ) : (
-        <input className="field" id={id} name={id} required={q.required} maxLength={300} />
-      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { hasPro, hasTeam } from "@/lib/access";
 import { useActionState } from "react";
 import { saveProfile } from "../actions";
 import { FormStatus } from "@/components/form-status";
+import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
 import { PlanLock } from "@/components/plan-lock";
@@ -56,9 +57,9 @@ export function ProfileForm({
   zones: string[];
   currencies: string[];
 }) {
-  const [state, action] = useActionState(saveProfile, undefined);
+  const [state, action, pending] = useActionState(saveProfile, undefined);
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} onSubmit={keepFields(action)} className="space-y-5">
       <section className="card space-y-4 p-5">
         <h2 className="font-bold">Business profile</h2>
         <div>
@@ -275,7 +276,7 @@ export function ProfileForm({
       </section>
 
       <FormStatus state={state} />
-      <SubmitButton>Save settings</SubmitButton>
+      <SubmitButton busy={pending}>Save settings</SubmitButton>
     </form>
   );
 }

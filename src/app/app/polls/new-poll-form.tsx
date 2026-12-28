@@ -3,17 +3,18 @@
 import { Plus, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import { FormStatus } from "@/components/form-status";
+import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
 import { createPollAction } from "./actions";
 
 const MAX = 12;
 
 export function NewPollForm({ services, today }: { services: { id: string; name: string; minutes: number }[]; today: string }) {
-  const [state, action] = useActionState(createPollAction, undefined);
+  const [state, action, pending] = useActionState(createPollAction, undefined);
   const [rows, setRows] = useState(() => [0, 1, 2]);
   const [next, setNext] = useState(3);
   return (
-    <form action={action} className="space-y-4" data-testid="new-poll">
+    <form action={action} onSubmit={keepFields(action)} className="space-y-4" data-testid="new-poll">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="label">
           Title
@@ -63,7 +64,7 @@ export function NewPollForm({ services, today }: { services: { id: string; name:
         ) : null}
         <p className="hint">Times are in your business’s time zone. Voters see them in theirs.</p>
       </fieldset>
-      <SubmitButton className="btn-primary">Create poll</SubmitButton>
+      <SubmitButton busy={pending} className="btn-primary">Create poll</SubmitButton>
       <FormStatus state={state} />
     </form>
   );

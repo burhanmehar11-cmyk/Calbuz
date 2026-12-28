@@ -137,7 +137,13 @@ export function BookingCard({
               {Object.entries(booking.answers).map(([q, a]) => (
                 <div key={q}>
                   <dt className="inline font-semibold">{q.toLowerCase() === "notes" ? "Notes" : q}: </dt>
-                  <dd className="inline">{a}</dd>
+                  <dd className="inline break-words">
+                    {/^https?:\/\/\S+$/.test(a) ? (
+                      <a href={a} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-brand hover:underline">{a}</a>
+                    ) : (
+                      a
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

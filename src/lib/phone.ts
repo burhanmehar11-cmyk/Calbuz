@@ -11,15 +11,15 @@ export const DEFAULT_COUNTRY: CountryCode = "PK";
 
 /**
  * Returns E.164, or null if it isn't a valid number. Landlines are refused
- * because confirmations go to WhatsApp or SMS.
+ * because confirmations go to WhatsApp or SMS, unless the number is only for reference.
  */
-export function normalizePhone(input: string, defaultCountry: string = DEFAULT_COUNTRY): string | null {
+export function normalizePhone(input: string, defaultCountry: string = DEFAULT_COUNTRY, opts: { landline?: boolean } = {}): string | null {
   const value = input?.trim();
   if (!value) return null;
   const withPlus = value.startsWith("00") ? `+${value.slice(2)}` : value;
   const parsed = parsePhoneNumberFromString(withPlus, defaultCountry as CountryCode);
   if (!parsed || !parsed.isValid()) return null;
-  if (parsed.getType() === "FIXED_LINE") return null;
+  if (!opts.landline && parsed.getType() === "FIXED_LINE") return null;
   return parsed.number;
 }
 

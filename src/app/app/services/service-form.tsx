@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { saveService } from "../actions";
 import { FormError } from "@/components/form-error";
+import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
 import type { BookingQuestion, Business } from "@/db/schema";
 import { currencySymbol } from "@/lib/money";
@@ -73,20 +74,20 @@ export function ServiceForm({
   /** The clinic queue is on: offer the WhatsApp follow-up interval. */
   clinicQueue?: boolean;
 }) {
-  const [state, action] = useActionState(saveService, undefined);
+  const [state, action, pending] = useActionState(saveService, undefined);
   const pro = hasPro({ plan });
   const [kind, setKind] = useState(initial.kind);
   const [length, setLength] = useState(initial.durationMinutes);
   const [custom, setCustom] = useState(!LENGTHS.includes(initial.durationMinutes));
   const [color, setColor] = useState(initial.color);
+  const [questions, setQuestions] = useState(initial.questions);
   const symbol = currencySymbol(currency);
   const presetFollowUp =
     initial.followUpDays === null ? "off" : [3, 7, 14, 30].includes(initial.followUpDays) ? String(initial.followUpDays) : "custom";
   const [followUp, setFollowUp] = useState(presetFollowUp);
 
   return (
-    <form action={action} className="space-y-5">
-      <FormError message={state?.error} />
+    <form action={action} onSubmit={keepFields(action)} className="space-y-5">
       {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="durationMinutes" value={length} />
@@ -440,9 +441,10 @@ export function ServiceForm({
         </div>
       </details>
 
-      <QuestionsEditor initial={initial.questions} />
+      <QuestionsEditor items={questions} onChange={setQuestions} />
 
-      <SubmitButton>{initial.id ? "Save changes" : "Add service"}</SubmitButton>
+      <FormError message={state?.error} />
+      <SubmitButton busy={pending}>{initial.id ? "Save changes" : "Add service"}</SubmitButton>
     </form>
   );
 }

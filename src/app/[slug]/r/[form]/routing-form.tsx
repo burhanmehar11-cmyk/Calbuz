@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { ArrowRight } from "lucide-react";
 import { FormError } from "@/components/form-error";
+import { keepFields } from "@/components/keep-fields";
 import type { RoutingQuestion } from "@/lib/routing";
 import { submitRouting } from "./actions";
 
@@ -15,7 +16,7 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
       </div>
     );
   return (
-    <form action={action} className="card space-y-5 p-5" data-testid="routing-form">
+    <form action={action} onSubmit={keepFields(action)} className="card space-y-5 p-5" data-testid="routing-form">
       {questions.map((q) => {
         const id = `q_${q.id}`;
         const label = (
