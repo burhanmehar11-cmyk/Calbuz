@@ -40,7 +40,8 @@
     "test:e2e:booking-upgrades": "node scripts/e2e-booking-upgrades.cjs",
     "test:e2e:partner": "node scripts/e2e-partner-features.cjs",
     "test:e2e:white-label": "node scripts/e2e-white-label.cjs",
-    "test:e2e:questions": "node scripts/e2e-questions.cjs"
+    "test:e2e:questions": "node scripts/e2e-questions.cjs",
+    "test:e2e:ai": "node scripts/e2e-ai.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

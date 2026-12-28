@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import type { BookingQuestion, Business } from "@/db/schema";
 import { currencySymbol } from "@/lib/money";
 import { QuestionsEditor } from "./questions-editor";
+import { WriteWithAi } from "./write-with-ai";
 
 export interface ServiceFormValues {
   id?: string;
@@ -66,6 +67,7 @@ export function ServiceForm({
   staff,
   currency,
   clinicQueue = false,
+  ai = false,
 }: {
   initial: ServiceFormValues;
   plan: Business["plan"];
@@ -73,6 +75,8 @@ export function ServiceForm({
   currency: string;
   /** The clinic queue is on: offer the WhatsApp follow-up interval. */
   clinicQueue?: boolean;
+  /** The AI features are set up: offer "Write with AI" (Pro). */
+  ai?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveService, undefined);
   const pro = hasPro({ plan });
@@ -81,6 +85,7 @@ export function ServiceForm({
   const [custom, setCustom] = useState(!LENGTHS.includes(initial.durationMinutes));
   const [color, setColor] = useState(initial.color);
   const [questions, setQuestions] = useState(initial.questions);
+  const [description, setDescription] = useState(initial.description);
   const symbol = currencySymbol(currency);
   const presetFollowUp =
     initial.followUpDays === null ? "off" : [3, 7, 14, 30].includes(initial.followUpDays) ? String(initial.followUpDays) : "custom";
@@ -222,7 +227,12 @@ export function ServiceForm({
 
         <div>
           <label className="label" htmlFor="description">Description <span className="font-normal text-muted">(optional)</span></label>
-          <textarea className="field min-h-20" id="description" name="description" defaultValue={initial.description} maxLength={1000} />
+          <textarea className="field min-h-20 field-sizing-content" id="description" name="description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
+          {ai && pro ? (
+            <WriteWithAi description={description} onDescription={setDescription} questions={questions} onQuestion={(q) => setQuestions([...questions, q])} />
+          ) : ai ? (
+            <Link href={upgradeUrl()} className="mt-2 inline-block text-sm font-semibold text-brand">Let AI write it with Pro →</Link>
+          ) : null}
         </div>
       </section>
 

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { CalendarClock, MailWarning, RefreshCw, Timer } from "lucide-react";
 import { PageSkeleton } from "@/components/page-header";
 import { googleConfigured } from "@/server/google";
+import { aiMocked, aiReady } from "@/server/ai/client";
+import { aiTotals, dailyLimit } from "@/server/ai/usage";
 import { attentionQueue, eventCounts, lastEvent } from "@/server/admin/queries";
 import { checkDatabase } from "@/server/db-check";
 import { mailTransportName } from "@/server/email";
@@ -24,13 +26,16 @@ async function Health() {
   await requireStaff("health.view", "admin.health");
   const now = new Date();
   const dayAgo = new Date(now.getTime() - 24 * 3_600_000);
-  const [db, job, counts, queue, scheduler] = await Promise.all([
+  const [db, job, counts, queue, scheduler, ai, aiFailure] = await Promise.all([
     checkDatabase(),
     lastEvent("job.reminders.run"),
     eventCounts(["messaging.confirmation_email", "messaging.reminder_email", "account.login"], dayAgo),
     attentionQueue(now),
     schedulerStatus(now),
+    aiTotals(now),
+    lastEvent("ai.failed"),
   ]);
+  const aiFailing = !!aiFailure && aiFailure.at > dayAgo;
   const links = await database
     .select({ provider: integrationConnections.provider, status: integrationConnections.status, n: count() })
     .from(integrationConnections)
@@ -120,6 +125,14 @@ async function Health() {
       affected: `${payReady} taking payments · ${payWaiting} finishing sign-up · ${payBroken} broken · ${paidToday} paid, ${failedPay} failed (24 h)`,
       last: "—",
       next: payUnready.length ? `Not set up: ${payUnready.join(", ")} (docs/payments.md)` : "—",
+    },
+    {
+      service: "AI features",
+      tone: !aiReady() ? "neutral" : aiFailing || ai.day >= dailyLimit() ? "warn" : "good",
+      status: !aiReady() ? "Not configured" : aiFailing ? "Failures" : ai.day >= dailyLimit() ? "Daily limit reached" : aiMocked() ? "Mock (test mode)" : "Healthy",
+      affected: `${ai.day} of ${dailyLimit()} requests (24 h) · ${ai.month} this month, ${ai.input.toLocaleString("en")} tokens in, ${ai.output.toLocaleString("en")} out`,
+      last: aiFailing ? `failed ${ago(aiFailure.at, now)}` : "—",
+      next: !aiReady() ? "Set ANTHROPIC_API_KEY (docs/ai.md)" : aiFailing ? `Last error: ${aiFailure.reason ?? "unknown"} (docs/ai.md)` : "—",
     },
     { service: "API latency, error rates", tone: "neutral", status: "Unknown", affected: "—", last: "—", next: "No request metrics collected; see Vercel's dashboard" },
   ];

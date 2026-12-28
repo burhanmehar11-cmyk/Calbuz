@@ -33,3 +33,11 @@ export function signInIp(headers: Pick<Headers, "get">, vercel: boolean, localTe
   if (isIP(raw) === 4) return raw;
   return new URL("https://[" + raw + "]").hostname.slice(1, -1);
 }
+
+/** The part of an address that stays the same for one connection: IPv6 devices can change the second half at will. */
+export function ipNetwork(ip: string) {
+  if (isIP(ip) !== 6 || ip.startsWith("::ffff:")) return ip;
+  const [left, right] = ip.split("::").map((half) => (half ? half.split(":") : []));
+  const groups = right ? [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right] : left;
+  return groups.slice(0, 4).join(":");
+}

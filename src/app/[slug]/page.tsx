@@ -13,9 +13,11 @@ import { PoweredBy } from "@/components/powered-by";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { DEFAULT_TEMPLATES, renderTemplate, waLink } from "@/lib/whatsapp";
+import { assistantOpen } from "@/server/ai/assistant";
 import { clientMetadata } from "@/server/client-metadata";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
 import { BookingThemeFooter } from "@/components/booking-footer";
+import { Assistant } from "./assistant";
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -48,6 +50,8 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
         .where(and(eq(staff.businessId, business.id), eq(staff.active, true)))
         .orderBy(asc(staff.sortOrder), asc(staff.name))
     : [];
+  const assistant =
+    services.length > 0 && (await assistantOpen(business)) ? <Assistant slug={business.slug} business={business.name} timeZone={business.timezone} /> : null;
   const wide = design.template.wide;
   const grid = design.layout === "grid";
 
@@ -174,11 +178,16 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
               {teamSection}
               {contact}
             </aside>
-            <div className="md:[&>h1:first-child]:mt-0">{list}</div>
+            {/* Not in the side column: it is sticky, and a long chat would push the text box out of reach. */}
+            <div className="md:[&>:first-child]:mt-0">
+              {assistant}
+              {list}
+            </div>
           </div>
         ) : (
           <>
             {intro}
+            {assistant}
             {list}
             {teamSection}
             {contact}

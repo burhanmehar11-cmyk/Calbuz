@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <article>
       <h1>Privacy policy</h1>
-      <p className="text-muted">Last updated 21 December 2026</p>
+      <p className="text-muted">Last updated 28 December 2026</p>
 
       <p>
         CalBuz is an online booking service. Businesses (&ldquo;owners&rdquo;) use it to publish a booking page, and
@@ -111,6 +111,33 @@ export default function PrivacyPage() {
         </a>
         . We do not use advertising cookies.
       </p>
+      <h3>AI features</h3>
+      <p>Two optional features on paid plans use AI from Anthropic, a company in the United States:</p>
+      <ul>
+        <li>
+          <strong>The AI assistant on a booking page</strong>, if the business has turned it on. When you ask it something, we send Anthropic
+          your messages in that chat and what the business has published: its services, prices, opening hours, address, policies and its notes
+          for the assistant. We do not send bookings, client records or anything from a connected calendar. When you ask for a time, CalBuz
+          checks the calendar itself and does not tell the AI what it found.
+        </li>
+        <li>
+          <strong>Write with AI</strong> for owners. When you ask for a draft, we send the service&rsquo;s details and the notes you type.
+        </li>
+      </ul>
+      <p>
+        We do not keep these chats: yours stays in your browser until you leave the page. We keep a count of requests and, for up to three
+        days, a code made from your IP address that we use only to limit how many questions one visitor can ask. The code changes every day
+        and does not contain the address. Anthropic&rsquo;s{" "}
+        <a href="https://www.anthropic.com/legal/commercial-terms" rel="noopener noreferrer">
+          terms
+        </a>{" "}
+        do not let it train its models on what we send. It normally{" "}
+        <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" rel="noopener noreferrer">
+          deletes it within 30 days
+        </a>
+        , and can keep it longer to look into misuse or when the law requires it. Please don&rsquo;t type health, payment or other private
+        details into the assistant.
+      </p>
 
       <h2>How we use it</h2>
       <ul>
@@ -166,7 +193,7 @@ export default function PrivacyPage() {
         CalBuz does not use artificial intelligence or machine learning models to process Google user data. We do
         not send data received from Google APIs to any third-party AI or machine learning provider, and we do not use
         it, raw or derived, to develop, improve or train generalized or non-personalized AI or machine learning
-        models, whether our own or anyone else&rsquo;s.
+        models, whether our own or anyone else&rsquo;s. The AI features described above never receive it.
       </p>
       <p>
         A business can optionally connect its own AI assistant to CalBuz (through our MCP connection). That
@@ -190,6 +217,10 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Microsoft</strong>, which runs Clarity, our website analytics tool, as described above.
+        </li>
+        <li>
+          <strong>Anthropic</strong>, which runs the AI behind the booking page assistant and Write with AI, only when someone uses them, as
+          described above.
         </li>
         <li>
           <strong>Paddle</strong> (Paddle.com Market Ltd), our reseller and Merchant of Record, when you buy or manage

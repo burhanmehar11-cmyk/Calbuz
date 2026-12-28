@@ -10,16 +10,19 @@ const tabs = [
   { href: "/app/settings/email", label: "Email sender" },
   { href: "/app/settings/share", label: "Share & embed" },
   { href: "/app/settings/booking-page", label: "Booking page" },
+  { href: "/app/settings/assistant", label: "AI assistant" },
   { href: "/app/settings/white-label", label: "White label" },
   { href: "/app/settings/tools", label: "Tracking & tools" },
   { href: "/app/settings/brands", label: "Brands" },
   { href: "/app/settings/billing", label: "Plan & billing" },
 ];
 
-export function SettingsTabs() {
-  return <SettingsTabsView pathname={usePathname()} />;
+/** `ai`: the AI features are set up, so their tab has something to show. */
+export function SettingsTabs({ ai }: { ai: boolean }) {
+  return <SettingsTabsView pathname={usePathname()} ai={ai} />;
 }
 
-export function SettingsTabsView({ pathname = "" }: { pathname?: string }) {
-  return <Tabs label="Settings" tabs={tabs.map((t) => ({ ...t, active: pathname === t.href }))} />;
+export function SettingsTabsView({ pathname = "", ai }: { pathname?: string; ai: boolean }) {
+  const shown = tabs.filter((t) => ai || t.href !== "/app/settings/assistant");
+  return <Tabs label="Settings" tabs={shown.map((t) => ({ ...t, active: pathname === t.href }))} />;
 }

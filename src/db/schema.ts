@@ -290,6 +290,8 @@ export const aiUsage = pgTable(
       .references(() => businesses.id, { onDelete: "cascade" }),
     /** "write": the service editor. "assistant": the booking page. */
     kind: text("kind").$type<"write" | "assistant">().notNull(),
+    /** Whose requests to count together for an hour or a day: a keyed hash that changes daily, never the address itself. */
+    visitor: text("visitor"),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

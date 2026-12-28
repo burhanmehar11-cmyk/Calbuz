@@ -1,4 +1,5 @@
 import { purgeSignIns } from "@/server/admin/networks";
+import { forgetVisitors } from "@/server/ai/usage";
 import { checkDueDomains } from "@/server/domains";
 import { sendDueReminders } from "@/server/email";
 import { retryIntegrationSync } from "@/server/integrations/sync";
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
   }
   // Calendar events and meeting links first, so retried confirmations carry the link.
   await purgeSignIns().catch(() => console.error("Sign-in history cleanup failed"));
+  await forgetVisitors().catch(() => console.error("AI visitor cleanup failed"));
   const now = testClock(request) ?? new Date();
   const synced = await retryIntegrationSync(now);
   const result = await sendDueReminders(now);

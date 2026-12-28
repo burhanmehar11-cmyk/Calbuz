@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { entrySource, signInIp, sourceLabel } from "./acquisition";
+import { entrySource, ipNetwork, signInIp, sourceLabel } from "./acquisition";
 import { roleCan } from "./staff-roles";
 
 const home = new URL("https://www.calbuz.com/");
@@ -20,6 +20,13 @@ test("sign-in IP uses only a single valid Vercel address in production", () => {
   expect(signInIp(headers, true, false)).toBe("2001:db8::2");
   headers.set("x-vercel-forwarded-for", "203.0.113.42, 203.0.113.43");
   expect(signInIp(headers, true, false)).toBeNull();
+});
+test("an IPv6 connection counts as one, whatever its devices use for the second half", () => {
+  expect(ipNetwork("203.0.113.42")).toBe("203.0.113.42");
+  expect(ipNetwork("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2");
+  expect(ipNetwork("2001:db8:1:2::9")).toBe("2001:db8:1:2");
+  expect(ipNetwork("2001:db8::2")).toBe("2001:db8:0:0");
+  expect(ipNetwork("::1")).toBe("0:0:0:0");
 });
 test("only platform owners manage staff, shared IP data and plans", () => {
   for (const permission of ["settings.manage", "networks.view", "plans.edit"] as const) {

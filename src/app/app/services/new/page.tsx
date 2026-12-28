@@ -3,6 +3,7 @@ import { hasTeam } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
+import { aiReady } from "@/server/ai/client";
 import { requireBusiness } from "@/server/auth";
 import { ServiceForm } from "../service-form";
 import { activeStaff, serviceFormValues } from "../load";
@@ -24,7 +25,7 @@ async function NewService({ searchParams }: { searchParams: PageProps<"/app/serv
           </p>
         </div>
       ) : null}
-      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} />
+      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />
     </>
   );
 }

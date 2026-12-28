@@ -253,6 +253,13 @@
       "when": 1798468644034,
       "tag": "0035_white_label_ai_push",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798470202462,
+      "tag": "0036_ai_visitor",
+      "breakpoints": true
     }
   ]
 }

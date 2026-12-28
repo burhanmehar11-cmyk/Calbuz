@@ -580,7 +580,7 @@ export async function planFieldDistribution() {
 
 export async function lastEvent(key: string) {
   const [row] = await db
-    .select({ at: activityEvents.occurredAt, result: activityEvents.result, metadata: activityEvents.metadata })
+    .select({ at: activityEvents.occurredAt, result: activityEvents.result, reason: activityEvents.reasonCode, metadata: activityEvents.metadata })
     .from(activityEvents)
     .where(eq(activityEvents.key, key))
     .orderBy(desc(activityEvents.occurredAt))

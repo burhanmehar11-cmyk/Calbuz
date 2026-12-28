@@ -13,7 +13,7 @@ export default function TermsPage() {
   return (
     <article>
       <h1>Terms of service</h1>
-      <p className="text-muted">Last updated {LEGAL.updated}</p>
+      <p className="text-muted">Last updated 28 December 2026</p>
 
       <p>
         These terms apply when you use CalBuz at {LEGAL.site.replace("https://", "")}, either as a business taking
@@ -106,6 +106,10 @@ export default function TermsPage() {
         You keep ownership of what you put into CalBuz. You allow us to store, process and display it only to run the
         service for you. Our <Link href="/privacy">Privacy policy</Link> explains how we handle personal data. You can
         ask us to export or delete your data at any time.
+      </p>
+      <p>
+        Some features use AI, and what it writes can be wrong. Check a draft before you publish it. The assistant on a booking page answers
+        from what the business has entered, so owners should keep that up to date. If a detail matters to you, confirm it with the business.
       </p>
 
       <h2>8. Our name and software</h2>
