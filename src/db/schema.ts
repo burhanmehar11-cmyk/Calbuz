@@ -108,6 +108,8 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   /** Null for accounts that only sign in with Google. */
   passwordHash: text("password_hash"),
+  /** When the person proved the address is theirs: a code or link we emailed, or Google. Null = anyone could have typed it. */
+  emailConfirmedAt: timestamp("email_confirmed_at", { withTimezone: true }),
   /** Google's stable account id ("sub"), set on first Google sign-in. */
   googleId: text("google_id").unique(),
   signupSource: text("signup_source"),
@@ -120,6 +122,47 @@ export const users = pgTable("users", {
   emailToken: uuid("email_token").notNull().defaultRandom().unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** A sign-up with a password, waiting for the code we emailed. The account exists only once the code is right. */
+export const pendingSignups = pgTable(
+  "pending_signups",
+  {
+    // sha256 of the cookie token; the raw token is never stored
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    codeHash: text("code_hash").notNull(),
+    /** Wrong tries at the latest code. */
+    attempts: integer("attempts").notNull().default(0),
+    /** Codes sent, the first included. */
+    sent: integer("sent").notNull().default(1),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+    /** They came for the free month of Pro. */
+    trial: boolean("trial").notNull().default(false),
+    /** Whose requests to count together for an hour (see src/server/visitor.ts), never the address itself. */
+    visitor: text("visitor"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pending_signups_email_idx").on(t.email, t.sentAt), index("pending_signups_visitor_idx").on(t.visitor, t.sentAt)],
+);
+export type PendingSignup = typeof pendingSignups.$inferSelect;
+
+/** A "set a new password" link. Works once, for an hour. */
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    // sha256 of the link's token
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    visitor: text("visitor"),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("password_resets_user_idx").on(t.userId, t.createdAt), index("password_resets_visitor_idx").on(t.visitor, t.createdAt)],
+);
 
 /** One row per account per announcement, so sending again never repeats anyone. */
 export const announcementDeliveries = pgTable(

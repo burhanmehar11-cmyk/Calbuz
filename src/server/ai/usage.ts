@@ -1,10 +1,7 @@
 import "server-only";
-import { createHmac } from "node:crypto";
-import { headers } from "next/headers";
 import { and, count, eq, gte, isNotNull, lt, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { aiUsage, type Business } from "@/db/schema";
-import { ipNetwork, signInIp } from "@/lib/acquisition";
 import { aiAllowance, monthStart, nextMonth, type AiKind } from "@/lib/ai-plan";
 import { notify } from "../notifications";
 import type { Usage } from "./client";
@@ -31,14 +28,6 @@ export async function aiMonth(b: Account, kind: AiKind, now = new Date()) {
     .where(and(eq(aiUsage.businessId, accountOf(b)), eq(aiUsage.kind, kind), gte(aiUsage.createdAt, monthStart(now))));
   const limit = aiAllowance(b, kind);
   return { used: Math.min(row.n, limit), limit, left: Math.max(0, limit - row.n), resets: nextMonth(now) };
-}
-
-/** Who is asking, as a hash that is different every day, or one shared label when the address is unknown. */
-export async function visitorKey(): Promise<string> {
-  const ip = signInIp(await headers(), process.env.VERCEL === "1", process.env.VERCEL_ENV !== "production" && process.env.CALBUZ_TEST_IP === "1");
-  if (!ip) return "unknown";
-  const day = new Date().toISOString().slice(0, 10);
-  return createHmac("sha256", process.env.ANTHROPIC_API_KEY || "local").update(`${day} ${ipNetwork(ip)}`).digest("base64url").slice(0, 22);
 }
 
 export type Turn = { id: string } | { stop: "month" | "visitor" | "today" };

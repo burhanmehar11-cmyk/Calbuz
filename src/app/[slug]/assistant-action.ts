@@ -5,7 +5,8 @@ import { isTimeZone } from "@/lib/countries";
 import { MAX_LINES, MAX_TEXT, type AssistantAnswer, type ChatLine } from "@/lib/assistant";
 import { AiError, aiReady } from "@/server/ai/client";
 import { answerVisitor } from "@/server/ai/assistant";
-import { finishTurn, returnTurn, takeTurn, visitorKey } from "@/server/ai/usage";
+import { finishTurn, returnTurn, takeTurn } from "@/server/ai/usage";
+import { visitorKey } from "@/server/visitor";
 import { getBusinessBySlug } from "@/server/public";
 
 /** `closed`: there's no point in asking again for now. */

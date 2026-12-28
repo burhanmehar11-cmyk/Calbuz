@@ -4,9 +4,10 @@ import { appOrigin, googleConfigured, OAUTH_COOKIE, safeNext, startSignIn } from
 
 /** Sends the visitor to Google's account chooser. */
 export async function GET(request: Request) {
+  // Read first: without it, a build made without the keys would answer "off" forever.
+  const next = safeNext(new URL(request.url).searchParams.get("next"));
   if (!googleConfigured()) redirect("/login?error=google_off");
   const origin = appOrigin(request.url);
-  const next = safeNext(new URL(request.url).searchParams.get("next"));
   const { url, pending } = startSignIn(origin, next);
   (await cookies()).set(OAUTH_COOKIE, JSON.stringify(pending), {
     httpOnly: true,

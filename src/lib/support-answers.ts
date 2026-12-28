@@ -152,6 +152,23 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
     ],
   },
   {
+    title: "Your account",
+    answers: [
+      {
+        q: "How do I change my password, or set a new one?",
+        a: "Settings → Business has “How you log in” near the bottom. Press Change password and we'll email you a link that works for an hour. If you can't log in, use “Forgot password?” on the log in page. Setting a new password logs you out on your other devices.",
+        link: { label: "Business settings", href: "/app/settings" },
+        keywords: "forgot reset password login log in locked out security",
+      },
+      {
+        q: "Can I log in with Google and with a password?",
+        a: "Yes, when both use the same email address. If your account was made with a password before we checked that the address is yours, the first time you use Continue with Google that password is removed to keep your account safe. You can set a new one straight away under Settings → Business.",
+        link: { label: "Business settings", href: "/app/settings" },
+        keywords: "google sign in password stopped working wrong email both",
+      },
+    ],
+  },
+  {
     title: "Plans and billing",
     answers: [
       {

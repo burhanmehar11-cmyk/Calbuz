@@ -1,6 +1,7 @@
 "use server";
 import { screenIdentity } from "@/server/workspace-safety";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { sendSignupAlert, sendWelcomeEmail } from "@/server/platform-email";
@@ -18,6 +19,8 @@ import { safeNext } from "@/lib/safe-next";
 import { recordEventSafe } from "@/server/activity";
 import { TRIAL_NEXT, trialAuthPath } from "@/lib/trial";
 import { beginTrial, trialExpiry } from "@/server/trial";
+import { PASSWORD_WAIT_MINUTES, cleanCode } from "@/lib/login-rules";
+import { finishReset, finishSignup, passwordLocked, requestReset, resendCode, startSignup, TAKEN } from "@/server/account-access";
 import { signupSource, createSession, destroySession, getCurrentSession, requireUser } from "@/server/auth";
 
 export type FormState = { error?: string; fields?: Record<string, string> } | undefined;
@@ -37,12 +40,40 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   const { name, email, password } = parsed.data;
 
   const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
-  if (existing) return { error: "That email already has an account. Log in instead?", fields: fieldsOf(fd) };
+  if (existing) return { error: TAKEN, fields: fieldsOf(fd) };
 
+  const trial = fd.get("next") === TRIAL_NEXT;
+  const step = await startSignup({ name, email, password, trial });
+  if (step === "sent") redirect("/signup/confirm");
+  if (step !== "direct") return { ...step, fields: fieldsOf(fd) };
   const [user] = await db
     .insert(users)
     .values({ name, email, signupSource: await signupSource(), passwordHash: await hashPassword(password) })
     .returning();
+  return welcome(user, trial);
+}
+
+/** The code from the email: the account is made and its owner goes on to set up their page. */
+export async function confirmSignup(_: FormState, fd: FormData): Promise<FormState> {
+  const done = await finishSignup(cleanCode(String(fd.get("code") ?? "")));
+  return "error" in done ? { error: done.error } : welcome(done.user, done.trial);
+}
+
+export type CodeState = { error?: string; ok?: string; email?: string } | undefined;
+
+/** "Send a new code", to the same address or a corrected one. */
+export async function resendSignupCode(_: CodeState, fd: FormData): Promise<CodeState> {
+  const typed = String(fd.get("email") ?? "");
+  const email = typed ? signupSchema.shape.email.safeParse(typed) : null;
+  if (email && !email.success) return { error: email.error.issues[0].message, email: typed };
+  const res = await resendCode(email?.data);
+  if ("error" in res) return { ...res, email: typed || undefined };
+  refresh(); // the page names the address
+  return res;
+}
+
+/** A new account's first login. */
+async function welcome(user: typeof users.$inferSelect, trial: boolean): Promise<FormState> {
   const sessionId = await createSession(user.id, undefined, { isNew: true });
   if (!sessionId) return { error: "Your workspace is suspended. Contact CalBuz support for a review." };
   await recordEventSafe({
@@ -56,9 +87,8 @@ export async function signup(_: FormState, fd: FormData): Promise<FormState> {
   });
   after(() => sendWelcomeEmail(user.id));
   after(() => sendSignupAlert(user.id, "password"));
-  await screenIdentity({ ownerId: user.id }, "signup", name);
-  if (fd.get("next") === TRIAL_NEXT) redirect(await beginTrial(user.id, sessionId));
-  redirect("/onboarding");
+  await screenIdentity({ ownerId: user.id }, "signup", user.name);
+  redirect(trial ? await beginTrial(user.id, sessionId) : "/onboarding");
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
@@ -68,7 +98,10 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const password = String(fd.get("password") ?? "");
   const user = email ? await db.query.users.findFirst({ where: eq(users.email, email) }) : null;
   if (user && !user.passwordHash) {
-    return { error: "This account signs in with Google. Use Continue with Google.", fields: fieldsOf(fd) };
+    return { error: "This account signs in with Google. Use Continue with Google, or set a password with “Forgot password?”.", fields: fieldsOf(fd) };
+  }
+  if (user && (await passwordLocked(user.id))) {
+    return { error: `Too many wrong passwords. Wait ${PASSWORD_WAIT_MINUTES} minutes, or set a new password with “Forgot password?”.`, fields: fieldsOf(fd) };
   }
   if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
     // No email in the record: the account id only when one matched.
@@ -95,6 +128,25 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   });
   if (fd.get("next") === TRIAL_NEXT) redirect(await beginTrial(user.id, sessionId));
   redirect(safeNext(String(fd.get("next") ?? "")) ?? "/app");
+}
+
+export type ResetState = { error?: string; sent?: string } | undefined;
+
+/** "Forgot password": the answer is the same whether or not the address has an account. */
+export async function forgotPassword(_: ResetState, fd: FormData): Promise<ResetState> {
+  const email = signupSchema.shape.email.safeParse(String(fd.get("email") ?? ""));
+  if (!email.success) return { error: email.error.issues[0].message };
+  await requestReset(email.data);
+  return { sent: email.data };
+}
+
+/** Sets the password for the account whose link this browser opened, and logs in. */
+export async function setNewPassword(_: FormState, fd: FormData): Promise<FormState> {
+  const password = signupSchema.shape.password.safeParse(String(fd.get("password") ?? ""));
+  if (!password.success) return { error: password.error.issues[0].message };
+  const user = await finishReset(password.data);
+  if (!user) return { error: "This link has been used or is too old. Ask for a new one." };
+  redirect((await createSession(user.id)) ? "/app" : "/login?error=suspended");
 }
 
 export async function requestTrial() {

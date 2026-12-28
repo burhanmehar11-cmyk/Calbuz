@@ -7,13 +7,14 @@ import { allCurrencies, allTimeZones, countryOptions } from "@/lib/countries";
 import { formatPhone } from "@/lib/phone";
 import { minutesToInputValue } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
+import { LoginCard } from "./login-card";
 import { LogoForm } from "./logo-form";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Settings" };
 
 async function Profile() {
-  const { business: b } = await requireBusiness();
+  const { business: b, user } = await requireBusiness();
   return (
     <>
       <LogoForm logoId={b.logoId} name={b.name} />
@@ -50,6 +51,7 @@ async function Profile() {
           policyText: b.policyText ?? "",
         }}
       />
+      <LoginCard email={user.email} password={!!user.passwordHash} google={!!user.googleId} />
       <section className="card mt-6 flex flex-wrap items-center justify-between gap-4 p-5" data-testid="data-export">
         <div className="min-w-60 flex-1">
           <h2 className="font-bold">Your data</h2>

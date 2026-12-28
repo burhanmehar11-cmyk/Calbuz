@@ -42,6 +42,10 @@ export default function PrivacyPage() {
         <li>We use IP addresses from successful sign-ins to identify shared networks and investigate abuse. Only platform owners can review these matches. A shared connection alone does not establish account misuse.</li>
         <li>Name, email address and a password (stored only as a salted scrypt hash, never in plain text).</li>
         <li>
+          When you sign up with a password, we email you a code to check that the address is yours. If you never type
+          it, no account is made, and we delete what you entered within 3 days.
+        </li>
+        <li>
           If you choose <strong>Continue with Google</strong>: your name, email address, whether Google has verified
           that email, and your Google account ID. We ask Google only for the basic <code>openid</code>,{" "}
           <code>email</code> and <code>profile</code> permissions to sign you in. We do not receive your Google
@@ -95,6 +99,10 @@ export default function PrivacyPage() {
         <li>
           <code>calbuz_google_oauth</code>: a short-lived cookie (10 minutes) that protects Google sign-in against
           forgery.
+        </li>
+        <li>
+          <code>calbuz_signup</code> (one day) and <code>calbuz_reset</code> (one hour): tie a sign-up code or a new password
+          link to the browser that asked for it.
         </li>
         <li>
           <code>theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.

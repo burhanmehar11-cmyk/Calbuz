@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { provenByGoogle } from "./account-access";
 import { signupSource } from "./auth";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -142,6 +143,7 @@ export async function finishSignIn(origin: string, code: string, verifier: strin
 /**
  * Finds the CalBuz account for a Google profile: by Google id, then by email
  * (Google has verified it, so the accounts are linked), else creates one.
+ * An account whose address was never proven loses its old password: see provenByGoogle.
  */
 export async function upsertGoogleUser(profile: GoogleProfile) {
   try {
@@ -157,17 +159,17 @@ export async function upsertGoogleUser(profile: GoogleProfile) {
 
 async function findOrCreateGoogleUser(profile: GoogleProfile) {
   const byGoogle = await db.query.users.findFirst({ where: eq(users.googleId, profile.sub) });
-  if (byGoogle) return { user: byGoogle, created: false };
+  if (byGoogle) return { user: await provenByGoogle(byGoogle), created: false };
 
   const byEmail = await db.query.users.findFirst({ where: eq(users.email, profile.email) });
   if (byEmail) {
     const [linked] = await db.update(users).set({ googleId: profile.sub }).where(eq(users.id, byEmail.id)).returning();
-    return { user: linked, created: false };
+    return { user: await provenByGoogle(linked), created: false };
   }
 
   const [created] = await db
     .insert(users)
-    .values({ email: profile.email, name: profile.name, googleId: profile.sub, passwordHash: null, signupSource: await signupSource() })
+    .values({ email: profile.email, name: profile.name, googleId: profile.sub, passwordHash: null, emailConfirmedAt: new Date(), signupSource: await signupSource() })
     .returning();
   return { user: created, created: true };
 }

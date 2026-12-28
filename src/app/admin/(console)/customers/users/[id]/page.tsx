@@ -39,7 +39,7 @@ async function UserPage({ params }: { params: Params }) {
               ["Email", roleCan(ctx.staff.role, "customers.reveal") ? <Mono key="e">{user.email}</Mono> : <Mono key="e">{maskEmail(user.email)}</Mono>],
               ["Signup source",user.signupSource ?? "Unknown"],
               ...(roleCan(ctx.staff.role,"networks.view") ? [["Networks",<Link key="n" href={`/admin/networks?user=${user.id}`} className="font-bold text-brand">View sign-in IPs →</Link>] as [string, React.ReactNode]] : []),
-              ["Verification", user.googleId ? <Pill key="v" tone="good">Google-verified email</Pill> : <Pill key="v" tone="neutral">Password, email not verified</Pill>],
+              ["Verification", user.googleId ? <Pill key="v" tone="good">Google-verified email</Pill> : user.emailConfirmedAt ? <Pill key="v" tone="good">Password, email confirmed</Pill> : <Pill key="v" tone="neutral">Password, email not verified</Pill>],
               ["Joined", `${utc(user.createdAt)} UTC`],
               ["CalBuz staff", staffRole ? <Pill key="s" tone="info">{ROLE_LABELS[staffRole]}</Pill> : "No"],
             ]}

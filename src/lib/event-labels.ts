@@ -2,6 +2,10 @@
 const LABELS: Record<string, string> = {
   "account.signed_up": "Account created",
   "account.login": "Signed in",
+  "account.signup_code": "Sign-up code emailed",
+  "account.reset_requested": "Password link emailed",
+  "account.reset": "New password set",
+  "account.unproven_login_removed": "Unconfirmed password removed",
   "workspace.suspended": "Workspace suspended",
   "workspace.restored": "Workspace restored",
   "ai.failed": "AI requests failing",
@@ -91,7 +95,7 @@ const LABELS: Record<string, string> = {
 
 export function eventLabel(key: string, result?: string): string {
   const base = LABELS[key] ?? key.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-  if (result === "failed" && (key === "account.login" || key.startsWith("messaging.") || key.startsWith("staff.mfa"))) {
+  if (result === "failed" && (key === "account.login" || key === "account.signup_code" || key.startsWith("messaging.") || key.startsWith("staff.mfa"))) {
     return `${base} failed`;
   }
   return base;

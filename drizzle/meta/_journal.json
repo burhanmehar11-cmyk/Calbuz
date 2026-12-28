@@ -260,6 +260,13 @@
       "when": 1798470202462,
       "tag": "0036_ai_visitor",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798479513081,
+      "tag": "0037_login_proof",
+      "breakpoints": true
     }
   ]
 }
