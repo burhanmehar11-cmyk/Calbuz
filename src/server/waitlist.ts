@@ -5,6 +5,7 @@ import { bookings, businesses, clients, members, services, staff, users, waitlis
 import { effectiveBusiness, hasPro } from "@/lib/access";
 import { computeAvailability } from "@/lib/availability";
 import { durationChoices } from "@/lib/booking-options";
+import { extrasMinutes, extrasOf, extrasText, pickExtras } from "@/lib/extras";
 import { randomToken } from "@/lib/password";
 import { addDaysToKey, dateKeyInZone, diffDays, formatDate, formatTime } from "@/lib/time";
 import { compare, mayTell, onTheirDays, suitable, wishLabel, type Told, type Wish } from "@/lib/waitlist";
@@ -41,22 +42,24 @@ const dayAfter = (day: string) => addDaysToKey(day, 1);
 async function openStarts(
   business: Business,
   service: Service,
-  q: { from: string; to: string; staffId: string | null; durationMinutes: number | null },
+  q: { from: string; to: string } & Pick<WaitlistEntry, "staffId" | "durationMinutes" | "extras">,
   now: Date,
 ): Promise<string[]> {
   const today = dateKeyInZone(now, business.timezone);
   const from = addDaysToKey(q.from, -1) > today ? addDaysToKey(q.from, -1) : today;
   const days = Math.min(diffDays(from, dayAfter(q.to)) + 1, LONGEST_RANGE + 2);
   if (days < 1) return [];
-  // The length they chose may have been taken off the service since.
-  const length = q.durationMinutes && durationChoices(service, business).includes(q.durationMinutes) ? q.durationMinutes : undefined;
-  const input = await loadAvailabilityInput(db, business, service, from, days, now, q.staffId, { durationMinutes: length });
+  // The length and extras they chose may have been taken off the service since.
+  const length = q.durationMinutes && durationChoices(service, business).includes(q.durationMinutes) ? q.durationMinutes : service.durationMinutes;
+  const extras = pickExtras(extrasOf(service, business), q.extras) ?? [];
+  const input = await loadAvailabilityInput(db, business, service, from, days, now, q.staffId, { durationMinutes: length + extrasMinutes(extras) });
   return computeAvailability(input).flatMap((d) => d.slots.map((s) => s.start));
 }
 
 export type WaitlistRequest = Wish & {
   staffId: string | null;
   durationMinutes: number | null;
+  extras: string | null;
   name: string;
   email: string;
   phone: string | null;
@@ -78,7 +81,7 @@ export async function joinWaitlist(business: Business, service: Service, r: Wait
   if (r.fromDate > dayAfter(last)) return { ok: false, error: `Bookings are open until ${formatDate(new Date(`${last}T12:00:00Z`), "UTC")}. Please choose an earlier day.` };
   if (diffDays(r.fromDate, r.toDate) > LONGEST_RANGE) return { ok: false, error: "Please choose up to two months at a time." };
 
-  const open = suitable(r, await openStarts(business, service, { from: r.fromDate, to: r.toDate, staffId: r.staffId, durationMinutes: r.durationMinutes }, now));
+  const open = suitable(r, await openStarts(business, service, { ...r, from: r.fromDate, to: r.toDate }, now));
   if (open.length && !(r.anyway && !r.startAt)) return { ok: false, open: open.slice(0, 12) };
 
   const theirs = await db.query.waitlistEntries.findMany({
@@ -86,7 +89,7 @@ export async function joinWaitlist(business: Business, service: Service, r: Wait
   });
   const same = theirs.find(
     (e) => e.serviceId === service.id && e.staffId === r.staffId && e.fromDate === r.fromDate && e.toDate === r.toDate
-      && e.partOfDay === r.partOfDay && e.timezone === r.timezone && e.durationMinutes === r.durationMinutes
+      && e.partOfDay === r.partOfDay && e.timezone === r.timezone && e.durationMinutes === r.durationMinutes && e.extras === r.extras
       && (e.startAt?.getTime() ?? 0) === (r.startAt?.getTime() ?? 0),
   );
   if (same) return { ok: true, entry: same, already: true };
@@ -105,6 +108,7 @@ export async function joinWaitlist(business: Business, service: Service, r: Wait
       email: r.email,
       phone: r.phone,
       durationMinutes: r.durationMinutes,
+      extras: r.extras,
       fromDate: r.fromDate,
       toDate: r.toDate,
       partOfDay: r.partOfDay,
@@ -172,15 +176,20 @@ const stillOffered = ({ entry, business, service, member }: Pick<WaitlistData, "
 export async function openFor(data: WaitlistData, now = new Date()): Promise<string[]> {
   const { entry, business, service } = data;
   if (entry.status !== "waiting" || !stillOffered(data)) return [];
-  const open = await openStarts(business, service, { from: entry.fromDate, to: entry.toDate, staffId: entry.staffId, durationMinutes: entry.durationMinutes }, now);
+  const open = await openStarts(business, service, { ...entry, from: entry.fromDate, to: entry.toDate }, now);
   return suitable(entry, open);
 }
 
 /** The booking page with this time chosen and their name and email filled in. */
+/** What they want added to the service, in words; "" when nothing, or when the service stopped offering it. */
+export const wishedExtras = (entry: Pick<WaitlistEntry, "extras">, service: Pick<Service, "extras" | "kind">, business: Pick<Business, "plan" | "trialEndsAt">) =>
+  extrasText(pickExtras(extrasOf(service, business), entry.extras) ?? []);
+
 export function bookLink({ entry, business, service, member }: WaitlistData, start: string): string {
   const q = new URLSearchParams({ start });
   if (entry.staffId) q.set("staff", entry.staffId);
   if (entry.durationMinutes && entry.durationMinutes !== service.durationMinutes) q.set("len", String(entry.durationMinutes));
+  if (entry.extras) q.set("x", entry.extras);
   if (member) q.set("m", member.linkToken);
   else {
     q.set("name", entry.name);
@@ -236,7 +245,7 @@ export async function checkWaitlist(businessId: string, now = new Date()): Promi
   // People who want the same service, person and length share one look at the calendar.
   const groups = new Map<string, WaitlistEntry[]>();
   for (const e of waiting) {
-    const key = [e.serviceId, e.staffId, e.durationMinutes].join();
+    const key = [e.serviceId, e.staffId, e.durationMinutes, e.extras].join();
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   let sent = 0;
@@ -248,7 +257,7 @@ export async function checkWaitlist(businessId: string, now = new Date()): Promi
     const open: string[] = [];
     for (let day = from > dateKeyInZone(now, "UTC") ? from : addDaysToKey(dateKeyInZone(now, "UTC"), -1); day <= to; day = addDaysToKey(day, LONGEST_RANGE)) {
       const end = addDaysToKey(day, LONGEST_RANGE - 1);
-      open.push(...(await openStarts(business, service, { from: day, to: end < to ? end : to, staffId: group[0].staffId, durationMinutes: group[0].durationMinutes }, now)));
+      open.push(...(await openStarts(business, service, { ...group[0], from: day, to: end < to ? end : to }, now)));
     }
     for (const e of group) {
       try {
@@ -372,7 +381,7 @@ export async function runWaitlists(now = new Date()) {
 export async function waitlistFor(businessId: string, now = new Date()) {
   const [rows, [booked]] = await Promise.all([
     db
-      .select({ entry: waitlistEntries, service: { id: services.id, name: services.name, color: services.color, waitlist: services.waitlist, active: services.active }, person: staff.name })
+      .select({ entry: waitlistEntries, service: { id: services.id, name: services.name, color: services.color, waitlist: services.waitlist, active: services.active, extras: services.extras, kind: services.kind }, person: staff.name })
       .from(waitlistEntries)
       .innerJoin(services, eq(services.id, waitlistEntries.serviceId))
       .leftJoin(staff, eq(staff.id, waitlistEntries.staffId))
@@ -396,7 +405,7 @@ export const waitlistRequest = async (businessId: string, id: string) =>
 /** Everything on the list, for the owner's data export. */
 export const waitlistRows = (businessId: string) =>
   db
-    .select({ entry: waitlistEntries, service: services.name, person: staff.name })
+    .select({ entry: waitlistEntries, service: { name: services.name, extras: services.extras, kind: services.kind }, person: staff.name })
     .from(waitlistEntries)
     .innerJoin(services, eq(services.id, waitlistEntries.serviceId))
     .leftJoin(staff, eq(staff.id, waitlistEntries.staffId))
@@ -412,7 +421,9 @@ const footerFor = (business: Business) => `You're getting this because you joine
 
 async function sendJoinedEmail(data: WaitlistData) {
   const { entry, business, service, person } = data;
+  const extras = wishedExtras(entry, service, business);
   const rows: [string, string][] = [["Service", service.name]];
+  if (extras) rows.push(["Extras", extras]);
   if (person) rows.push(["With", person]);
   rows.push([entry.startAt ? "Class" : "Your days", `${wishLabel(entry)}\n(${zoneName(entry.timezone)} time)`]);
   const { html, text } = clientLayout(business, {
@@ -438,7 +449,9 @@ async function sendOpenEmail(data: WaitlistData, starts: string[]) {
   const page = clientUrl(business, `/w/${entry.token}`);
   const [one] = starts;
   const several = starts.length > 1;
+  const extras = wishedExtras(entry, service, business);
   const rows: [string, string][] = [["Service", service.name]];
+  if (extras) rows.push(["Extras", extras]);
   if (person) rows.push(["With", person]);
   const listed = starts.slice(0, MOST_LISTED).map((s) => when(s, zone));
   if (starts.length > MOST_LISTED) listed.push(`and ${starts.length - MOST_LISTED} more`);

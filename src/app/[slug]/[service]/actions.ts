@@ -4,6 +4,7 @@ import { hasPro } from "@/lib/access";
 import { addAnswer, readAnswers } from "@/lib/booking-answers";
 import { googleTag, SCRIPTED, type Conversion } from "@/lib/after-booking";
 import { discountedPrice } from "@/lib/booking-options";
+import { bookingTotal } from "@/lib/booking-price";
 import { currencyDigits } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -40,6 +41,7 @@ const schema = z.object({
   email: z.union([z.literal(""), z.email("Please check your email address.")]).optional(),
   notes: z.string().trim().max(500).optional(),
   durationMinutes: z.coerce.number().int().min(5).max(720).optional(),
+  extras: z.string().max(400).optional(),
   guests: z.string().max(3000).optional(),
 });
 
@@ -92,6 +94,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       singleUseLinkId: link?.id ?? null,
       whatsappOptIn: business.clinicQueueEnabled && fd.get("whatsappOptIn") === "on",
       durationMinutes: data.pack ? undefined : data.durationMinutes,
+      extras: data.extras,
       guestEmails,
       member,
     });
@@ -119,7 +122,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       conversion: hasPro(business)
         ? {
             id: String(first.code),
-            value: ((first.discountedTotal ?? service.priceMinor) * visits.length) / 10 ** currencyDigits(business.currency),
+            value: (bookingTotal(first, service) * visits.length) / 10 ** currencyDigits(business.currency),
             currency: business.currency,
             service: service.name,
             sendTo: business.gaMeasurementId ? googleTag(business.gaMeasurementId).sendTo : null,

@@ -11,6 +11,7 @@ import { dateKeyInZone, isDateKey, minutesInZone, minutesToInputValue } from "@/
 import { requireBusiness } from "@/server/auth";
 import { waitlistRequest } from "@/server/waitlist";
 import { wishLabel } from "@/lib/waitlist";
+import { extrasOf, pickExtras } from "@/lib/extras";
 import { examplePhone } from "@/lib/phone";
 import { WalkInForm } from "./walk-in-form";
 
@@ -41,14 +42,17 @@ async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/book
       </div>
     );
   }
+  const theirs = svc.find((s) => s.id === waiting?.serviceId);
+  const theirExtras = Object.fromEntries(((theirs ? pickExtras(extrasOf(theirs, business), waiting?.extras) : null) ?? []).map((x) => [x.id, x.quantity]));
   // Default to the next quarter hour.
   const nowMin = minutesInZone(now, business.timezone);
   const rounded = Math.min(Math.ceil(nowMin / 15) * 15, 23 * 60 + 45);
   return (
     <WalkInForm
-      services={svc.map((s) => ({ id: s.id, name: s.kind === "package" ? `${s.name} · ${s.sessionsCount} sessions` : s.name, durationMinutes: s.durationMinutes }))}
+      services={svc.map((s) => ({ id: s.id, name: s.kind === "package" ? `${s.name} · ${s.sessionsCount} sessions` : s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor, extras: extrasOf(s, business) }))}
+      currency={business.currency}
       staff={people.map((p) => ({ id: p.id, name: p.name }))}
-      waiting={waiting ? { id: waiting.id, name: waiting.name, phone: waiting.phone ?? "", email: waiting.email, serviceId: waiting.serviceId, staffId: waiting.staffId ?? "", wish: `${wishLabel(waiting)}${waiting.timezone === business.timezone ? "" : ` (${waiting.timezone.replace(/_/g, " ")} time)`}` } : null}
+      waiting={waiting ? { id: waiting.id, name: waiting.name, phone: waiting.phone ?? "", email: waiting.email, serviceId: waiting.serviceId, staffId: waiting.staffId ?? "", extras: theirExtras, wish: `${wishLabel(waiting)}${waiting.timezone === business.timezone ? "" : ` (${waiting.timezone.replace(/_/g, " ")} time)`}` } : null}
       defaultDate={typeof sp.date === "string" && isDateKey(sp.date) ? sp.date : theirDay && theirDay > dateKeyInZone(now, business.timezone) ? theirDay : dateKeyInZone(now, business.timezone)}
       defaultTime={minutesToInputValue(waiting?.startAt ? minutesInZone(waiting.startAt, business.timezone) : rounded)}
       phonePlaceholder={examplePhone(business.country)}

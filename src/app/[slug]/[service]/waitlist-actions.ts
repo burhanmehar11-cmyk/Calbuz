@@ -3,6 +3,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { durationChoices } from "@/lib/booking-options";
+import { extrasOf, pickExtras } from "@/lib/extras";
 import { isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { dateKeyInZone, isDateKey } from "@/lib/time";
@@ -27,6 +28,7 @@ const schema = z.object({
   member: z.string().max(64).optional(),
   staffId: z.union([z.literal(""), z.uuid()]).optional(),
   durationMinutes: z.coerce.number().int().min(5).max(720).optional(),
+  extras: z.string().max(400).optional(),
   /** One class that's full, instead of days. */
   start: z.union([z.literal(""), z.iso.datetime()]).optional(),
   from: day.optional(),
@@ -54,6 +56,7 @@ export async function askForTime(_: WaitlistState, fd: FormData): Promise<Waitli
   }
   const people = d.staffId ? await staffForService(db, business, service.id) : [];
   if (d.staffId && !people.some((p) => p.id === d.staffId)) return { error: "This person no longer offers this service." };
+  if (!pickExtras(extrasOf(service, business), d.extras)) return { error: "One of the extras isn’t offered any more. Please go back and choose again." };
   const startAt = d.start ? new Date(d.start) : null;
   const from = startAt ? dateKeyInZone(startAt, d.timezone) : d.from;
   if (!from) return { error: "Please choose your days." };
@@ -66,6 +69,7 @@ export async function askForTime(_: WaitlistState, fd: FormData): Promise<Waitli
     startAt,
     staffId: d.staffId || null,
     durationMinutes: d.durationMinutes && d.durationMinutes !== service.durationMinutes && durationChoices(service, business).includes(d.durationMinutes) ? d.durationMinutes : null,
+    extras: d.extras || null,
     name: member?.name ?? d.name,
     email: (member?.email ?? d.email).toLowerCase(),
     phone,

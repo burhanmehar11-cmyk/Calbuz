@@ -5,13 +5,13 @@ import { ArrowLeft, BellRing, CircleCheck, Users } from "lucide-react";
 import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
-import { addDaysToKey, dateKeyInZone, formatDate, formatDateKey, formatTime } from "@/lib/time";
+import { addDaysToKey, formatDate, formatDateKey, formatTime } from "@/lib/time";
 import { DAY_PARTS, type DayPart } from "@/lib/waitlist";
 import { askForTime } from "./waitlist-actions";
 
 /** "Tell me when a time opens": the days that suit a client, or one full class (`start`). */
 export function WaitlistForm({
-  businessSlug, serviceSlug, serviceName, member, staff, length, start, firstDay, lastDay, today, timezone, hour12, phonePlaceholder, prefill, onBack, onPick,
+  businessSlug, serviceSlug, serviceName, member, staff, length, extras, extrasText, start, firstDay, lastDay, today, timezone, hour12, phonePlaceholder, prefill, onBack, onPick,
 }: {
   businessSlug: string;
   serviceSlug: string;
@@ -20,6 +20,9 @@ export function WaitlistForm({
   /** The person they chose to see, if any. */
   staff: { id: string; name: string } | null;
   length: number;
+  /** What they added to the service ("id:2"), and the same in words. */
+  extras: string;
+  extrasText: string;
   start: string | null;
   /** The day they were looking at. */
   firstDay: string | null;
@@ -66,9 +69,10 @@ export function WaitlistForm({
       <p className="mt-1 text-[15px] text-muted">
         {start ? "We’ll email you if a place opens in this class." : "Tell us when you could come. We’ll email you when a time opens."}
       </p>
-      {start || staff ? (
+      {start || staff || extrasText ? (
         <div className="mt-4 rounded-[12px] bg-tint p-4 text-[15px]" data-testid="waitlist-what">
           <p className="font-bold">{serviceName}</p>
+          {extrasText ? <p className="mt-0.5">+ {extrasText}</p> : null}
           {start ? <p className="mt-0.5">{time(start)}</p> : null}
           {staff ? <p className="mt-0.5 flex items-center gap-2 text-muted"><Users size={16} aria-hidden /> With {staff.name}</p> : null}
         </div>
@@ -80,6 +84,7 @@ export function WaitlistForm({
         {member ? <input type="hidden" name="member" value={member.token} /> : null}
         <input type="hidden" name="staffId" value={staff?.id ?? ""} />
         <input type="hidden" name="durationMinutes" value={length} />
+        <input type="hidden" name="extras" value={extras} />
         <input type="hidden" name="timezone" value={timezone} />
         {start ? <input type="hidden" name="start" value={start} /> : (
           <>

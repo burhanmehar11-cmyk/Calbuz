@@ -19,12 +19,13 @@ import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 import { policyForClients } from "@/lib/booking-policy";
 import { durationChoices } from "@/lib/booking-options";
+import { extrasMinutes, extrasOf, pickExtras } from "@/lib/extras";
 import { memberPrice, quarterOf } from "@/lib/members";
 import { freeUsed } from "@/server/members";
 import { waitlistOn } from "@/server/waitlist";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, requestedLength, prefill }: {
+export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, requestedLength, requestedExtras, prefill }: {
   target: BookingTarget;
   packageToken?: string;
   requestedStart?: string;
@@ -32,6 +33,8 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   requestedStaff?: string;
   /** Preselect this length in minutes, if the service offers it. */
   requestedLength?: number;
+  /** Preselect these extras ("id:2,other:1"), if the service still offers them all. */
+  requestedExtras?: string;
   /** Fill the client's name and email from the link. */
   prefill?: { name?: string; email?: string };
 }) {
@@ -56,8 +59,10 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   ]);
   const pickedStaff = requestedStaff && people.length > 1 && people.some((p) => p.id === requestedStaff) ? requestedStaff : null;
   const length = requestedLength && lengths.includes(requestedLength) ? requestedLength : service.durationMinutes;
+  const extras = packageToken ? [] : extrasOf(service, business);
+  const chosen = pickExtras(extras, requestedExtras) ?? [];
   const waitlist = !packageToken && !link && waitlistOn(business, service);
-  const input = await loadAvailabilityInput(db, business, service, first, 14, now, pickedStaff, { durationMinutes: length });
+  const input = await loadAvailabilityInput(db, business, service, first, 14, now, pickedStaff, { durationMinutes: length + extrasMinutes(chosen) });
   const initialDays = toPublicDays(computeAvailability({ ...input, showFull: waitlist }));
   // Collective: the client meets everyone, so there's no one to pick.
   const together = !!input.collective;
@@ -165,6 +170,8 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               }}
               durations={lengths}
               initialLength={length}
+              extras={extras}
+              initialExtras={Object.fromEntries(chosen.map((x) => [x.id, x.quantity]))}
               waitlist={waitlist}
               staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
               initialStaffId={initialStaffId}

@@ -1,13 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createWalkIn } from "../../actions";
+import { ExtrasPicker } from "@/components/extras-picker";
 import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
+import type { ServiceExtra } from "@/db/schema";
+import { extrasMinutes, extrasParam, extrasPrice, pickExtras, type Chosen } from "@/lib/extras";
+import { formatMoney } from "@/lib/money";
+import { lengthLabel } from "@/lib/time";
 
 export function WalkInForm({
   services,
+  currency,
   staff,
   defaultDate,
   defaultTime,
@@ -15,7 +21,8 @@ export function WalkInForm({
   whatsappUpdates = false,
   waiting = null,
 }: {
-  services: { id: string; name: string; durationMinutes: number }[];
+  services: { id: string; name: string; durationMinutes: number; priceMinor: number; extras: ServiceExtra[] }[];
+  currency: string;
   staff: { id: string; name: string }[];
   defaultDate: string;
   defaultTime: string;
@@ -23,9 +30,14 @@ export function WalkInForm({
   /** Clinic queue on: offer WhatsApp ticket, turn and follow-up messages. */
   whatsappUpdates?: boolean;
   /** Someone from the waiting list, to fill the form in with. */
-  waiting?: { id: string; name: string; phone: string; email: string; serviceId: string; staffId: string; wish: string } | null;
+  waiting?: { id: string; name: string; phone: string; email: string; serviceId: string; staffId: string; extras: Chosen; wish: string } | null;
 }) {
   const [state, action, pending] = useActionState(createWalkIn, undefined);
+  const [serviceId, setServiceId] = useState(waiting?.serviceId ?? services[0]?.id);
+  const [chosen, setChosen] = useState<Chosen>(waiting?.extras ?? {});
+  const service = services.find((s) => s.id === serviceId) ?? services[0];
+  const extras = pickExtras(service.extras, extrasParam(chosen)) ?? [];
+  const total = service.priceMinor + extrasPrice(extras);
   return (
     <form action={action} onSubmit={keepFields(action)} className="card space-y-4 p-5">
       <FormError message={state?.error} />
@@ -67,7 +79,7 @@ export function WalkInForm({
       </div>
       <div>
         <label className="label" htmlFor="serviceId">Service</label>
-        <select className="field" id="serviceId" name="serviceId" required defaultValue={waiting?.serviceId ?? services[0]?.id}>
+        <select className="field" id="serviceId" name="serviceId" required value={service.id} onChange={(e) => { setServiceId(e.target.value); setChosen({}); }}>
           {services.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name} ({s.durationMinutes} min)
@@ -75,6 +87,14 @@ export function WalkInForm({
           ))}
         </select>
       </div>
+      {service.extras.length ? (
+        <div data-testid="desk-extras">
+          <p className="label">Extras <span className="font-normal text-muted">(optional)</span></p>
+          <ExtrasPicker key={service.id} extras={service.extras} chosen={chosen} currency={currency} onChange={setChosen} />
+          <input type="hidden" name="extras" value={extrasParam(chosen)} />
+          {extras.length ? <p className="mt-2 text-sm font-semibold" role="status">{[total ? `Total ${formatMoney(total, currency)}` : null, lengthLabel(service.durationMinutes + extrasMinutes(extras))].filter(Boolean).join(" · ")}</p> : null}
+        </div>
+      ) : null}
       {staff.length > 0 ? (
         <div>
           <label className="label" htmlFor="staffId">With</label>

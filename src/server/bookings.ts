@@ -25,6 +25,8 @@ import {
 import { memberQuote } from "./members";
 import { randomUUID } from "node:crypto";
 import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/lib/booking-options";
+import { extrasMinutes, extrasOf, extrasPrice, pickExtras } from "@/lib/extras";
+import { MAX_MONEY } from "@/lib/money";
 import { hasClass, pickResourceForSlot } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
@@ -76,15 +78,14 @@ function fixedMeet(service: Service) {
   return fixedMeeting(service.locationKind, service.locationDetail) ?? {};
 }
 
-/** How much the client owes and in what state, before any payment. */
-export function initialPayment(service: Service, business: Business) {
-  if (!hasPro(business) || service.priceMinor === 0) return { paymentStatus: "none" as const, amountDueMinor: 0 };
-  if (service.depositMinor > 0) {
-    return { paymentStatus: "due" as const, amountDueMinor: service.depositMinor };
-  }
+/** What a booking costs in all, how much of it the client owes now and in what state, before any payment. */
+export function initialPayment(business: Business, totalMinor: number, depositMinor: number) {
+  if (!hasPro(business) || totalMinor === 0) return { totalMinor, paymentStatus: "none" as const, amountDueMinor: 0 };
+  if (depositMinor > 0) return { totalMinor, paymentStatus: "due" as const, amountDueMinor: depositMinor };
   return {
+    totalMinor,
     paymentStatus: business.allowPayAtVisit ? ("pay_at_visit" as const) : ("due" as const),
-    amountDueMinor: service.priceMinor,
+    amountDueMinor: totalMinor,
   };
 }
 
@@ -179,6 +180,8 @@ export async function createOnlineBooking(args: {
   whatsappOptIn?: boolean;
   /** The length the client picked, when the service offers several. */
   durationMinutes?: number;
+  /** What they added to the service: "id:2,other:1". */
+  extras?: string;
   /** People the client invited (already validated, at most 10). */
   guestEmails?: string[];
   /** Booking through a member's personal link: member perks apply. */
@@ -188,6 +191,9 @@ export async function createOnlineBooking(args: {
   const lengths = durationChoices(service, business);
   const length = args.durationMinutes ?? service.durationMinutes;
   if (!lengths.includes(length)) throw new BookingError("invalid", "Please choose one of the lengths offered.");
+  const extras = args.packageToken ? [] : pickExtras(extrasOf(service, business), args.extras);
+  if (!extras) throw new BookingError("invalid", "One of the extras isn’t offered any more. Please go back and choose again.");
+  const minutes = length + extrasMinutes(extras);
   if (!Number.isInteger(args.count) || args.count < 1 || args.count > 4 ||
       (args.count > 1 && (!hasPro(business) || !service.allowRecurring || args.packageToken || args.singleUseLinkId || service.kind === "package"))) {
     throw new BookingError("invalid", "Weekly appointments are unavailable for this link.");
@@ -224,6 +230,9 @@ export async function createOnlineBooking(args: {
     // Counted under the business lock, so two quick bookings can't both use the last free one.
     const perk = args.member ? await memberQuote(tx, args.member, service, new Date(args.startIso), business.timezone) : null;
     if (perk?.perk) total = perk.totalMinor;
+    // Codes and perks take money off the service. Extras are always charged.
+    const cost = (total ?? service.priceMinor) + extrasPrice(extras);
+    if (cost > MAX_MONEY) throw new BookingError("invalid", "This is too much for one booking. Please choose less.");
     const now = new Date();
     const clientId = root?.clientId ?? (await upsertClient(tx, business.id, args.client)).id;
     const visits: Booking[] = [];
@@ -236,7 +245,7 @@ export async function createOnlineBooking(args: {
         1,
         now,
         undefined,
-        { durationMinutes: length },
+        { durationMinutes: minutes },
       );
       const rotation = business.roundRobin && !args.staffId && input.resources.length > 1;
       if (rotation) {
@@ -268,7 +277,8 @@ export async function createOnlineBooking(args: {
           code: await nextCode(tx, business.id),
           manageToken: randomToken(),
           startAt: start,
-          endAt: new Date(start.getTime() + length * 60_000),
+          endAt: new Date(start.getTime() + minutes * 60_000),
+          extras: extras.length ? extras : null,
           status: service.requiresApproval ? "pending_approval" : "confirmed",
           source: "online",
           answers: args.answers ?? null,
@@ -277,7 +287,8 @@ export async function createOnlineBooking(args: {
           whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
           memberId: args.member?.id ?? null,
           memberPerk: perk?.perk ?? null,
-          ...(root ? { paymentStatus: "none" as const, amountDueMinor: 0 } : initialPayment(total !== null ? { ...service, priceMinor: total, ...(perk?.perk === "free" ? { depositMinor: 0 } : {}) } : service, business)),
+          // A session from a package is paid for already; a member's free visit asks for no deposit.
+          ...initialPayment(business, root ? 0 : cost, root || perk?.perk === "free" ? 0 : service.depositMinor),
         })
         .returning();
       if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), booking.staffId);
@@ -296,6 +307,7 @@ export async function createOnlineBooking(args: {
       service_kind: service.kind,
       one_time_link: !!args.singleUseLinkId,
       member_perk: visit.memberPerk ?? null,
+      extras: extras.length,
       needs_approval: service.requiresApproval,
     });
     if (visit.queueTicket) await recordQueueEvent(visit, "queue.ticket_issued", null, { ticket: visit.queueTicket, source: "online" });
@@ -315,12 +327,18 @@ export async function createFrontDeskBooking(args: {
   client: NewBookingClient;
   source: "walk_in" | "phone";
   notes?: string | null;
+  /** What's added to the service: "id:2,other:1". */
+  extras?: string;
   /** Clinic queue: the patient agreed to WhatsApp updates at the desk. */
   whatsappOptIn?: boolean;
 }): Promise<Booking> {
   const { business, service, start } = args;
   if (!hasTeam(business)) throw new BookingError("invalid", "Front desk bookings require Team.");
-  const end = new Date(start.getTime() + service.durationMinutes * 60_000);
+  const extras = pickExtras(extrasOf(service, business), args.extras);
+  if (!extras) throw new BookingError("invalid", "One of the extras isn’t offered any more. Please choose again.");
+  const totalMinor = service.priceMinor + extrasPrice(extras);
+  if (totalMinor > MAX_MONEY) throw new BookingError("invalid", "This is too much for one booking. Please choose less.");
+  const end = new Date(start.getTime() + (service.durationMinutes + extrasMinutes(extras)) * 60_000);
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
     const people = await staffForService(tx, business, service.id);
@@ -389,9 +407,10 @@ export async function createFrontDeskBooking(args: {
         source: args.source,
         notes: args.notes || null,
         whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
-        ...(service.priceMinor === 0
-          ? { paymentStatus: "none" as const, amountDueMinor: 0 }
-          : { paymentStatus: "pay_at_visit" as const, amountDueMinor: service.priceMinor }),
+        extras: extras.length ? extras : null,
+        totalMinor,
+        paymentStatus: totalMinor === 0 ? "none" : "pay_at_visit",
+        amountDueMinor: totalMinor,
       })
       .returning();
     if (sameDay.collective) await saveCoHosts(tx, booking.id, sameDay.resources.map((r) => r.id), booking.staffId);
@@ -599,7 +618,7 @@ export async function bookPollTime(args: {
           endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
           status: "confirmed",
           source: "poll",
-          ...initialPayment(service, business),
+          ...initialPayment(business, service.priceMinor, service.depositMinor),
         })
         .returning();
       if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), staffId);

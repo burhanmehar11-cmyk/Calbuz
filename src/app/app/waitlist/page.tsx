@@ -16,7 +16,7 @@ import { formatDate } from "@/lib/time";
 import { wishLabel } from "@/lib/waitlist";
 import { waLink } from "@/lib/whatsapp";
 import { requireBusiness } from "@/server/auth";
-import { waitlistFor } from "@/server/waitlist";
+import { waitlistFor, wishedExtras } from "@/server/waitlist";
 import { removeFromWaitlist, setWaitlist } from "./actions";
 
 export const metadata: Metadata = { title: "Waiting list" };
@@ -69,6 +69,7 @@ async function Waitlist() {
                       <span className="size-2.5 shrink-0 rounded-full" style={{ background: service.color }} aria-hidden />
                       {service.name}{person ? ` with ${person}` : ""}
                     </p>
+                    {wishedExtras(e, service, business) ? <p className="mt-0.5 text-[15px]">+ {wishedExtras(e, service, business)}</p> : null}
                     <p className="mt-0.5 text-[15px] font-semibold">
                       {wishLabel(e)}
                       {e.timezone !== business.timezone ? <span className="font-normal text-muted"> ({e.timezone.replace(/_/g, " ")} time)</span> : null}

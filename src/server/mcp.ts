@@ -4,6 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { db } from "@/db";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
+import { extrasOf } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { siteUrl } from "@/lib/seo";
 import { isValidBusinessSlug } from "@/lib/slug";
@@ -41,6 +42,7 @@ function serviceInfo({ business: b, service: s }: Pick<BookingTarget, "business"
     currency: b.currency, price: formatMoney(s.priceMinor, b.currency),
     deposit: formatMoney(s.depositMinor, b.currency), requiresApproval: s.requiresApproval,
     sessions: s.kind === "package" ? s.sessionsCount : 1,
+    extras: extrasOf(s, b).map((x) => ({ name: x.name, price: formatMoney(x.priceMinor, b.currency), addsMinutes: x.minutes })),
     url: siteUrl(`/${b.slug}/${s.slug}`),
   };
 }

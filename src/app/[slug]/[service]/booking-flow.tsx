@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BellRing, CalendarDays, Clock, Globe, UserPlus, Users } from "lucide-react";
-import type { BookingQuestion, ContactMode } from "@/db/schema";
+import { ArrowLeft, ArrowRight, BellRing, CalendarDays, CirclePlus, Clock, Globe, UserPlus, Users } from "lucide-react";
+import type { BookingQuestion, ContactMode, ServiceExtra } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { weeklyStarts } from "@/lib/booking-options";
+import { extraName, extrasMinutes, extrasParam, extrasPrice, extrasText, pickExtras, type Chosen } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
-import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, zoneLabel } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, lengthLabel, zoneLabel } from "@/lib/time";
 import { openPage, thenOpenPage, trackBooking } from "@/components/booking-tags";
+import { ExtrasPicker } from "@/components/extras-picker";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
@@ -51,6 +53,9 @@ interface Props {
   service: FlowService;
   /** Lengths the client can choose (minutes, shortest first). One entry = no choice. */
   durations?: number[];
+  /** What the client can add to the service, and what a link chose for them. */
+  extras?: ServiceExtra[];
+  initialExtras?: Chosen;
   staff: { id: string; name: string }[];
   /** The person the initial times are for (a link chose them). */
   initialStaffId?: string | null;
@@ -122,6 +127,12 @@ export function BookingFlow(props: Props) {
   const [length, setLength] = useState(props.initialLength ?? service.durationMinutes);
   // load() reads the latest choice without being recreated.
   const lengthRef = useRef(length);
+  const offered = !moving && props.extras ? props.extras : [];
+  const [chosen, setChosen] = useState<Chosen>(props.initialExtras ?? {});
+  const chosenRef = useRef(extrasParam(chosen));
+  const extras = pickExtras(offered, extrasParam(chosen)) ?? [];
+  /** The whole visit. A booking that moves keeps the length it has. */
+  const minutes = length + extrasMinutes(extras);
   const [days, setDays] = useState<PublicDay[]>(props.initialDays);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(() => firstOpen(props.initialDays));
@@ -190,10 +201,11 @@ export function BookingFlow(props: Props) {
         if (staff) q.set("staff", staff);
         if (memberToken && !moving) q.set("m", memberToken);
         if (lengthRef.current !== service.durationMinutes) q.set("len", String(lengthRef.current));
+        if (chosenRef.current) q.set("x", chosenRef.current);
         const res = await fetch(`/api/availability?${q}`);
-        if (!res.ok || mine !== generation.current) return;
+        if (!res.ok || mine !== generation.current) return null;
         const data = (await res.json()) as { days: PublicDay[] };
-        if (mine !== generation.current) return;
+        if (mine !== generation.current) return null;
         setDays((prev) => {
           if (!append) return data.days;
           const last = prev.at(-1)?.date ?? "";
@@ -205,6 +217,7 @@ export function BookingFlow(props: Props) {
           setSelectedStart(null);
           if (first) setMonth(monthOf(first));
         }
+        return data.days;
       } finally {
         if (mine === generation.current) setLoading(false);
       }
@@ -258,7 +271,26 @@ export function BookingFlow(props: Props) {
     setMonth(shiftMonth(month, 1));
   }, [loading, monthLoaded, monthOpen.length, month, horizon]);
 
+  /** The visit got longer or shorter: look again, and keep the client's day and time if they still fit. */
+  const refit = () => {
+    const [keepDay, keepStart] = [activeDate, selectedStart];
+    void load(days[0]?.date ?? null, staffId, false).then((fresh) => {
+      if (!fresh || !keepDay) return;
+      setSelectedDate(keepDay);
+      setMonth(monthOf(keepDay));
+      if (keepStart && fresh.some((d) => d.slots.some((s) => s.start === keepStart && s.seatsLeft > 0))) setSelectedStart(keepStart);
+    });
+  };
+  const changeExtras = (next: Chosen) => {
+    setChosen(next);
+    chosenRef.current = extrasParam(next);
+    if (extrasMinutes(pickExtras(offered, chosenRef.current) ?? []) !== extrasMinutes(extras)) refit();
+  };
+
   const memberPrice = props.member?.price ?? null;
+  const servicePrice = memberPrice ?? discount ?? service.priceMinor;
+  /** One visit, with its extras. Codes and member prices are for the service alone. */
+  const visitPrice = servicePrice + extrasPrice(extras);
   const dueNow = service.depositMinor > 0 && memberPrice !== 0 ? service.depositMinor : 0;
 
   const policyBox = props.policy ? (
@@ -288,6 +320,8 @@ export function BookingFlow(props: Props) {
         member={props.member ?? null}
         staff={staff.find((s) => s.id === staffId) ?? null}
         length={length}
+        extras={extrasParam(chosen)}
+        extrasText={extrasText(extras)}
         start={waitFor}
         firstDay={activeDate ?? (month > monthOf(today) ? `${month}-01` : today)}
         lastDay={horizon}
@@ -361,12 +395,13 @@ export function BookingFlow(props: Props) {
         <h2 className="mb-3 text-xl font-bold tracking-[-0.02em] skin-title">Enter your details</h2>
         <div className="rounded-[12px] bg-tint p-4" data-testid="booking-summary">
           <p className="font-bold">{service.name}</p>
+          {extras.length ? <p className="mt-0.5 text-[15px] font-semibold" data-testid="summary-extras">+ {extrasText(extras)}</p> : null}
           <ul className="mt-2 space-y-1.5 text-[15px]">
             <li className="flex items-start gap-2.5">
               <CalendarDays size={17} className="mt-0.5 shrink-0 text-brand" aria-hidden />
               <span>
                 <span className="font-semibold tabular-nums">
-                  {time(selectedStart)} – {time(new Date(start.getTime() + length * 60_000).toISOString())}
+                  {time(selectedStart)} – {time(new Date(start.getTime() + minutes * 60_000).toISOString())}
                 </span>
                 , {longDate(start, viewTz)}
               </span>
@@ -382,6 +417,11 @@ export function BookingFlow(props: Props) {
               </li>
             ) : null}
           </ul>
+          {offered.length ? (
+            <button type="button" className="btn-secondary btn-sm mt-3" onClick={() => { setStep("time"); showTop(); }}>
+              <CirclePlus size={15} aria-hidden /> {extras.length ? "Change extras" : "Add extras"}
+            </button>
+          ) : null}
         </div>
 
         <form
@@ -403,6 +443,7 @@ export function BookingFlow(props: Props) {
           <input type="hidden" name="start" value={selectedStart} />
           <input type="hidden" name="staffId" value={staffId} />
           <input type="hidden" name="durationMinutes" value={length} />
+          {extras.length ? <input type="hidden" name="extras" value={extrasParam(chosen)} /> : null}
           {packageToken ? (
             <>
               <input type="hidden" name="pack" value={packageToken} />
@@ -494,19 +535,26 @@ export function BookingFlow(props: Props) {
             {discount === null && <p role="alert" className="text-alert">Invalid discount code</p>}
             {discount && <p role="status" className="text-success">Discount applied</p>}
           </div>}
-          {service.priceMinor > 0 ? (
+          {service.priceMinor > 0 || visitPrice > 0 ? (
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
+              {extras.length ? (
+                <ul className="mb-3 space-y-1 border-b border-line pb-3 text-muted" data-testid="price-lines">
+                  {[{ id: "", name: service.name, amount: servicePrice }, ...extras.map((x) => ({ id: x.id, name: extraName(x), amount: x.priceMinor * x.quantity }))].map((l) => (
+                    <li key={l.id} className="flex justify-between gap-4"><span className="min-w-0">{l.name}</span><span className="tabular-nums">{l.amount ? formatMoney(l.amount, currency) : "Free"}</span></li>
+                  ))}
+                </ul>
+              ) : null}
               <div className="flex justify-between">
-                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : "Price"}</span>
+                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : extras.length ? "Total" : "Price"}</span>
                 <span className="font-semibold" data-testid="price-total">
-                  {memberPrice === 0 ? "Free for members" : formatMoney((memberPrice ?? discount ?? service.priceMinor) * visits, currency)}
+                  {visitPrice === 0 ? (memberPrice === 0 ? "Free for members" : "Free") : formatMoney(visitPrice * visits, currency)}
                 </span>
               </div>
               {dueNow > 0 ? (
                 <p className="mt-2 text-sm text-muted">
                   A {formatMoney(dueNow, currency)} deposit is due {visits > 1 ? "for each visit" : "for this booking"}. Payment details are on the next page.
                 </p>
-              ) : props.allowPayAtVisit && memberPrice !== 0 ? (
+              ) : props.allowPayAtVisit && visitPrice > 0 ? (
                 <p className="mt-2 text-sm text-muted">Pay at your visit.</p>
               ) : null}
             </div>
@@ -542,13 +590,7 @@ export function BookingFlow(props: Props) {
                 onClick={() => {
                   setLength(m);
                   lengthRef.current = m;
-                  // Keep the client's day; it falls back to the first open one if the new length doesn't fit.
-                  const keep = activeDate;
-                  void load(days[0]?.date ?? null, staffId, false).then(() => {
-                    if (!keep) return;
-                    setSelectedDate(keep);
-                    setMonth(monthOf(keep));
-                  });
+                  refit();
                 }}
                 className={pill(length === m)}
                 aria-pressed={length === m}
@@ -557,6 +599,19 @@ export function BookingFlow(props: Props) {
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+      {offered.length ? (
+        <div className="mb-5" data-testid="extras-picker">
+          <p className="label flex items-center gap-1.5">
+            <CirclePlus size={16} /> Extras <span className="font-normal text-muted">(optional)</span>
+          </p>
+          <ExtrasPicker extras={offered} chosen={chosen} currency={currency} onChange={changeExtras} />
+          {extras.length ? (
+            <p className="mt-2 text-sm font-semibold" role="status" data-testid="extras-total">
+              {[visitPrice ? `Total ${formatMoney(visitPrice, currency)}` : null, lengthLabel(minutes)].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {staff.length > 1 ? (

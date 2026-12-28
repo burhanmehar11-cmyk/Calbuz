@@ -101,6 +101,28 @@ export interface BookingQuestion {
   required: boolean;
 }
 
+/** Something clients can add to a service when they book (Pro). The rules are in src/lib/extras.ts. */
+export interface ServiceExtra {
+  id: string;
+  name: string;
+  /** A few words under the name; "" = none. */
+  note: string;
+  priceMinor: number;
+  /** What one adds to the visit. Classes keep their length. */
+  minutes: number;
+  /** The most of it in one booking; 1 = take it or leave it. */
+  max: number;
+}
+
+/** An extra as it was when it was booked. */
+export interface BookedExtra {
+  id: string;
+  name: string;
+  priceMinor: number;
+  minutes: number;
+  quantity: number;
+}
+
 /* ---------- Accounts ---------- */
 
 export const users = pgTable("users", {
@@ -502,6 +524,8 @@ export const services = pgTable(
     waitlist: boolean("waitlist").notNull().default(false),
     /** Extra questions on the booking form. */
     questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
+    /** Pro: things clients can add, each with its own price and time. */
+    extras: jsonb("extras").$type<ServiceExtra[]>().notNull().default([]),
     locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
     locationDetail: text("location_detail"),
     /** Pro: send the client here after booking (https only). */
@@ -582,7 +606,12 @@ export const bookings = pgTable(
     packageSize: integer("package_size"),
     packageRootId: uuid("package_root_id"),
     seriesId: uuid("series_id"),
+    /** The service's price after a discount code or member perk; null = its normal price. */
     discountedTotal: integer("discounted_total"),
+    /** What was added to the service, as it was then. */
+    extras: jsonb("extras").$type<BookedExtra[]>(),
+    /** The price of everything in it. Null on bookings from before this was saved: use bookingTotal(). */
+    totalMinor: integer("total_minor"),
     reminderConsent: boolean("reminder_consent").notNull().default(false),
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
@@ -980,6 +1009,8 @@ export const waitlistEntries = pgTable(
     phone: text("phone"),
     /** The length they chose, when the service offers several. */
     durationMinutes: integer("duration_minutes"),
+    /** The extras they chose ("id:2,other:1"), which can make the visit longer. */
+    extras: text("extras"),
     fromDate: date("from_date").notNull(),
     toDate: date("to_date").notNull(),
     partOfDay: text("part_of_day").$type<DayPart>().notNull().default("any"),

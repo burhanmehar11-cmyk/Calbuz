@@ -14,6 +14,7 @@ import {
   type IntegrationConnection,
   type Payment,
 } from "@/db/schema";
+import { isDeposit } from "@/lib/booking-price";
 import { PAYPAL_CURRENCIES, paypalValue, stripeAmount } from "@/lib/money";
 import { recordBookingEvent } from "../bookings";
 import { clientUrl, manageUrl } from "../messages";
@@ -107,7 +108,7 @@ export async function startCheckout(manageToken: string, provider: PayProvider):
     await db.update(payments).set({ status: "expired" }).where(and(eq(payments.id, p.id), eq(payments.status, "pending")));
   }
 
-  const deposit = !booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor;
+  const deposit = isDeposit(booking, service);
   const what = deposit ? `Deposit: ${service.name}` : service.name;
   const description = `${what} with ${business.name} (booking #${booking.code})`;
   const expiresAt = new Date(now.getTime() + CHECKOUT_MINUTES * 60_000);
@@ -184,9 +185,9 @@ export async function applyPayment(tx: Tx, bookingId: string, amountMinor: numbe
   const paid = b.amountPaidMinor + add;
   const status =
     b.paymentStatus === "due" && paid >= b.amountDueMinor
-      ? b.packageSize || b.discountedTotal !== null || b.amountDueMinor >= (service?.priceMinor ?? 0)
-        ? ("paid" as const)
-        : ("deposit_paid" as const)
+      ? isDeposit(b, service ?? { priceMinor: 0 })
+        ? ("deposit_paid" as const)
+        : ("paid" as const)
       : b.paymentStatus;
   const [updated] = await tx.update(bookings).set({ amountPaidMinor: paid, paymentStatus: status }).where(eq(bookings.id, b.id)).returning();
   return updated;

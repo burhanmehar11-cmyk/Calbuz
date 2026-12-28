@@ -10,7 +10,7 @@ import { formatDate, formatTime } from "@/lib/time";
 import { wishLabel } from "@/lib/waitlist";
 import { clientMetadata } from "@/server/client-metadata";
 import { bookingPageUrl } from "@/server/messages";
-import { bookLink, openFor, waitlistByToken } from "@/server/waitlist";
+import { bookLink, openFor, waitlistByToken, wishedExtras } from "@/server/waitlist";
 import { leaveWaitlist } from "./actions";
 
 export async function generateMetadata({ params }: PageProps<"/w/[token]">): Promise<Metadata> {
@@ -28,6 +28,7 @@ async function WaitlistRequestPage({ params }: PageProps<"/w/[token]">) {
   if (!data) notFound();
   const { entry, business, service, person } = data;
   const zone = entry.timezone;
+  const extras = wishedExtras(entry, service, business);
   const open = await openFor(data, now);
   const over = entry.status === "expired" || (entry.status === "waiting" && !!entry.startAt && entry.startAt <= now);
   const waiting = entry.status === "waiting" && !over;
@@ -42,7 +43,7 @@ async function WaitlistRequestPage({ params }: PageProps<"/w/[token]">) {
       {waiting ? (
         <>
           <ul className="mt-4 space-y-2 text-[15px] font-semibold text-muted" data-testid="waitlist-request">
-            <li className="flex items-start gap-3"><BellRing size={18} className="mt-0.5 shrink-0" aria-hidden /> {service.name}</li>
+            <li className="flex items-start gap-3"><BellRing size={18} className="mt-0.5 shrink-0" aria-hidden /> <span>{service.name}{extras ? <span className="block font-normal">+ {extras}</span> : null}</span></li>
             {person ? <li className="flex items-start gap-3"><Users size={18} className="mt-0.5 shrink-0" aria-hidden /> With {person}</li> : null}
             <li className="flex items-start gap-3"><Clock size={18} className="mt-0.5 shrink-0" aria-hidden /> {wishLabel(entry)} ({zone.replace(/_/g, " ")} time)</li>
           </ul>

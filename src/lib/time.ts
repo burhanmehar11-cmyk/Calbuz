@@ -66,6 +66,12 @@ export function diffDays(a: string, b: string): number {
 /* ---------- Display formatting (brand rules: "3:00 PM", "Tue, 15 Dec") ---------- */
 
 /** "3:00 PM" */
+/** "45 min", "1 hour", "1 h 15 min". */
+export function lengthLabel(minutes: number): string {
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+  return !h ? `${m} min` : m ? `${h} h ${m} min` : `${h} hour${h === 1 ? "" : "s"}`;
+}
+
 export function formatTime(instant: Date, timeZone: string, hour12 = true): string {
   return new Intl.DateTimeFormat(hour12 ? "en-US" : "en-GB", {
     hour: hour12 ? "numeric" : "2-digit",

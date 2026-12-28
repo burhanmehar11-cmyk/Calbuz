@@ -11,6 +11,7 @@ import { services, singleUseLinks } from "@/db/schema";
 import { CopyButton } from "@/components/copy-button";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { Tabs } from "@/components/tabs";
+import { extrasOf } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
@@ -136,6 +137,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
         [
           s.depositMinor > 0 ? `${formatMoney(s.depositMinor, business.currency)} deposit` : null,
           s.requiresApproval ? "You approve each booking" : null,
+          extrasOf(s, business).length > 0 ? `${s.extras.length} extra${s.extras.length > 1 ? "s" : ""}` : null,
           s.questions.length > 0 ? `${s.questions.length} question${s.questions.length > 1 ? "s" : ""}` : null,
         ]
           .filter(Boolean)

@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { enabledConnections } from "@/lib/access";
 import { chatTarget, mailchimpBase } from "@/lib/app-targets";
+import { extrasText } from "@/lib/extras";
 import { formatDate, formatTime } from "@/lib/time";
 import { appUrl } from "../messages";
 import { mockLog } from "./mock";
@@ -222,6 +223,7 @@ export async function syncKeyedApps(bookingId: string, change?: BookingChange): 
         const head = { booked: "New booking", requested: "New booking request", cancelled: "Booking cancelled", rescheduled: "Booking moved" }[what];
         const text = [
           `${head}: ${service.name} with ${client.name}`,
+          ...(booking.extras?.length ? [`Extras: ${extrasText(booking.extras)}`] : []),
           `${when}${person ? ` · ${person.name}` : ""} · #${booking.code}`,
           appUrl(`/app/bookings?q=${booking.code}`),
         ].join("\n");
@@ -239,7 +241,7 @@ export async function syncKeyedApps(bookingId: string, change?: BookingChange): 
         const props = {
           hs_timestamp: booking.startAt.toISOString(),
           hs_meeting_title: `${service.name} with ${business.name}`,
-          hs_meeting_body: `Booked with CalBuz (#${booking.code})${person ? ` with ${person.name}` : ""}.`,
+          hs_meeting_body: `Booked with CalBuz (#${booking.code})${person ? ` with ${person.name}` : ""}.${booking.extras?.length ? ` Extras: ${extrasText(booking.extras)}.` : ""}`,
           hs_meeting_start_time: booking.startAt.toISOString(),
           hs_meeting_end_time: booking.endAt.toISOString(),
           hs_meeting_outcome: outcome,

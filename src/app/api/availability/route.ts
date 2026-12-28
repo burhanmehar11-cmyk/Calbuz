@@ -8,6 +8,7 @@ import { waitlistOn } from "@/server/waitlist";
 import { getBookingByToken } from "@/server/bookings";
 import { clientChange, policyOf } from "@/lib/booking-policy";
 import { durationChoices } from "@/lib/booking-options";
+import { extrasMinutes, extrasOf, pickExtras } from "@/lib/extras";
 import type { Business, Service } from "@/db/schema";
 
 /**
@@ -16,6 +17,7 @@ import type { Business, Service } from "@/db/schema";
  * or ?reschedule=<booking manage token>: times to move that booking to.
  * &m=<member link token>: a member (members-only services).
  * &len=<minutes>: one of the service's lengths (a moved booking keeps its own).
+ * &x=<id:quantity,…>: extras, which can make the visit longer.
  */
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
@@ -46,11 +48,10 @@ export async function GET(request: NextRequest) {
   const staffId = q.get("staff") || null;
 
   const len = Number(q.get("len"));
+  const extras = q.get("pack") ? [] : (pickExtras(extrasOf(service, business), q.get("x")) ?? []);
   const durationMinutes = exclude
     ? Math.round((exclude.end.getTime() - exclude.start.getTime()) / 60_000)
-    : durationChoices(service, business).includes(len)
-      ? len
-      : service.durationMinutes;
+    : (durationChoices(service, business).includes(len) ? len : service.durationMinutes) + extrasMinutes(extras);
   const input = await loadAvailabilityInput(db, business, service, fromDate, days, now, staffId, { exclude, durationMinutes });
   return Response.json(
     { timezone: business.timezone, days: toPublicDays(computeAvailability({ ...input, showFull })) },

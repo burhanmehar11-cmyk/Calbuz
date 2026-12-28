@@ -4,6 +4,8 @@ import { Banknote, Check, Clock, ImageIcon, MessageCircle, Phone, ReceiptText, U
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
+import { isDeposit } from "@/lib/booking-price";
+import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { formatDate, formatTime } from "@/lib/time";
@@ -32,7 +34,7 @@ function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }
     case "due":
       return (
         <span className="badge bg-accent/20 text-ink">
-          {formatMoney(outstanding, currency)} {!booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < item.service.priceMinor ? "deposit due" : "due"}
+          {formatMoney(outstanding, currency)} {isDeposit(booking, item.service) ? "deposit due" : "due"}
         </span>
       );
   }
@@ -97,6 +99,7 @@ export function BookingCard({
             {service.name}
             {staffName ? ` · ${staffName}` : ""} · #{booking.code}
           </p>
+          {booking.extras?.length ? <p className="text-sm font-semibold" data-testid="booking-extras">+ {extrasText(booking.extras)}</p> : null}
           <p className="text-xs text-muted">
             {[formatPhone(client.phone), client.email].filter(Boolean).join(" · ")}
             {booking.inviteeTimezone && booking.inviteeTimezone !== business.timezone
@@ -256,12 +259,12 @@ export function BookingCard({
             <>
               {payLink && client.phone ? (
                 <a href={payLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
-                  <MessageCircle size={15} /> {!booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor ? "Ask for deposit" : "Ask for payment"}
+                  <MessageCircle size={15} /> {isDeposit(booking, service) ? "Ask for deposit" : "Ask for payment"}
                 </a>
               ) : null}
               <form action={recordPayment.bind(null, booking.id, "deposit")}>
                 <button className="btn-secondary btn-sm">
-                  <Banknote size={15} /> {!booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor ? "Deposit received" : "Payment received"}
+                  <Banknote size={15} /> {isDeposit(booking, service) ? "Deposit received" : "Payment received"}
                 </button>
               </form>
             </>

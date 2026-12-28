@@ -22,8 +22,10 @@ import {
 import { buildIcs } from "@/lib/ics";
 import { emailShell, type ShellInput } from "@/lib/email-shell";
 import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
+import { bookingTotal, isDeposit } from "@/lib/booking-price";
+import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
-import { formatDate, formatTime } from "@/lib/time";
+import { formatDate, formatTime, lengthLabel } from "@/lib/time";
 import { headerName, whiteLabel, whiteLabelEmail } from "@/lib/white-label";
 import { recordEventSafe } from "./activity";
 import { businessFrom } from "./sender";
@@ -304,8 +306,9 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
     ["Service", service.name],
     ["When", `${formatDate(booking.startAt, tz)}, ${formatTime(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`],
   ];
+  if (booking.extras?.length) rows.push(["Extras", extrasText(booking.extras)]);
   const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60000);
-  if (minutes !== service.durationMinutes && minutes > 0) rows.push(["Length", `${minutes} min`]);
+  if (minutes !== service.durationMinutes && minutes > 0) rows.push(["Length", lengthLabel(minutes)]);
   if (booking.guestEmails?.length) rows.push(["Guests", booking.guestEmails.join(", ")]);
   if (booking.packageSize) rows.push(["Package", `${booking.packageSize} sessions · one total payment`]);
   if (booking.packageRootId) rows.push(["Package", "Included in your paid package"]);
@@ -313,7 +316,9 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   if (booking.meetingUrl) rows.push([`Join on ${meetingLabel(booking.meetingProvider)}`, booking.meetingUrl]);
   else if (business.address) rows.push(["Where", business.address]);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const label = !booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor ? "Deposit due" : "To pay";
+  const deposit = isDeposit(booking, service);
+  const label = deposit ? "Deposit due" : "To pay";
+  if (booking.extras?.length && deposit && booking.paymentStatus !== "none") rows.push(["Total", formatMoney(bookingTotal(booking, service), business.currency)]);
   if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
     rows.push([
       label,

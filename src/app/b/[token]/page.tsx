@@ -8,8 +8,10 @@ import { notFound, redirect } from "next/navigation";
 import { CalendarClock, CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
+import { bookingTotal, isDeposit as depositOf } from "@/lib/booking-price";
+import { extraName, extrasPrice } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
-import { formatDate, formatTime, formatLongDate, zoneLabel } from "@/lib/time";
+import { formatDate, formatTime, formatLongDate, lengthLabel, zoneLabel } from "@/lib/time";
 import { BookingPage } from "@/app/[slug]/[service]/booking-page";
 import { resolveBookingTarget } from "@/server/public";
 import { bookings } from "@/db/schema";
@@ -84,7 +86,10 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const canCancel = clientChange("cancel", rules, booking);
   const policy = policyForClients(business);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
-  const isDeposit = !booking.packageSize && booking.discountedTotal === null && booking.amountDueMinor < service.priceMinor;
+  const isDeposit = depositOf(booking, service);
+  const extras = booking.extras ?? [];
+  const total = bookingTotal(booking, service);
+  const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60_000);
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {
@@ -192,7 +197,10 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         <dl className="space-y-3 text-[15px]">
           <div className="flex justify-between gap-4">
             <dt className="text-muted">Service</dt>
-            <dd className="text-right font-semibold">{service.name}</dd>
+            <dd className="text-right font-semibold">
+              {service.name}
+              {extras.map((x) => <span key={x.id} className="block text-sm font-normal" data-testid="booked-extra">+ {extraName(x)}</span>)}
+            </dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-muted">When</dt>
@@ -204,6 +212,12 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
               </span>
             </dd>
           </div>
+          {minutes !== service.durationMinutes && minutes > 0 ? (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Length</dt>
+              <dd className="text-right font-semibold">{lengthLabel(minutes)}</dd>
+            </div>
+          ) : null}
           {staff ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">With</dt>
@@ -214,6 +228,12 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             <dt className="text-muted">Booking</dt>
             <dd className="text-right font-semibold">#{booking.code}</dd>
           </div>
+          {booking.paymentStatus !== "none" && booking.totalMinor !== null && (isDeposit || extrasPrice(extras) > 0) ? (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Total</dt>
+              <dd className="text-right font-semibold" data-testid="booking-total">{formatMoney(total, business.currency)}</dd>
+            </div>
+          ) : null}
           {booking.paymentStatus !== "none" ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Payment</dt>

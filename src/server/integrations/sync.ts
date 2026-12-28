@@ -15,6 +15,7 @@ import {
   type IntegrationConnection, type Business, type Service,
 } from "@/db/schema";
 import { cutOut, type BusyBlock } from "@/lib/availability";
+import { extrasText } from "@/lib/extras";
 import { recordEventSafe } from "../activity";
 import { appUrl } from "../messages";
 import { busyTimes, createCalendarEvent, createZoomMeeting, deleteCalendarEvent, deleteZoomMeeting, updateCalendarEvent } from "./apis";
@@ -199,12 +200,12 @@ const openInCalbuz = () => `Open in CalBuz: ${appUrl("/app/bookings")}`;
  */
 async function classEvent(everyone: SQL, service: string, host: string | null | undefined) {
   const people = await db
-    .select({ name: clients.name, phone: clients.phone, email: clients.email, code: bookings.code })
+    .select({ name: clients.name, phone: clients.phone, email: clients.email, code: bookings.code, extras: bookings.extras })
     .from(bookings)
     .innerJoin(clients, eq(clients.id, bookings.clientId))
     .where(and(everyone, ne(bookings.status, "pending_approval")))
     .orderBy(asc(bookings.createdAt));
-  const lines = people.map((p) => `- ${[p.name, p.phone, p.email, `booking #${p.code}`].filter(Boolean).join(", ")}`);
+  const lines = people.map((p) => `- ${[p.name, p.phone, p.email, `booking #${p.code}`, p.extras?.length ? `extras: ${extrasText(p.extras)}` : null].filter(Boolean).join(", ")}`);
   let shown = 0;
   for (let size = 0; shown < lines.length && size + lines[shown].length < 7000; shown++) size += lines[shown].length + 1;
   return {
@@ -333,6 +334,7 @@ export async function syncBooking(bookingId: string, now = new Date()): Promise<
                 client.phone ? `Phone: ${client.phone}` : null,
                 client.email ? `Email: ${client.email}` : null,
                 person ? `With: ${person.name}` : null,
+                booking.extras?.length ? `Extras: ${extrasText(booking.extras)}` : null,
                 `Booking #${booking.code}`,
                 openInCalbuz(),
               ].filter(Boolean).join("\n"),

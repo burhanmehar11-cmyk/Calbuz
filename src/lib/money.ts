@@ -11,6 +11,9 @@ const ZERO_DECIMAL = new Set([
 ]);
 const THREE_DECIMAL = new Set(["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]);
 
+/** The most that a price, or a booking with everything in it, can come to: the database holds whole numbers up to 2^31. */
+export const MAX_MONEY = 2_000_000_000;
+
 export function currencyDigits(currency: string): number {
   if (ZERO_DECIMAL.has(currency)) return 0;
   if (THREE_DECIMAL.has(currency)) return 3;

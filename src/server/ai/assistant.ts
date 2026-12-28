@@ -7,6 +7,7 @@ import { hasPro } from "@/lib/access";
 import { fitting, offer, readWanted, type AssistantAnswer, type ChatLine, type Wanted } from "@/lib/assistant";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { policyForClients } from "@/lib/booking-policy";
+import { extrasOf } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { addDaysToKey, dateKeyInZone, diffDays, formatMinutes, weekdayOfKey } from "@/lib/time";
@@ -90,6 +91,7 @@ async function publishedFacts(b: Business, services: Service[]) {
       minutes: s.durationMinutes,
       price: s.priceMinor > 0 ? money(s.priceMinor) + (s.kind === "package" ? ` for ${s.sessionsCount} sessions` : "") : "free",
       ...(s.depositMinor > 0 ? { deposit: money(s.depositMinor) } : {}),
+      ...(s.extras.length && s.kind !== "package" ? { extras: extrasOf(s, b).map((x) => ({ name: x.name, price: x.priceMinor ? money(x.priceMinor) : "free", ...(x.minutes ? { adds_minutes: x.minutes } : {}), ...(x.note ? { about: x.note } : {}) })) } : {}),
       ...(s.kind === "group" ? { group_size: s.capacity } : {}),
       ...(s.requiresApproval ? { note: "The business confirms each request." } : {}),
       ...(s.waitlist ? { waiting_list: true } : {}),

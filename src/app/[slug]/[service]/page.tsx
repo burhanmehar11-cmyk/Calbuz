@@ -24,7 +24,7 @@ export async function generateMetadata({ params, searchParams }: { params: Param
 
 async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[service]">) {
   const { slug, service: serviceSlug } = await params;
-  const { start, staff, name, email, m, len } = await searchParams;
+  const { start, staff, name, email, m, len, x } = await searchParams;
   const target = await resolveBookingTarget({ business: slug, service: serviceSlug, member: typeof m === "string" ? m : null });
   if (!target) notFound();
   const one = (v: string | string[] | undefined, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
@@ -34,6 +34,7 @@ async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[serv
       requestedStart={one(start, 40)}
       requestedStaff={one(staff, 40)}
       requestedLength={Number(one(len, 4)) || undefined}
+      requestedExtras={one(x, 400)}
       prefill={{ name: one(name, 120), email: one(email, 200) }}
     />
   );

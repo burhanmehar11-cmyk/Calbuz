@@ -9,7 +9,9 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { NOTICE_CHOICES } from "@/lib/booking-policy";
+import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { cleanQuestions } from "@/lib/booking-questions";
+import { cleanExtras, extrasPrice } from "@/lib/extras";
 import { normalizeRedirectUrl } from "@/lib/after-booking";
 import { MEET_LINK, TEAMS_LINK } from "@/lib/meetings";
 import { db } from "@/db";
@@ -26,10 +28,10 @@ import {
   staff,
   templateKeyEnum,
   contactModeEnum,
-  type BookingQuestion,
   weeklyHours,
+  type ServiceExtra,
 } from "@/db/schema";
-import { parseMoneyToMinor } from "@/lib/money";
+import { MAX_MONEY, parseMoneyToMinor } from "@/lib/money";
 import { countryInfo, isCurrency, isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
@@ -83,14 +85,14 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
       .update(bookings)
       // A booking that asked for the full price up front is paid, not "deposit paid".
       .set({
-        paymentStatus: booking.packageSize || booking.discountedTotal !== null || booking.amountDueMinor >= service.priceMinor ? "paid" : "deposit_paid",
+        paymentStatus: isDeposit(booking, service) ? "deposit_paid" : "paid",
         amountPaidMinor: Math.max(booking.amountPaidMinor, booking.amountDueMinor),
       })
       .where(eq(bookings.id, booking.id));
   } else {
     await db
       .update(bookings)
-      .set({ paymentStatus: "paid", amountPaidMinor: booking.packageSize || booking.discountedTotal !== null ? booking.amountDueMinor : Math.max(service.priceMinor, booking.amountDueMinor) })
+      .set({ paymentStatus: "paid", amountPaidMinor: bookingTotal(booking, service) })
       .where(eq(bookings.id, booking.id));
   }
   // Money the host received from their client: host revenue, never CalBuz revenue.
@@ -172,6 +174,7 @@ const walkInSchema = z.object({
   time: z.string().min(1, "Please pick a time."),
   source: z.enum(["walk_in", "phone"]),
   notes: z.string().trim().max(500).optional(),
+  extras: z.string().max(400).optional(),
   whatsappOptIn: z.literal("on").optional(),
   /** The waiting list request this booking is for. */
   waiting: z.union([z.literal(""), z.uuid()]).optional(),
@@ -204,6 +207,7 @@ export async function createWalkIn(_: ActionState, fd: FormData): Promise<Action
       client: { name: data.name, phone, email },
       source: data.source,
       notes: data.notes,
+      extras: data.extras,
       whatsappOptIn: business.clinicQueueEnabled && data.whatsappOptIn === "on",
     });
     bookingId = booking.id;
@@ -275,13 +279,17 @@ function parseFollowUp(choice: string | undefined, custom: string | undefined): 
   return days;
 }
 
-/** Reads the question editor's JSON. */
-function parseQuestions(raw: string | undefined): BookingQuestion[] | string {
+/** What a service says about itself to clients, for the check on names. */
+const serviceWords = (description: string | null | undefined, extras: ServiceExtra[]) =>
+  [description, ...extras.flatMap((x) => [x.name, x.note])].filter(Boolean).join("\n");
+
+/** Reads an editor's JSON; empty when the form had none. */
+function parseList(raw: unknown): unknown {
   if (!raw) return [];
   try {
-    return cleanQuestions(JSON.parse(raw));
+    return JSON.parse(String(raw));
   } catch {
-    return "Please check the booking questions.";
+    return null;
   }
 }
 
@@ -291,11 +299,15 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
 
-  const unsafe = await screenIdentity(business, "service", d.name, slugify(d.name), d.description ?? "");
+  const extras = cleanExtras(parseList(fd.get("extras")), business.currency, d.kind);
+  if (typeof extras === "string") return { error: extras };
+  if (!hasPro(business) && extras.length) return { error: "Extras require Pro." };
+  const unsafe = await screenIdentity(business, "service", d.name, slugify(d.name), serviceWords(d.description, extras));
   if (unsafe) return unsafe;
   const priceMinor = parseMoneyToMinor(d.price ?? "", business.currency);
   const depositMinor = parseMoneyToMinor(d.deposit ?? "", business.currency);
   if (priceMinor === null || depositMinor === null) return { error: "Please enter prices as numbers, like 25 or 1500." };
+  if (priceMinor + extrasPrice(extras.map((x) => ({ ...x, quantity: x.max }))) > MAX_MONEY) return { error: "That price is too high. Please check it for extra zeros." };
   if (!canOffer(business, { ...d, depositMinor })) return { error: "Packages, deposits and Zoom require Pro." };
   if (d.kind === "package" && (!d.sessionsCount || priceMinor <= 0 || depositMinor !== 0)) {
     return { error: "Set the number of sessions and a total package price. Packages use a single full payment." };
@@ -336,7 +348,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (memberFreePerQuarter !== null && (!Number.isInteger(memberFreePerQuarter) || memberFreePerQuarter < 0 || memberFreePerQuarter > 50))
     return { error: "Free member bookings must be 0 to 50 a quarter." };
   if (!hasPro(business) && (membersOnly || memberDiscountPercent || memberFreePerQuarter)) return { error: "Member perks require Pro." };
-  const questions = parseQuestions(d.questions);
+  const questions = cleanQuestions(parseList(d.questions));
   if (typeof questions === "string") return { error: questions };
   if (depositMinor > priceMinor) return { error: "The deposit can't be more than the price." };
   if (!hasTeam(business) && d.followUp !== undefined) return { error: "Clinic follow-ups require Team." };
@@ -394,7 +406,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     bookingWindowDays,
     ...(hasPro(business) || !durationOptions.length ? { durationOptions: d.kind === "one_on_one" && durationOptions.length ? durationOptions : null } : {}),
     requiresApproval: fd.get("requiresApproval") === "on",
-    ...(hasPro(business) ? { waitlist: fd.get("waitlist") === "on" } : {}),
+    ...(hasPro(business) ? { waitlist: fd.get("waitlist") === "on", extras: d.kind === "package" ? [] : extras } : {}),
     active: fd.get("active") === "on",
     locationKind: d.locationKind,
     locationDetail: d.locationDetail || null,
@@ -465,7 +477,7 @@ export async function toggleService(serviceId: string, active: boolean) {
   if (active) {
     const service = await db.query.services.findFirst({ where: and(eq(services.id, serviceId), eq(services.businessId, business.id)) });
     if (!service || !canOffer(business, service)) redirect(upgradeUrl());
-    if (await screenIdentity(business, "service", service.name, service.slug, service.description ?? "")) redirect(`/app/services/${service.id}`);
+    if (await screenIdentity(business, "service", service.name, service.slug, serviceWords(service.description, service.extras))) redirect(`/app/services/${service.id}`);
   }
   await db
     .update(services)
@@ -492,7 +504,7 @@ export async function duplicateService(serviceId: string) {
   });
   if (!original) throw new Error("Service not found");
   if (!canOffer(business, original)) redirect(upgradeUrl());
-  if (await screenIdentity(business, "service", original.name, original.slug, original.description ?? "")) redirect(`/app/services/${original.id}`);
+  if (await screenIdentity(business, "service", original.name, original.slug, serviceWords(original.description, original.extras))) redirect(`/app/services/${original.id}`);
   const taken = new Set(
     (await db.select({ slug: services.slug }).from(services).where(eq(services.businessId, business.id))).map(
       (r) => r.slug,

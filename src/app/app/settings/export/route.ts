@@ -4,7 +4,7 @@ import { bookings, clients, members, services, staff, weeklyHours } from "@/db/s
 import { recordEventSafe } from "@/server/activity";
 import { requireBusiness } from "@/server/auth";
 import { copiesFor } from "@/server/copies";
-import { waitlistRows } from "@/server/waitlist";
+import { waitlistRows, wishedExtras } from "@/server/waitlist";
 
 /** Everything a workspace holds, as one JSON file the owner can keep or move elsewhere. Secrets are left out. */
 export async function GET() {
@@ -35,7 +35,7 @@ export async function GET() {
     bookings: bk.map(({ manageToken: _m, ...rest }) => rest),
     members: mem,
     waitingList: waiting.map(({ entry: e, service, person }) => ({
-      service, person, name: e.name, email: e.email, phone: e.phone, fromDate: e.fromDate, toDate: e.toDate, partOfDay: e.partOfDay,
+      service: service.name, extras: wishedExtras(e, service, b), person, name: e.name, email: e.email, phone: e.phone, fromDate: e.fromDate, toDate: e.toDate, partOfDay: e.partOfDay,
       class: e.startAt, timezone: e.timezone, status: e.status, emailed: e.toldCount, joinedAt: e.createdAt,
     })),
     emailCopies: copies.map(({ email, status, serviceIds, staffIds, askedAt }) => ({ email, status, serviceIds, staffIds, askedAt })),

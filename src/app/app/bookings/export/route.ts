@@ -1,3 +1,5 @@
+import { bookingTotal } from "@/lib/booking-price";
+import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, formatTime } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
@@ -37,6 +39,8 @@ export async function GET(request: Request) {
     "Code",
     "Client time zone",
     "Answers",
+    "Extras",
+    "Total",
   ];
   const rows = items.map(({ booking, client, service, staffName }) => [
     dateKeyInZone(booking.startAt, tz),
@@ -56,6 +60,8 @@ export async function GET(request: Request) {
     booking.code,
     booking.inviteeTimezone,
     booking.answers ? Object.entries(booking.answers).map(([k, v]) => `${k}: ${v}`).join(" | ") : "",
+    extrasText(booking.extras ?? []),
+    booking.packageRootId ? "" : formatMoney(bookingTotal(booking, service), business.currency),
   ]);
   const csv = "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 

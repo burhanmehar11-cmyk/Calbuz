@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { services } from "@/db/schema";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
+import { bookingTotal } from "@/lib/booking-price";
 import { formatMoney } from "@/lib/money";
 import { addDaysToKey, dateKeyInZone, formatDateKey, isDateKey } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
@@ -109,8 +110,7 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
   const expected = agenda.reduce(
     (sum, { booking, service }) => {
       if (booking.paymentStatus === "none") return sum;
-      const price = booking.packageSize || booking.discountedTotal !== null ? booking.amountDueMinor : service.priceMinor;
-      return sum + Math.max(0, price - booking.amountPaidMinor);
+      return sum + Math.max(0, bookingTotal(booking, service) - booking.amountPaidMinor);
     },
     0,
   );

@@ -7,8 +7,10 @@ import { saveService } from "../actions";
 import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
-import type { BookingQuestion, Business } from "@/db/schema";
+import type { BookingQuestion, Business, ServiceExtra } from "@/db/schema";
+import { extraInputs } from "@/lib/extras";
 import { currencySymbol } from "@/lib/money";
+import { ExtrasEditor } from "./extras-editor";
 import { QuestionsEditor } from "./questions-editor";
 import { WriteWithAi } from "./write-with-ai";
 
@@ -49,6 +51,7 @@ export interface ServiceFormValues {
   color: string;
   staffIds: string[];
   questions: BookingQuestion[];
+  extras: ServiceExtra[];
   /** Days after a completed visit to send the follow-up; null = off. */
   followUpDays: number | null;
 }
@@ -86,6 +89,7 @@ export function ServiceForm({
   const [custom, setCustom] = useState(!LENGTHS.includes(initial.durationMinutes));
   const [color, setColor] = useState(initial.color);
   const [questions, setQuestions] = useState(initial.questions);
+  const [extras, setExtras] = useState(() => extraInputs(initial.extras, currency));
   const [description, setDescription] = useState(initial.description);
   const symbol = currencySymbol(currency);
   const presetFollowUp =
@@ -200,7 +204,7 @@ export function ServiceForm({
         )}
         {pro && <details open={!!initial.couponCode}>
           <summary className="cursor-pointer font-semibold">Discount code</summary>
-          <p className="hint">Applies to each weekly visit or to the total package price. Leave the deposit empty. Clear the code to stop accepting it.</p>
+          <p className="hint">Applies to each weekly visit or to the total package price, not to extras. Leave the deposit empty. Clear the code to stop accepting it.</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <label className="label">Code<input className="field" name="couponCode" maxLength={30} defaultValue={initial.couponCode} placeholder="WELCOME" /></label>
             <label className="label">Percent off<input className="field" name="couponPercent" type="number" min={1} max={99} defaultValue={initial.couponPercent} placeholder="15" /></label>
@@ -459,6 +463,7 @@ export function ServiceForm({
         </div>
       </details>
 
+      {kind === "package" ? null : <ExtrasEditor items={extras} onChange={setExtras} symbol={symbol} group={kind === "group"} pro={pro} />}
       <QuestionsEditor items={questions} onChange={setQuestions} />
 
       <FormError message={state?.error} />

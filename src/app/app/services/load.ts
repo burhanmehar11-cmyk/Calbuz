@@ -52,6 +52,7 @@ export async function serviceFormValues(
       color: "#3B35E1",
       staffIds: [],
       questions: [],
+      extras: [],
       followUpDays: 7,
     };
   }
@@ -94,6 +95,7 @@ export async function serviceFormValues(
     color: s.color,
     staffIds: links.map((l) => l.staffId),
     questions: s.questions ?? [],
+    extras: s.extras,
     followUpDays: s.followUpDays,
   };
 }
