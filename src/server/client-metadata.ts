@@ -34,7 +34,12 @@ type ClientPage = {
 export function clientMetadata(b: Business, page: ClientPage): Metadata {
   const { title, description, path, robots, referrer } = page;
   const url = path === undefined ? undefined : path === `/${b.slug}` ? bookingPageUrl(b) : clientUrl(b, path);
-  const shared: Metadata = { description, robots, referrer, ...(url ? { alternates: { canonical: url } } : {}) };
+  const shared: Metadata = {
+    description, robots, referrer,
+    // CalBuz's app file is for owners: with it, a booking page saved to a home screen would open the dashboard.
+    manifest: null,
+    ...(url ? { alternates: { canonical: url } } : {}),
+  };
   if (!whiteLabel(b)) return { ...shared, title, openGraph: { title, description, siteName: "CalBuz", url, images: [siteUrl("/opengraph-image.png")] } };
 
   const own = title.includes(b.name) ? title : `${title} · ${b.name}`;
@@ -45,8 +50,7 @@ export function clientMetadata(b: Business, page: ClientPage): Metadata {
     title: { absolute: own },
     applicationName: b.name,
     appleWebApp: { title: b.name },
-    // CalBuz's own app file and site ownership checks.
-    manifest: null,
+    // CalBuz's site ownership checks.
     verification: {},
     icons: {
       icon: { url: clientUrl(b, brandImagePath(b, "icon")), type: "image/png", sizes: "192x192" },

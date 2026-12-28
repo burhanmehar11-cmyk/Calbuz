@@ -16,6 +16,8 @@ import { db as database } from "@/db";
 import { integrationConnections, payments } from "@/db/schema";
 import { count, gte } from "drizzle-orm";
 import { missingSetup, PROVIDERS } from "@/server/integrations/providers";
+import { sealingConfigured } from "@/server/integrations/seal";
+import { countDevices } from "@/server/push";
 import { paypalMissingSetup } from "@/server/payments";
 import { stripeMissingSetup } from "@/server/payments/stripe";
 import { Freshness, Panel, Pill, Stat, ago, td, th, type Tone } from "../ui";
@@ -26,7 +28,7 @@ async function Health() {
   await requireStaff("health.view", "admin.health");
   const now = new Date();
   const dayAgo = new Date(now.getTime() - 24 * 3_600_000);
-  const [db, job, counts, queue, scheduler, ai, aiFailure] = await Promise.all([
+  const [db, job, counts, queue, scheduler, ai, aiFailure, devices, pushFailure] = await Promise.all([
     checkDatabase(),
     lastEvent("job.reminders.run"),
     eventCounts(["messaging.confirmation_email", "messaging.reminder_email", "account.login"], dayAgo),
@@ -34,8 +36,11 @@ async function Health() {
     schedulerStatus(now),
     aiTotals(now),
     lastEvent("ai.failed"),
+    countDevices(),
+    lastEvent("push.failed"),
   ]);
   const aiFailing = !!aiFailure && aiFailure.at > dayAgo;
+  const pushFailing = !!pushFailure && pushFailure.at > dayAgo;
   const links = await database
     .select({ provider: integrationConnections.provider, status: integrationConnections.status, n: count() })
     .from(integrationConnections)
@@ -133,6 +138,14 @@ async function Health() {
       affected: `${ai.day} of ${dailyLimit()} requests (24 h) · ${ai.month} this month, ${ai.input.toLocaleString("en")} tokens in, ${ai.output.toLocaleString("en")} out`,
       last: aiFailing ? `failed ${ago(aiFailure.at, now)}` : "—",
       next: !aiReady() ? "Set ANTHROPIC_API_KEY (docs/ai.md)" : aiFailing ? `Last error: ${aiFailure.reason ?? "unknown"} (docs/ai.md)` : "—",
+    },
+    {
+      service: "Phone notifications",
+      tone: !sealingConfigured() ? "neutral" : pushFailing ? "warn" : "good",
+      status: !sealingConfigured() ? "Not configured" : pushFailing ? "Failures" : "Healthy",
+      affected: `${devices} device${devices === 1 ? "" : "s"} signed up`,
+      last: pushFailing ? `failed ${ago(pushFailure.at, now)}` : "—",
+      next: !sealingConfigured() ? "Set INTEGRATIONS_KEY (docs/phone-app.md)" : pushFailing ? `Last error: ${pushFailure.reason ?? "unknown"} (docs/phone-app.md)` : "—",
     },
     { service: "API latency, error rates", tone: "neutral", status: "Unknown", affected: "—", last: "—", next: "No request metrics collected; see Vercel's dashboard" },
   ];

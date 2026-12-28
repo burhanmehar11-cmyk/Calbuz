@@ -4,20 +4,24 @@ import Link from "next/link";
 import { ExternalLink, Sparkles } from "lucide-react";
 import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
-import { requireBusiness } from "@/server/auth";
+import { sha256 } from "@/lib/password";
+import { getCurrentSession, requireBusiness } from "@/server/auth";
 import { bookingPageUrl } from "@/server/messages";
 import { PLAN_NAME } from "@/server/billing/paddle";
 import { MobileBar, MobileBarView, SettingsLink, SettingsLinkView, SidebarNav, SidebarNavView } from "./nav";
 import { AccountMenu, CreateMenu } from "./shell-menus";
 import { HelpMenu, NotificationBell, ThemeToggle } from "./top-bar";
 import { DashboardTour } from "./tour";
-import { listNotifications, unreadCount } from "@/server/notifications";
+import { KeepUp } from "./phone/keep-up";
+import { listNotifications } from "@/server/notifications";
 import { listBrands } from "@/server/brands";
+import { unreadByBrand } from "@/server/push";
 
 async function TopBarRight({ compact = false }: { compact?: boolean }) {
   const { user, business } = await requireBusiness();
   const path = `/${business.slug}`;
-  const [items, unread, brands] = await Promise.all([listNotifications(business.id), unreadCount(business.id), listBrands(user.id)]);
+  const [items, unread, brands] = await Promise.all([listNotifications(business.id), unreadByBrand(user.id), listBrands(user.id)]);
+  const here = unread.find((u) => u.id === business.id)?.unread ?? 0;
   return (
     <div className="flex items-center gap-1 sm:gap-2">
       {compact ? (
@@ -30,7 +34,8 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
       {compact ? null : <ThemeToggle />}
       <HelpMenu />
       <NotificationBell
-        unread={unread}
+        unread={here}
+        elsewhere={unread.reduce((sum, u) => sum + u.unread, 0) - here}
         items={items.map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, href: n.href, at: n.createdAt.toISOString(), unread: !n.readAt }))}
       />
       <AccountMenu
@@ -44,6 +49,15 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
       />
     </div>
   );
+}
+
+/** This phone or computer: its app, its notifications and the number on the app's icon. */
+async function ThisDevice() {
+  const signedIn = await getCurrentSession();
+  if (!signedIn) return null;
+  const { user, session } = signedIn;
+  const unread = (await unreadByBrand(user.id)).reduce((sum, u) => sum + u.unread, 0);
+  return <KeepUp user={user.id} visit={sha256(`visit ${session.id}`).slice(0, 16)} unread={unread} />;
 }
 
 async function Tour() {
@@ -141,6 +155,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
 
       <Suspense fallback={null}>
         <Tour />
+        <ThisDevice />
       </Suspense>
       <Suspense fallback={<MobileBarView />}>
         <OwnerMobileBar />

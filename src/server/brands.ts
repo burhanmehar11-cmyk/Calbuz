@@ -1,9 +1,12 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db";
 import type { Tx } from "@/db/create";
 import { businesses, type Business } from "@/db/schema";
 import { hasTeam } from "@/lib/access";
+import { WORKSPACE_COOKIE } from "./auth";
 
 /** Brands (workspaces) one owner can have, the main one included. A Team plan feature. */
 export const BRAND_LIMIT = 5;
@@ -19,6 +22,14 @@ export function listBrands(ownerId: string): Promise<BrandSummary[]> {
       trialEndsAt: true, paddleSubscriptionId: true, customDomain: true, customDomainLiveAt: true,
     },
   });
+}
+
+/** Shows another of the owner's brands in the app from now on. Ignores one that isn't theirs. */
+export async function openBrand(ownerId: string, id: unknown) {
+  const own = z.uuid().safeParse(id).success
+    ? await db.query.businesses.findFirst({ where: and(eq(businesses.id, id as string), eq(businesses.ownerId, ownerId)), columns: { id: true } })
+    : null;
+  if (own) (await cookies()).set(WORKSPACE_COOKIE, own.id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 400 * 86_400 });
 }
 
 /** The workspace that pays (or holds the plan) for an owner's brands. */

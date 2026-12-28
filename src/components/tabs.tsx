@@ -12,7 +12,8 @@ export function Tabs({
 }) {
   return (
     <div className="mb-6 flex items-end justify-between gap-4 border-b border-line">
-      <nav aria-label={label} className="-mb-px flex gap-6 overflow-x-auto">
+      {/* One row to swipe on a phone. On a computer a long list wraps, so that no tab is out of sight. */}
+      <nav aria-label={label} className="-mb-px flex gap-6 overflow-x-auto md:flex-wrap md:gap-y-2.5">
         {tabs.map((t) => (
           <Link
             key={t.href}

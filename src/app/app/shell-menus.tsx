@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageSquareText,
   Plus,
+  Smartphone,
   Sparkles,
   Store,
   UserPlus,
@@ -133,6 +134,9 @@ export function AccountMenu({
         </Link>
         <Link href="/app/settings/share" role="menuitem" className={menuItemClass}>
           <Code2 size={16} className="text-muted" /> Share &amp; embed
+        </Link>
+        <Link href="/app/settings/phone" role="menuitem" className={menuItemClass}>
+          <Smartphone size={16} className="text-muted" /> Phone app
         </Link>
         <Link href="/#pricing" role="menuitem" className={menuItemClass}>
           <UserPlus size={16} className="text-muted" /> Plans

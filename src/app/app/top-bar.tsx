@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/menu";
 import { applyTheme } from "@/lib/theme";
+import { setBadge } from "./phone/notifications";
 import { markNotificationsRead, restartTour } from "./shell-actions";
 
 export interface NoticeItem {
@@ -57,8 +58,11 @@ function ago(iso: string, now: number) {
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
-/** The bell: newest first; opening it marks everything as seen. Checks for new ones when the tab regains focus. */
-export function NotificationBell({ items, unread }: { items: NoticeItem[]; unread: number }) {
+/**
+ * The bell: newest first; opening it marks everything as seen. Checks for new ones when the tab regains focus.
+ * `elsewhere`: unread ones in the owner's other brands.
+ */
+export function NotificationBell({ items, unread, elsewhere }: { items: NoticeItem[]; unread: number; elsewhere: number }) {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);
   const [, start] = useTransition();
@@ -98,6 +102,7 @@ export function NotificationBell({ items, unread }: { items: NoticeItem[]; unrea
       setNow(Date.now());
       if (unread > 0 && !seen) {
         setSeen(true);
+        setBadge(elsewhere);
         start(async () => {
           await markNotificationsRead();
         });

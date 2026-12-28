@@ -1,6 +1,5 @@
 "use server";
-import { and, eq } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
@@ -9,24 +8,16 @@ import { setupBusinessDefaults } from "@/db/defaults";
 import { isValidBusinessSlug, slugify } from "@/lib/slug";
 import { dateKeyInZone } from "@/lib/time";
 import { recordEventSafe } from "@/server/activity";
-import { requireBusiness, requireUser, WORKSPACE_COOKIE } from "@/server/auth";
-import { brandRoom, listBrands } from "@/server/brands";
+import { requireBusiness, requireUser } from "@/server/auth";
+import { brandRoom, listBrands, openBrand } from "@/server/brands";
 import { screenIdentity } from "@/server/workspace-safety";
 
 export type BrandState = { error?: string; fields?: Record<string, string> } | undefined;
 
-async function pick(id: string) {
-  (await cookies()).set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 400 * 86_400 });
-}
-
 /** Opens another of the owner's brands in the app. */
 export async function switchBrand(fd: FormData) {
   const user = await requireUser();
-  const id = String(fd.get("id") ?? "");
-  const own = z.uuid().safeParse(id).success
-    ? await db.query.businesses.findFirst({ where: and(eq(businesses.id, id), eq(businesses.ownerId, user.id)), columns: { id: true } })
-    : null;
-  if (own) await pick(own.id);
+  await openBrand(user.id, fd.get("id"));
   redirect("/app");
 }
 
@@ -85,6 +76,6 @@ export async function createBrand(_: BrandState, fd: FormData): Promise<BrandSta
     result: "ok",
     metadata: { main: created.brandOf },
   });
-  await pick(created.id);
+  await openBrand(user.id, created.id);
   redirect("/app/services/new?welcome=1");
 }

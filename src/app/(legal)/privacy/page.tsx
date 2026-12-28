@@ -52,8 +52,13 @@ export default function PrivacyPage() {
           If you <strong>connect a calendar or Zoom</strong> in Integrations (each is optional and separate from
           signing in): the account&rsquo;s email and access tokens, stored encrypted. With Google Calendar or Outlook
           we read the start and end of events to find when you are busy (not their titles or details), and add,
-          change or remove events for bookings made in CalBuz. With Zoom we create a meeting for each booking of a
-          Zoom service.
+          change or remove events for bookings made in CalBuz. With Zoom we create a meeting for each booking, or
+          class, of a Zoom service.
+        </li>
+        <li>
+          If you <strong>turn on notifications</strong> on a phone or computer: the address its browser gives us for sending them there, the
+          keys to encrypt them with, and the kind of device (for example &ldquo;iPhone&rdquo;). We delete these when you turn notifications
+          off or log out on that device.
         </li>
         <li>
           If you <strong>add ways to get paid</strong>: the payment links, wallet numbers or bank details you choose
@@ -93,6 +98,10 @@ export default function PrivacyPage() {
         </li>
         <li>
           <code>theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.
+        </li>
+        <li>
+          If an owner installs the app or turns on notifications: a small script that shows notifications, a page to show without a
+          connection, and a note of whose notifications the device shows. No bookings or client details are kept on the device.
         </li>
         <li>
           <code>_clck</code>, <code>_clsk</code> and related cookies from Microsoft Clarity, which we use to see how
@@ -217,6 +226,11 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Microsoft</strong>, which runs Clarity, our website analytics tool, as described above.
+        </li>
+        <li>
+          <strong>Apple, Google, Mozilla or Microsoft</strong>, only when an owner turns on notifications: the company behind their browser
+          delivers them. They say what happened, for example a client&rsquo;s name, the service and the time, and are encrypted so that only
+          the owner&rsquo;s device can read them.
         </li>
         <li>
           <strong>Anthropic</strong>, which runs the AI behind the booking page assistant and Write with AI, only when someone uses them, as

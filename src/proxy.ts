@@ -149,7 +149,7 @@ export const config = {
     },
     {
       // CalBuz's own files, which a booking domain must not serve (the rule above skips paths with a dot).
-      source: "/(robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest|icon\\.svg|apple-icon\\.png|opengraph-image\\.png|twitter-image\\.png)",
+      source: "/(robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest|sw\\.js|offline\\.html|icon\\.svg|apple-icon\\.png|opengraph-image\\.png|twitter-image\\.png)",
       missing: [
         { type: "host", value: "(localhost|127\\.0\\.0\\.1|calbuz\\.com|www\\.calbuz\\.com|.*\\.vercel\\.app)" },
       ],

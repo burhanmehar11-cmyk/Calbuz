@@ -5,6 +5,7 @@ const LABELS: Record<string, string> = {
   "workspace.suspended": "Workspace suspended",
   "workspace.restored": "Workspace restored",
   "ai.failed": "AI requests failing",
+  "push.failed": "Phone notifications failing",
   "security.identity_flagged": "Suspicious account or booking details",
   "security.alert_failed": "Security alert email failed",
   "security.suspension_notice": "Workspace suspension notice",

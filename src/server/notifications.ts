@@ -1,19 +1,32 @@
 import "server-only";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { after } from "next/server";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, businesses, clients, notifications, services } from "@/db/schema";
 import { formatDate, formatTime } from "@/lib/time";
+import { pushNotice } from "./push";
 
-/** The owner's bell: things clients did that need a look, and CalBuz support replies. Best effort. */
+/** Runs a job once the visitor has their answer, or right away outside a request (a script). */
+async function later(job: () => Promise<void>) {
+  try {
+    after(job);
+  } catch {
+    await job();
+  }
+}
+
+/** The owner's bell: things clients did that need a look, and CalBuz support replies. The ones worth it also reach their phone. Best effort. */
 export async function notify(n: { businessId: string; kind: string; title: string; body?: string | null; href?: string | null }) {
   try {
-    await db.insert(notifications).values({
+    const row = {
       businessId: n.businessId,
       kind: n.kind,
       title: n.title.slice(0, 160),
       body: n.body?.slice(0, 300) ?? null,
       href: n.href ?? null,
-    });
+    };
+    const [saved] = await db.insert(notifications).values(row).returning({ id: notifications.id });
+    await later(() => pushNotice({ ...row, id: saved.id }));
   } catch (err) {
     console.error("[notifications] insert failed", n.kind, err);
   }
@@ -70,14 +83,6 @@ export async function listNotifications(businessId: string, limit = 20) {
     .where(eq(notifications.businessId, businessId))
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
-}
-
-export async function unreadCount(businessId: string): Promise<number> {
-  const [r] = await db
-    .select({ n: count() })
-    .from(notifications)
-    .where(and(eq(notifications.businessId, businessId), isNull(notifications.readAt)));
-  return r?.n ?? 0;
 }
 
 export async function markAllRead(businessId: string) {

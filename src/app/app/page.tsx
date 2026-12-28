@@ -13,26 +13,34 @@ import { addDaysToKey, dateKeyInZone, formatDateKey, isDateKey } from "@/lib/tim
 import { requireBusiness } from "@/server/auth";
 import { bookingPageUrl, bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { agendaBetween, bookingCounts, dayBounds, noShowCounts, pendingApprovals } from "@/server/owner";
+import { sealingConfigured } from "@/server/integrations/seal";
 import { pendingClaimCount } from "@/server/payments/manual";
+import { countDevices } from "@/server/push";
 import { BookingCard } from "./booking-card";
+import { PhoneCard } from "./phone/phone-card";
 
 export const metadata: Metadata = { title: "Today" };
 
-async function GettingStarted({ businessId, hasWhatsapp, totalBookings, paidBookings }: {
+async function GettingStarted({ userId, businessId, hasWhatsapp, totalBookings, paidBookings }: {
+  userId: string;
   businessId: string;
   hasWhatsapp: boolean;
   totalBookings: number;
   paidBookings: number | null;
 }) {
   if (totalBookings >= 10) return null;
-  const [svc] = await db
-    .select({ n: count() })
-    .from(services)
-    .where(and(eq(services.businessId, businessId), eq(services.active, true)));
+  const [[svc], devices] = await Promise.all([
+    db
+      .select({ n: count() })
+      .from(services)
+      .where(and(eq(services.businessId, businessId), eq(services.active, true))),
+    countDevices(userId),
+  ]);
   const steps = [
     { done: (svc?.n ?? 0) > 0, label: "Add your first service", href: "/app/services/new" },
     { done: hasWhatsapp, label: "Add your WhatsApp number", href: "/app/settings" },
     { done: true, label: "Check your hours and holidays", href: "/app/settings/hours" },
+    ...(sealingConfigured() ? [{ done: devices > 0, label: "Get booking alerts on your phone", href: "/app/settings/phone" }] : []),
     { done: totalBookings > 0, label: "Get your first booking", href: null },
     ...(paidBookings === null ? [] : [{ done: paidBookings > 0, label: "Get your first paid booking", href: null }]),
   ];
@@ -73,7 +81,7 @@ async function GettingStarted({ businessId, hasWhatsapp, totalBookings, paidBook
 }
 
 async function Today({ searchParams }: { searchParams: PageProps<"/app">["searchParams"] }) {
-  const { business } = await requireBusiness();
+  const { user, business } = await requireBusiness();
   const sp = await searchParams;
   const now = new Date();
   const todayKey = dateKeyInZone(now, business.timezone);
@@ -162,11 +170,13 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
       ) : null}
 
       <GettingStarted
+        userId={user.id}
         businessId={business.id}
         hasWhatsapp={!!business.whatsappNumber}
         totalBookings={counts.total}
         paidBookings={hasPro(business) ? counts.paid : null}
       />
+      <PhoneCard user={user.id} notifications={sealingConfigured()} />
 
       {claims > 0 ? (
         <Link
