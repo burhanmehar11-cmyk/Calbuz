@@ -328,6 +328,8 @@ const standIn = ({ device, installed }) => {
   await app.pg.evaluate(() => { sessionStorage.clear(); localStorage.setItem("e2e-endpoint", "https://fcm.googleapis.com/fcm/send/e2e-moved"); });
   await app.pg.reload();
   await until(async () => (await rows())[0]?.device === "iPhone");
+  // The page notes the visit when the server's answer is in, a moment after the row changes. Cleared before that, the next load would count as the same visit.
+  await app.pg.waitForFunction(() => sessionStorage.getItem("calbuz-notifications-visit"));
   const kept = await rows();
   check(kept.length === 1 && kept[0].endpoint.endsWith("/e2e-moved"), "a new address replaces the old one on the next visit");
   await app.pg.evaluate(() => { sessionStorage.clear(); localStorage.setItem("e2e-signed-up", localStorage.getItem("e2e-signed-up").replace(/.{8}$/, "AAAAAAAA")); localStorage.removeItem("e2e-endpoint"); });
