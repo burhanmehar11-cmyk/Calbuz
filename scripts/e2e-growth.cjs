@@ -143,8 +143,10 @@ async function run() {
     await o.goto(base + "/app/team");
     await o.locator("select[name=rotation]").selectOption("rotate");
     await button(o, "Save assignment").click();
-    await o.waitForLoadState("networkidle");
-    assert((await sql`select round_robin from businesses where id=${b.id}`)[0].round_robin);
+    for (let i = 0; !(await sql`select round_robin from businesses where id=${b.id}`)[0].round_robin; i++) {
+      assert(i < 30, "Round robin isn't saved");
+      await o.waitForTimeout(100);
+    }
     await c.goto(base + "/" + slug + "/lessons");
     await pickDay(c, 3);
     await c
