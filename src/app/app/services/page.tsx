@@ -13,6 +13,7 @@ import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { Tabs } from "@/components/tabs";
 import { extrasOf } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
+import { priceLabel, taxFor } from "@/lib/tax";
 import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { bookingPageUrl, clientUrl, loadTemplates, messageLink } from "@/server/messages";
@@ -132,7 +133,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
         s.kind === "package" ? `Package · ${s.sessionsCount} sessions` : KIND_LABEL[s.kind] + (s.kind === "group" ? ` (${s.capacity} seats)` : ""),
         LOCATION_LABEL[s.locationKind],
       ].join(" · "),
-      price: s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free",
+      price: priceLabel(s.priceMinor, business.currency, taxFor(business, s)),
       extra:
         [
           s.depositMinor > 0 ? `${formatMoney(s.depositMinor, business.currency)} deposit` : null,

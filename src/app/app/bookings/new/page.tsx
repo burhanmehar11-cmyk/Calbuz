@@ -7,6 +7,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { services, staff } from "@/db/schema";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
+import { taxFor } from "@/lib/tax";
 import { dateKeyInZone, isDateKey, minutesInZone, minutesToInputValue } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { waitlistRequest } from "@/server/waitlist";
@@ -49,7 +50,7 @@ async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/book
   const rounded = Math.min(Math.ceil(nowMin / 15) * 15, 23 * 60 + 45);
   return (
     <WalkInForm
-      services={svc.map((s) => ({ id: s.id, name: s.kind === "package" ? `${s.name} · ${s.sessionsCount} sessions` : s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor, extras: extrasOf(s, business) }))}
+      services={svc.map((s) => ({ id: s.id, name: s.kind === "package" ? `${s.name} · ${s.sessionsCount} sessions` : s.name, durationMinutes: s.durationMinutes, priceMinor: s.priceMinor, tax: taxFor(business, s), extras: extrasOf(s, business) }))}
       currency={business.currency}
       staff={people.map((p) => ({ id: p.id, name: p.name }))}
       waiting={waiting ? { id: waiting.id, name: waiting.name, phone: waiting.phone ?? "", email: waiting.email, serviceId: waiting.serviceId, staffId: waiting.staffId ?? "", extras: theirExtras, wish: `${wishLabel(waiting)}${waiting.timezone === business.timezone ? "" : ` (${waiting.timezone.replace(/_/g, " ")} time)`}` } : null}

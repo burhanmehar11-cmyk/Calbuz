@@ -9,6 +9,7 @@ import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { policyForClients } from "@/lib/booking-policy";
 import { extrasOf } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
+import { priceLabel, rateLabel, taxFor } from "@/lib/tax";
 import { formatPhone } from "@/lib/phone";
 import { addDaysToKey, dateKeyInZone, diffDays, formatMinutes, weekdayOfKey } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "../availability";
@@ -87,13 +88,15 @@ async function publishedFacts(b: Business, services: Service[]) {
       time_zone: b.timezone,
       ...(rating ? { stars_from_clients: `${rating.average.toFixed(1)} out of 5 from ${rating.count} review${rating.count === 1 ? "" : "s"}, which are on this page` } : {}),
       ...(b.giftCards?.selling ? { gift_cards: `For sale on this page, under the services: ${b.giftCards.amounts.map(money).join(", ")}${b.giftCards.other ? " or another amount" : ""}. The code on a card pays for bookings here and at a visit.` } : {}),
+      ...(b.tax ? { tax: `${b.tax.lines.map((l) => `${l.name} (${rateLabel(l.rate)})`).join(" and ")} ${b.tax.included ? "is included in the prices" : "is added to the prices when booking"}` } : {}),
       changes_and_cancellations: policy ? [...policy.lines, policy.text].filter(Boolean) : ["Clients can change or cancel online with the link in their confirmation."],
     },
     services: shown.map((s, i) => ({
       service: s.slug,
       name: s.name,
       minutes: s.durationMinutes,
-      price: s.priceMinor > 0 ? money(s.priceMinor) + (s.kind === "package" ? ` for ${s.sessionsCount} sessions` : "") : "free",
+      price: s.priceMinor > 0 ? priceLabel(s.priceMinor, b.currency, taxFor(b, s)) + (s.kind === "package" ? ` for ${s.sessionsCount} sessions` : "") : "free",
+      ...(b.tax && s.taxFree ? { tax: "none on this service" } : {}),
       ...(s.depositMinor > 0 ? { deposit: money(s.depositMinor) } : {}),
       ...(s.extras.length && s.kind !== "package" ? { extras: extrasOf(s, b).map((x) => ({ name: x.name, price: x.priceMinor ? money(x.priceMinor) : "free", ...(x.minutes ? { adds_minutes: x.minutes } : {}), ...(x.note ? { about: x.note } : {}) })) } : {}),
       ...(s.kind === "group" ? { group_size: s.capacity } : {}),

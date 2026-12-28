@@ -8,13 +8,14 @@ import { Brand, BusinessHeader } from "@/components/business-header";
 import { CopyButton } from "@/components/copy-button";
 import { GiftCardFace } from "@/components/gift-card-face";
 import { PayMethods } from "@/components/pay-methods";
+import { PrintButton } from "@/components/print-button";
 import { giftRef, giftState } from "@/lib/gift-cards";
 import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, formatDay } from "@/lib/time";
 import { clientMetadata } from "@/server/client-metadata";
 import { giftCardByToken, payWords } from "@/server/gift-cards";
 import { listMethods } from "@/server/payments/manual";
-import { PaidForm, PrintButton, UseCardLink } from "./parts";
+import { PaidForm, UseCardLink } from "./parts";
 
 export async function generateMetadata({ params }: PageProps<"/g/[token]">): Promise<Metadata> {
   const data = await giftCardByToken((await params).token);

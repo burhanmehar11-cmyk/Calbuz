@@ -12,6 +12,7 @@ import { RatingLine } from "@/components/reviews";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { allTimeZones } from "@/lib/countries";
 import { formatMoney } from "@/lib/money";
+import { priceLabel, taxFor } from "@/lib/tax";
 import { examplePhone } from "@/lib/phone";
 import { addDaysToKey, dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "@/server/availability";
@@ -76,6 +77,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart && slot.seatsLeft > 0));
   const design = resolveDesign(business.bookingDesign, planTier(business));
   const where = whereLabel(service.locationKind, business.address);
+  const tax = taxFor(business, service);
   const meta: { icon: React.ReactNode; text: React.ReactNode; testid?: string }[] = [
     {
       icon: <Clock size={18} />,
@@ -88,8 +90,8 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
         : perk?.perk === "free"
           ? <span data-testid="member-price">Free for members{service.priceMinor > 0 ? <s className="ml-1.5 font-normal">{formatMoney(service.priceMinor, business.currency)}</s> : null} · {freeLeft} left in {quarterOf(now, business.timezone).label}</span>
           : perk?.perk === "discount"
-            ? <span data-testid="member-price">{formatMoney(perk.totalMinor, business.currency)} member price <s className="ml-1 font-normal">{formatMoney(service.priceMinor, business.currency)}</s></span>
-            : service.priceMinor > 0 ? formatMoney(service.priceMinor, business.currency) : "Free",
+            ? <span data-testid="member-price">{priceLabel(perk.totalMinor, business.currency, tax)} member price <s className="ml-1 font-normal">{formatMoney(service.priceMinor, business.currency)}</s></span>
+            : priceLabel(service.priceMinor, business.currency, tax),
     },
     { icon: where.icon, text: where.text },
   ];
@@ -163,6 +165,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               contactMode={business.contactMode}
               phonePlaceholder={examplePhone(business.country)}
               allowPayAtVisit={business.allowPayAtVisit}
+              tax={tax}
               whatsappUpdates={business.clinicQueueEnabled && service.kind === "one_on_one"}
               service={{
                 slug: service.slug,

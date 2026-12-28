@@ -7,7 +7,7 @@ import { ArrowLeft, ChevronRight, Clock } from "lucide-react";
 import { db } from "@/db";
 import { serviceStaff, staff } from "@/db/schema";
 import { hasPro, hasTeam } from "@/lib/access";
-import { formatMoney } from "@/lib/money";
+import { priceLabel, taxFor } from "@/lib/tax";
 import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { BookingThemeFooter } from "@/components/booking-footer";
@@ -83,7 +83,7 @@ async function MemberPage({ params }: { params: PageProps<"/[slug]/with/[member]
                       <span className="inline-flex items-center gap-1">
                         <Clock size={14} /> {s.durationMinutes} min
                       </span>
-                      <span className="font-semibold text-ink">{s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free"}</span>
+                      <span className="font-semibold text-ink">{priceLabel(s.priceMinor, business.currency, taxFor(business, s))}</span>
                     </span>
                   </span>
                   <ChevronRight className="shrink-0 text-muted" size={20} />

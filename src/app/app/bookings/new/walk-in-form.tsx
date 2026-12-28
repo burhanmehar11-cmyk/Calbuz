@@ -6,9 +6,10 @@ import { ExtrasPicker } from "@/components/extras-picker";
 import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
-import type { ServiceExtra } from "@/db/schema";
+import type { ServiceExtra, TaxSettings } from "@/db/schema";
 import { extrasMinutes, extrasParam, extrasPrice, pickExtras, type Chosen } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
+import { taxNames, taxOnTop, withTax } from "@/lib/tax";
 import { lengthLabel } from "@/lib/time";
 
 export function WalkInForm({
@@ -21,7 +22,7 @@ export function WalkInForm({
   whatsappUpdates = false,
   waiting = null,
 }: {
-  services: { id: string; name: string; durationMinutes: number; priceMinor: number; extras: ServiceExtra[] }[];
+  services: { id: string; name: string; durationMinutes: number; priceMinor: number; tax: TaxSettings | null; extras: ServiceExtra[] }[];
   currency: string;
   staff: { id: string; name: string }[];
   defaultDate: string;
@@ -37,7 +38,7 @@ export function WalkInForm({
   const [chosen, setChosen] = useState<Chosen>(waiting?.extras ?? {});
   const service = services.find((s) => s.id === serviceId) ?? services[0];
   const extras = pickExtras(service.extras, extrasParam(chosen)) ?? [];
-  const total = service.priceMinor + extrasPrice(extras);
+  const { total, tax } = withTax(service.priceMinor + extrasPrice(extras), service.tax);
   return (
     <form action={action} onSubmit={keepFields(action)} className="card space-y-4 p-5">
       <FormError message={state?.error} />
@@ -92,7 +93,7 @@ export function WalkInForm({
           <p className="label">Extras <span className="font-normal text-muted">(optional)</span></p>
           <ExtrasPicker key={service.id} extras={service.extras} chosen={chosen} currency={currency} onChange={setChosen} />
           <input type="hidden" name="extras" value={extrasParam(chosen)} />
-          {extras.length ? <p className="mt-2 text-sm font-semibold" role="status">{[total ? `Total ${formatMoney(total, currency)}` : null, lengthLabel(service.durationMinutes + extrasMinutes(extras))].filter(Boolean).join(" · ")}</p> : null}
+          {extras.length ? <p className="mt-2 text-sm font-semibold" role="status">{[total ? `Total ${formatMoney(total, currency)}${taxOnTop(tax) ? ` with ${taxNames(tax!)}` : ""}` : null, lengthLabel(service.durationMinutes + extrasMinutes(extras))].filter(Boolean).join(" · ")}</p> : null}
         </div>
       ) : null}
       {staff.length > 0 ? (

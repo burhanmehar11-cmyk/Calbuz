@@ -26,6 +26,7 @@ import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
+import { taxOnTop, taxText } from "@/lib/tax";
 import { ASK_AGAIN_DAYS, canReview, REVIEWED_DAYS, reviewSettings, starText } from "@/lib/reviews";
 import { siteUrl } from "@/lib/seo";
 import { formatDate, formatTime, lengthLabel } from "@/lib/time";
@@ -365,7 +366,10 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   const deposit = isDeposit(booking, service);
   const label = deposit ? "Deposit due" : "To pay";
   const total = bookingTotal(booking, service);
-  if (booking.giftMinor || (booking.extras?.length && deposit && booking.paymentStatus !== "none")) rows.push(["Total", formatMoney(total, business.currency)]);
+  if (booking.giftMinor || taxOnTop(booking.tax) || (booking.extras?.length && deposit && booking.paymentStatus !== "none")) {
+    const tax = taxText(booking.tax, business.currency);
+    rows.push(["Total", `${formatMoney(total, business.currency)}${tax ? `, including ${tax}` : ""}`]);
+  }
   if (booking.giftMinor) {
     rows.push(["Paid by gift card", formatMoney(booking.giftMinor, business.currency)]);
     // Nothing else says so: on Free there's no payment status, and here a deposit is paid already.

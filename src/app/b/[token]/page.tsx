@@ -10,7 +10,9 @@ import { Brand, BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { bookingTotal, isDeposit as depositOf } from "@/lib/booking-price";
 import { extraName, extrasPrice } from "@/lib/extras";
+import { clientMayInvoice, clientMayRedo, invoiceable } from "@/lib/invoices";
 import { formatMoney } from "@/lib/money";
+import { taxOnTop, taxText } from "@/lib/tax";
 import { formatDate, formatTime, formatLongDate, lengthLabel, zoneLabel } from "@/lib/time";
 import { BookingPage } from "@/app/[slug]/[service]/booking-page";
 import { resolveBookingTarget } from "@/server/public";
@@ -25,6 +27,7 @@ import { PayMethods } from "@/components/pay-methods";
 import { ClaimForm } from "./pay-direct";
 import { bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { CancelButton } from "./cancel-button";
+import { InvoiceCard, type InvoiceWay } from "./invoice";
 import { LiveQueue } from "./live-queue";
 import { ReviewCard } from "./review";
 import { WhatsappUpdates } from "./whatsapp-updates";
@@ -35,6 +38,7 @@ import { hasPro } from "@/lib/access";
 import { redirectTarget } from "@/lib/after-booking";
 import { canReview, publicName, reviewSettings } from "@/lib/reviews";
 import { givesBack, returnedByCancelling } from "@/server/gift-money";
+import { invoiceUrl, liveInvoice } from "@/server/invoices";
 import { reviewOf } from "@/server/reviews";
 import { AfterBookingRedirect } from "@/components/after-booking-redirect";
 import { liveDomain } from "@/lib/white-label";
@@ -97,6 +101,12 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const total = bookingTotal(booking, service);
   const money = (minor: number) => formatMoney(minor, business.currency);
   const back = cancelled ? await returnedByCancelling(booking, business.timezone) : null;
+  const invoice = await liveInvoice(booking.id);
+  const invoiceWay: InvoiceWay | null =
+    cancelled || !business.invoicing?.clients ? null
+    : invoice ? (clientMayRedo(business.invoicing, invoice, new Date()) ? "redo" : null)
+    : clientMayInvoice(business.invoicing, booking, total, new Date()) ? "now"
+    : !past && invoiceable(booking, total) ? "later" : null;
   /** Still to pay once the deposit is there, or on Free, where only gift cards count as paid. */
   const later = booking.totalMinor !== null && !booking.packageRootId && (booking.paymentStatus === "deposit_paid" || (booking.paymentStatus === "none" && booking.giftMinor > 0)) ? total - booking.amountPaidMinor : 0;
   const payment = cancelled && ["due", "pay_at_visit", "none"].includes(booking.paymentStatus) ? null
@@ -258,10 +268,13 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             <dt className="text-muted">Booking</dt>
             <dd className="text-right font-semibold">#{booking.code}</dd>
           </div>
-          {booking.totalMinor !== null && (booking.giftMinor > 0 || (booking.paymentStatus !== "none" && (isDeposit || extrasPrice(extras) > 0))) ? (
+          {booking.totalMinor !== null && (booking.giftMinor > 0 || taxOnTop(booking.tax) || (booking.paymentStatus !== "none" && (isDeposit || extrasPrice(extras) > 0))) ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">Total</dt>
-              <dd className="text-right font-semibold" data-testid="booking-total">{money(total)}</dd>
+              <dd className="text-right font-semibold" data-testid="booking-total">
+                {money(total)}
+                {booking.taxMinor > 0 ? <span className="block text-sm font-normal text-muted" data-testid="booking-tax">including {taxText(booking.tax, business.currency)}</span> : null}
+              </dd>
             </div>
           ) : null}
           {booking.giftMinor > 0 ? (
@@ -352,6 +365,15 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
             <ClaimForm token={booking.manageToken} methods={direct.methods.map((m) => ({ id: m.id, label: m.label }))} business={business.name} />
           )}
         </section>
+      ) : null}
+
+      {invoice || invoiceWay ? (
+        <InvoiceCard
+          token={booking.manageToken}
+          invoice={invoice ? { label: invoice.label, url: invoiceUrl(business, invoice) } : null}
+          way={invoiceWay}
+          buyer={invoice?.buyer ?? booking.billTo ?? { name: client.name, details: "" }}
+        />
       ) : null}
 
       {showWhatsapp ? <WhatsappUpdates token={booking.manageToken} on={whatsappOn} /> : null}

@@ -12,19 +12,21 @@ function compact(value: string) {
 const lure = /shareddoc|documents?hared|share(?:d)?(?:a|an)?(?:file|document)|view(?:the|your)?document|verify(?:your|my|the)?(?:account|identity|email)|accountverification|confirmyouraccount|password(?:expiry|expired|reset)|sign(?:this|the|your)?document|securelogin|actionrequired/;
 const brand = /adobe|microsoft|docusign|paypal|dropbox|onedrive|sharepoint|googledrive|googledocs|googleworkspace|intuit(?!i)|quickbooks|wetransfer|signnow/;
 
-export type SafetyField = "signup" | "workspace" | "service" | "staff" | "routing" | "description" | "headline" | "domain";
+/** "invoice": what a business writes on its invoices, where that word, and PayPal as a way to pay, mean nothing bad. */
+export type SafetyField = "signup" | "workspace" | "service" | "staff" | "routing" | "description" | "headline" | "domain" | "invoice";
 
 export function assessIdentity(field: SafetyField, values: string[]) {
   let review = null;
   for (const value of values) {
-    const key = compact(value);
+    const onInvoice = field === "invoice";
+    const key = onInvoice ? compact(value).replaceAll("paypal", "") : compact(value);
     const impersonation = brand.test(key) || /office365/i.test(value.normalize("NFKC").replace(/[^a-z0-9]/gi, ""));
-    const invoice = key.includes("invoice");
-    const deceptive = lure.test(key) || /(?:unpaid|new|pending|view|download|overdue)invoice|invoice(?:due|attached)/.test(key);
+    const invoice = !onInvoice && key.includes("invoice");
+    const deceptive = lure.test(key) || !onInvoice && /(?:unpaid|new|pending|view|download|overdue)invoice|invoice(?:due|attached)/.test(key);
     if (!deceptive && !invoice && !impersonation) continue;
     // A service may teach branded software. Evaluate each imported service
     // separately so two unrelated names cannot combine to trigger a block.
-    const block = field !== "signup" && (deceptive || (invoice && impersonation) || (field !== "service" && field !== "description"));
+    const block = field !== "signup" && (deceptive || (invoice && impersonation) || (field !== "service" && field !== "description" && !onInvoice));
     const reason = deceptive ? "document_or_account_prompt" : impersonation ? "third_party_brand" : "invoice";
     if (block || deceptive) return { block, reason };
     review ??= { block, reason };

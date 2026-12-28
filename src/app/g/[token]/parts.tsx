@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { CalendarDays, Printer } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
 import { SubmitButton } from "@/components/submit-button";
@@ -30,13 +30,5 @@ export function UseCardLink({ slug, code }: { slug: string; code: string }) {
     <a href={`/${slug}`} className="btn-primary" onClick={() => rememberGift(slug, code)}>
       <CalendarDays size={18} aria-hidden /> Book a visit
     </a>
-  );
-}
-
-export function PrintButton() {
-  return (
-    <button type="button" className="btn-secondary" onClick={() => window.print()}>
-      <Printer size={18} aria-hidden /> Print
-    </button>
   );
 }

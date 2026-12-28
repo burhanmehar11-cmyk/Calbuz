@@ -28,6 +28,8 @@ import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/l
 import { extrasMinutes, extrasOf, extrasPrice, pickExtras } from "@/lib/extras";
 import { cleanGiftCode } from "@/lib/gift-cards";
 import { MAX_MONEY } from "@/lib/money";
+import { bookingTotal } from "@/lib/booking-price";
+import { taxFor, withTax } from "@/lib/tax";
 import { hasClass, pickResourceForSlot, roomFree } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
@@ -80,14 +82,22 @@ function fixedMeet(service: Service) {
   return fixedMeeting(service.locationKind, service.locationDetail) ?? {};
 }
 
+/** What a booking at this price comes to with today's tax, as it's saved with it. */
+function priced(business: Business, service: Service, price: number) {
+  const { total: totalMinor, taxMinor, tax } = withTax(price, taxFor(business, service));
+  if (totalMinor > MAX_MONEY) throw new BookingError("invalid", "This is too much for one booking. Please choose less.");
+  return { totalMinor, taxMinor, tax };
+}
+
 /** What a booking costs in all, how much of it the client owes now and in what state, before any payment. */
-export function initialPayment(business: Business, totalMinor: number, depositMinor: number) {
-  if (!hasPro(business) || totalMinor === 0) return { totalMinor, paymentStatus: "none" as const, amountDueMinor: 0 };
-  if (depositMinor > 0) return { totalMinor, paymentStatus: "due" as const, amountDueMinor: depositMinor };
+export function initialPayment(business: Business, service: Service, price: number, depositMinor: number) {
+  const money = priced(business, service, price);
+  if (!hasPro(business) || money.totalMinor === 0) return { ...money, paymentStatus: "none" as const, amountDueMinor: 0 };
+  if (depositMinor > 0) return { ...money, paymentStatus: "due" as const, amountDueMinor: depositMinor };
   return {
-    totalMinor,
+    ...money,
     paymentStatus: business.allowPayAtVisit ? ("pay_at_visit" as const) : ("due" as const),
-    amountDueMinor: totalMinor,
+    amountDueMinor: money.totalMinor,
   };
 }
 
@@ -236,7 +246,6 @@ export async function createOnlineBooking(args: {
     if (perk?.perk) total = perk.totalMinor;
     // Codes and perks take money off the service. Extras are always charged.
     const cost = (total ?? service.priceMinor) + extrasPrice(extras);
-    if (cost > MAX_MONEY) throw new BookingError("invalid", "This is too much for one booking. Please choose less.");
     const now = new Date();
     const clientId = root?.clientId ?? (await upsertClient(tx, business.id, args.client)).id;
     const visits: Booking[] = [];
@@ -292,7 +301,7 @@ export async function createOnlineBooking(args: {
           memberId: args.member?.id ?? null,
           memberPerk: perk?.perk ?? null,
           // A session from a package is paid for already; a member's free visit asks for no deposit.
-          ...initialPayment(business, root ? 0 : cost, root || perk?.perk === "free" ? 0 : service.depositMinor),
+          ...initialPayment(business, service, root ? 0 : cost, root || perk?.perk === "free" ? 0 : service.depositMinor),
         })
         .returning();
       if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), booking.staffId);
@@ -307,7 +316,7 @@ export async function createOnlineBooking(args: {
     if (!args.gift || root) return visits;
     const card = await cardToSpend(tx, business, cleanGiftCode(args.gift.code), { lock: true, now });
     if ("error" in card) throw new BookingError("invalid", card.error);
-    const paid = await payWithCard(tx, card, visits.map((booking) => ({ booking, total: cost })));
+    const paid = await payWithCard(tx, card, visits.map((booking) => ({ booking, total: bookingTotal(booking, service) })));
     if (paid.used < args.gift.credit) throw new BookingError("invalid", "There’s less on this gift card than a moment ago. Please check it again.");
     return paid.bookings;
   });
@@ -346,8 +355,7 @@ export async function createFrontDeskBooking(args: {
   if (!hasTeam(business)) throw new BookingError("invalid", "Front desk bookings require Team.");
   const extras = pickExtras(extrasOf(service, business), args.extras);
   if (!extras) throw new BookingError("invalid", "One of the extras isn’t offered any more. Please choose again.");
-  const totalMinor = service.priceMinor + extrasPrice(extras);
-  if (totalMinor > MAX_MONEY) throw new BookingError("invalid", "This is too much for one booking. Please choose less.");
+  const money = priced(business, service, service.priceMinor + extrasPrice(extras));
   const end = new Date(start.getTime() + (service.durationMinutes + extrasMinutes(extras)) * 60_000);
   const created = await db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
@@ -421,9 +429,9 @@ export async function createFrontDeskBooking(args: {
         notes: args.notes || null,
         whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
         extras: extras.length ? extras : null,
-        totalMinor,
-        paymentStatus: totalMinor === 0 ? "none" : "pay_at_visit",
-        amountDueMinor: totalMinor,
+        ...money,
+        paymentStatus: money.totalMinor === 0 ? "none" : "pay_at_visit",
+        amountDueMinor: money.totalMinor,
       })
       .returning();
     if (sameDay.collective) await saveCoHosts(tx, booking.id, sameDay.resources.map((r) => r.id), booking.staffId);
@@ -649,7 +657,7 @@ export async function bookPollTime(args: {
           endAt: new Date(start.getTime() + service.durationMinutes * 60_000),
           status: "confirmed",
           source: "poll",
-          ...initialPayment(business, service.priceMinor, service.depositMinor),
+          ...initialPayment(business, service, service.priceMinor, service.depositMinor),
         })
         .returning();
       if (input.collective) await saveCoHosts(tx, booking.id, input.resources.map((r) => r.id), staffId);

@@ -337,6 +337,7 @@ const CLARITY = CLARITY_JS
   const copyToken = secret("a link to stop copies", token());
   const giftToken = secret("a gift card's link", token());
   const giftCode = secret("a gift card's code", "PRVT-GFTC-ARDS");
+  const invoiceToken = secret("an invoice's link", token());
   await story(async () => {
     await sql`insert into single_use_links (business_id, service_id, token, label) values (${pro.id}, ${pro.service}, ${once}, 'For Eve')`;
     await sql`insert into members (business_id, email, name, link_token) values (${pro.id}, ${secret("an email", `fay.${stamp}@example.com`)}, ${secret("a name", "Fay Orme")}, ${memberToken})`;
@@ -347,6 +348,9 @@ const CLARITY = CLARITY_JS
     await sql`insert into booking_copies (business_id, email, token) values (${pro.id}, ${`ivy.${stamp}@example.com`}, ${copyToken})`;
     await sql`insert into gift_cards (business_id, number, code, token, status, currency, amount_minor, balance_minor, activated_at)
               values (${pro.id}, 1001, ${giftCode}, ${giftToken}, 'active', (select currency from businesses where id = ${pro.id}), 100000, 100000, now())`;
+    await sql`insert into invoices (business_id, label, token, currency, seller, buyer, lines, total_minor, issued_on, visit_on)
+              values (${pro.id}, 'INV-1001', ${invoiceToken}, 'GBP', ${sql.json({ name: "Private Studio", details: "", taxNumber: null, taxTitle: false })},
+                      ${sql.json({ name: secret("a name", "Eve Lind Ltd"), details: "" })}, ${sql.json([{ text: "Intro call", note: null, quantity: 1, amountMinor: 2500 }])}, 2500, current_date, current_date)`;
     const eve = await visitor();
     const p = eve.page;
     await p.goto(`${BASE}/s/${once}`);
@@ -367,11 +371,13 @@ const CLARITY = CLARITY_JS
     check(await seen(p.getByTestId("copy-details")), "a colleague's page opens");
     await p.goto(`${BASE}/g/${giftToken}`);
     check(await seen(p.getByTestId("gift-code")), "a gift card opens");
+    await p.goto(`${BASE}/i/${invoiceToken}`);
+    check(await seen(p.getByTestId("invoice")), "an invoice opens");
     await settle();
-    check(!eve.hits.length, `one-time links, members' pages, polls, the waiting list, copies and gift cards load no tag${eve.hits.length ? ` (${[...new Set(eve.hits.map((h) => h.host))].join(", ")})` : ""}`);
+    check(!eve.hits.length, `one-time links, members' pages, polls, the waiting list, copies, gift cards and invoices load no tag${eve.hits.length ? ` (${[...new Set(eve.hits.map((h) => h.host))].join(", ")})` : ""}`);
     await eve.close();
   });
-  const PRIVATE = { "a booking": `/b/${adaToken}`, "a one-time link": `/s/${once}`, "a poll": `/p/${pollToken}`, "the waiting list": `/w/${waitToken}`, "a colleague's page": `/c/${copyToken}`, "a gift card": `/g/${giftToken}`, "a member's page": `/${pro.slug}/m/${memberToken}`, "a member's booking form": `/${pro.slug}/intro?m=${memberToken}`, "an unsubscribe link": "/unsubscribe/none" };
+  const PRIVATE = { "a booking": `/b/${adaToken}`, "a one-time link": `/s/${once}`, "a poll": `/p/${pollToken}`, "the waiting list": `/w/${waitToken}`, "a colleague's page": `/c/${copyToken}`, "a gift card": `/g/${giftToken}`, "an invoice": `/i/${invoiceToken}`, "a member's page": `/${pro.slug}/m/${memberToken}`, "a member's booking form": `/${pro.slug}/intro?m=${memberToken}`, "an unsubscribe link": "/unsubscribe/none" };
   const telling = [];
   for (const [what, path] of Object.entries(PRIVATE)) if ((await fetch(BASE + path)).headers.get("referrer-policy") !== "strict-origin") telling.push(what);
   check(!telling.length, `private pages tell the next page only which site it was${telling.length ? `: not ${telling.join(", ")}` : ""}`);

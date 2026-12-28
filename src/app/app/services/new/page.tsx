@@ -28,7 +28,7 @@ async function NewService({ searchParams }: { searchParams: PageProps<"/app/serv
           </p>
         </div>
       ) : null}
-      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} rooms={rooms} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />
+      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} rooms={rooms} currency={business.currency} tax={business.tax} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />
     </>
   );
 }

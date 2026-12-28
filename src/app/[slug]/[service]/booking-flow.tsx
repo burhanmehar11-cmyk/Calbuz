@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BellRing, CalendarDays, CirclePlus, Clock, Gift, Globe, UserPlus, Users } from "lucide-react";
-import type { BookingQuestion, ContactMode, ServiceExtra } from "@/db/schema";
+import type { BookingQuestion, ContactMode, ServiceExtra, TaxSettings } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { weeklyStarts } from "@/lib/booking-options";
 import { extraName, extrasMinutes, extrasParam, extrasPrice, extrasText, pickExtras, type Chosen } from "@/lib/extras";
 import { giftSplit } from "@/lib/gift-cards";
 import { forgetGift, rememberedGift } from "@/lib/gift-memory";
 import { formatMoney } from "@/lib/money";
+import { rateLabel, taxNames, taxOnTop, taxText, withTax } from "@/lib/tax";
 import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, lengthLabel, zoneLabel } from "@/lib/time";
 import { openPage, thenOpenPage, trackBooking } from "@/components/booking-tags";
 import { ExtrasPicker } from "@/components/extras-picker";
@@ -50,6 +51,8 @@ interface Props {
   contactMode: ContactMode;
   phonePlaceholder: string;
   allowPayAtVisit: boolean;
+  /** The tax on this service, in its price or on top of it. */
+  tax?: TaxSettings | null;
   /** Clinic queue: offer the (unticked) WhatsApp updates opt-in. */
   whatsappUpdates?: boolean;
   service: FlowService;
@@ -323,8 +326,9 @@ export function BookingFlow(props: Props) {
 
   const memberPrice = props.member?.price ?? null;
   const servicePrice = memberPrice ?? discount ?? service.priceMinor;
-  /** One visit, with its extras. Codes and member prices are for the service alone. */
-  const visitPrice = servicePrice + extrasPrice(extras);
+  /** One visit, with its extras and the tax. Codes and member prices are for the service alone. */
+  const { total: visitPrice, tax } = withTax(servicePrice + extrasPrice(extras), props.tax ?? null);
+  const taxAdded = taxOnTop(tax);
   const dueNow = service.depositMinor > 0 && memberPrice !== 0 ? service.depositMinor : 0;
   const giftCard = giftCode && giftFound?.code === giftCode ? giftFound : undefined;
   const gift = giftSplit(giftCard?.balance ?? 0, visitPrice, dueNow, visits);
@@ -611,19 +615,24 @@ export function BookingFlow(props: Props) {
           )) : null}
           {service.priceMinor > 0 || visitPrice > 0 ? (
             <div className="rounded-[12px] border border-line bg-surface p-4 text-[15px]">
-              {extras.length ? (
+              {extras.length || taxAdded ? (
                 <ul className="mb-3 space-y-1 border-b border-line pb-3 text-muted" data-testid="price-lines">
-                  {[{ id: "", name: service.name, amount: servicePrice }, ...extras.map((x) => ({ id: x.id, name: extraName(x), amount: x.priceMinor * x.quantity }))].map((l) => (
-                    <li key={l.id} className="flex justify-between gap-4"><span className="min-w-0">{l.name}</span><span className="tabular-nums">{l.amount ? formatMoney(l.amount, currency) : "Free"}</span></li>
+                  {[
+                    { id: "", name: service.name, amount: servicePrice },
+                    ...extras.map((x) => ({ id: x.id, name: extraName(x), amount: x.priceMinor * x.quantity })),
+                    ...(taxAdded ? tax!.lines.map((l) => ({ id: `tax ${l.name}`, name: `${l.name} (${rateLabel(l.rate)})`, amount: l.minor })) : []),
+                  ].map((l) => (
+                    <li key={l.id} className="flex justify-between gap-4"><span className="min-w-0">{l.name}</span><span className="tabular-nums">{l.amount ? formatMoney(l.amount, currency) : l.id.startsWith("tax ") ? formatMoney(0, currency) : "Free"}</span></li>
                   ))}
                 </ul>
               ) : null}
               <div className="flex justify-between">
-                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : extras.length ? "Total" : "Price"}</span>
+                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : extras.length || taxAdded ? "Total" : "Price"}</span>
                 <span className="font-semibold" data-testid="price-total">
                   {visitPrice === 0 ? (memberPrice === 0 ? "Free for members" : "Free") : formatMoney(visitPrice * visits, currency)}
                 </span>
               </div>
+              {tax?.included && tax.lines.some((l) => l.minor > 0) ? <p className="mt-0.5 text-right text-sm text-muted" data-testid="price-tax">Includes {taxText(tax, currency, visits)}</p> : null}
               {gift.credit > 0 ? (
                 <>
                   <div className="mt-1 flex justify-between text-success"><span>Gift card</span><span className="tabular-nums" data-testid="price-gift">−{formatMoney(gift.credit, currency)}</span></div>
@@ -692,7 +701,7 @@ export function BookingFlow(props: Props) {
           <ExtrasPicker extras={offered} chosen={chosen} currency={currency} onChange={changeExtras} />
           {extras.length ? (
             <p className="mt-2 text-sm font-semibold" role="status" data-testid="extras-total">
-              {[visitPrice ? `Total ${formatMoney(visitPrice, currency)}` : null, lengthLabel(minutes)].filter(Boolean).join(" · ")}
+              {[visitPrice ? `Total ${formatMoney(visitPrice, currency)}${taxAdded ? ` with ${taxNames(tax!)}` : ""}` : null, lengthLabel(minutes)].filter(Boolean).join(" · ")}
             </p>
           ) : null}
         </div>

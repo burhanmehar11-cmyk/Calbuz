@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, ilike, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { bookings, clients, services, staff, type Business } from "@/db/schema";
+import { bookings, clients, services, staff, type BillTo, type Business } from "@/db/schema";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 
 export function dayBounds(business: Business, dateKey: string) {
@@ -46,6 +46,15 @@ const agendaColumns = {
   reviewed: sql<boolean>`exists (select 1 from reviews r where r.booking_id = ${bookings.id})`,
   /** People have gift cards here that can still pay for something. */
   giftCards: sql<boolean>`exists (select 1 from gift_cards g where g.business_id = ${bookings.businessId} and g.status = 'active' and g.balance_minor > 0)`,
+  invoice: sql<{ label: string } | null>`(select json_build_object('label', i.label) from invoices i where i.booking_id = ${bookings.id} and i.voided_at is null)`,
+  /**
+   * Who this client's last invoice was for, to start the next one with. For the owner's eyes only: anyone can type
+   * someone else's phone number when they book.
+   */
+  lastBillTo: sql<BillTo | null>`(
+    select i.buyer from invoices i join bookings b2 on b2.id = i.booking_id
+    where b2.client_id = ${bookings.clientId} order by i.created_at desc limit 1
+  )`,
 };
 
 /** Bookings with client, service and staff, between two instants. */

@@ -8,9 +8,10 @@ import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
 import { NeedPills } from "@/components/need-pills";
 import { SubmitButton } from "@/components/submit-button";
-import type { BookingQuestion, Business, ServiceExtra } from "@/db/schema";
+import type { BookingQuestion, Business, ServiceExtra, TaxSettings } from "@/db/schema";
 import { extraInputs } from "@/lib/extras";
 import { currencySymbol } from "@/lib/money";
+import { taxLabel, taxNames } from "@/lib/tax";
 import { ExtrasEditor } from "./extras-editor";
 import { QuestionsEditor } from "./questions-editor";
 import { WriteWithAi } from "./write-with-ai";
@@ -30,6 +31,7 @@ export interface ServiceFormValues {
   memberFreePerQuarter: string;
   durationMinutes: number;
   price: string;
+  taxFree: boolean;
   deposit: string;
   capacity: number;
   bufferBeforeMinutes: number;
@@ -74,6 +76,7 @@ export function ServiceForm({
   staff,
   rooms,
   currency,
+  tax,
   clinicQueue = false,
   ai = false,
 }: {
@@ -82,6 +85,8 @@ export function ServiceForm({
   staff: { id: string; name: string }[];
   rooms: { id: string; name: string; quantity: number }[];
   currency: string;
+  /** The tax the business charges, if it has set one up. */
+  tax: TaxSettings | null;
   /** The clinic queue is on: offer the WhatsApp follow-up interval. */
   clinicQueue?: boolean;
   /** The AI features are set up: offer "Write with AI" (Pro). */
@@ -197,6 +202,15 @@ export function ServiceForm({
             <p className="hint">Clients are asked to pay it after booking.</p>
           </div> : <Link href={upgradeUrl()} className="self-center text-sm font-semibold text-brand">Unlock packages, deposits, weekly visits, discount codes and Zoom with Pro →</Link>}
         </div>
+        {tax ? (
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 accent-brand" name="taxFree" defaultChecked={initial.taxFree} />
+            <span>
+              <strong>No {taxNames(tax)} on this service</strong>
+              <span className="block text-sm text-muted">Otherwise {tax.lines.map(taxLabel).join(" and ")} {tax.lines.length > 1 ? "are" : "is"} {tax.included ? "in the price already." : "added to the price when someone books."}</span>
+            </span>
+          </label>
+        ) : null}
         {kind === "package" && (
           <p className="rounded-xl bg-tint p-4 text-sm">Clients book the first session and pay once for the whole package. After you confirm payment, they can schedule the remaining sessions from their private booking link.</p>
         )}

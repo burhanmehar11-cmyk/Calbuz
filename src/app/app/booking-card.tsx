@@ -1,14 +1,16 @@
 import { hasPro } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
-import { Banknote, Check, Clock, Gift, ImageIcon, MessageCircle, Phone, ReceiptText, Star, UserX, X, Video } from "lucide-react";
+import { Banknote, Check, Clock, FileText, Gift, ImageIcon, MessageCircle, Phone, ReceiptText, Star, UserX, X, Video } from "lucide-react";
 import type { Business, Language } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
+import { invoiceable } from "@/lib/invoices";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { canReview } from "@/lib/reviews";
+import { taxFor, taxNames } from "@/lib/tax";
 import { formatDate, formatTime } from "@/lib/time";
 import type { AgendaItem } from "@/server/owner";
 import { bookingVars, messageLink, type SavedTemplates } from "@/server/messages";
@@ -21,6 +23,7 @@ import {
   takeOffGiftCard,
 } from "./actions";
 import { GiftField } from "./gift-field";
+import { MakeInvoice } from "./invoices/forms";
 
 function PaymentBadge({ item, currency }: { item: AgendaItem; currency: string }) {
   const { booking } = item;
@@ -85,7 +88,9 @@ export function BookingCard({
     ? messageLink("review_request", { ...vars, link: `${vars.link}#review` }, client.phone, templates, language)
     : null;
 
-  const toPay = booking.packageRootId ? 0 : bookingTotal(booking, service) - booking.amountPaidMinor;
+  const total = booking.packageRootId ? 0 : bookingTotal(booking, service);
+  const toPay = total - booking.amountPaidMinor;
+  const taxSince = booking.tax ? null : taxFor(business, service);
 
   const Root = bare ? "div" : "li";
   return (
@@ -124,6 +129,9 @@ export function BookingCard({
             {hasPro(business) && <PaymentBadge item={item} currency={business.currency} />}
             {booking.giftMinor ? (
               <span className="badge bg-success/10 text-success" data-testid="gift-badge"><Gift size={11} /> Gift card {formatMoney(booking.giftMinor, business.currency)}</span>
+            ) : null}
+            {item.invoice ? (
+              <a href={`/app/invoices?q=${encodeURIComponent(item.invoice.label)}`} className="badge bg-tint text-brand hover:underline" data-testid="invoice-badge"><FileText size={11} /> {item.invoice.label}</a>
             ) : null}
             {booking.packageSize || booking.packageRootId ? (
               <a href={`/b/${booking.manageToken}`} target="_blank" rel="noopener noreferrer" className="badge bg-tint text-brand">
@@ -297,6 +305,16 @@ export function BookingCard({
                 <Gift size={15} /> Take gift card off
               </ConfirmButton>
             </form>
+          ) : null}
+          {business.invoicing && invoiceable(booking, total) ? (
+            <MakeInvoice
+              bookingId={booking.id}
+              made={!!item.invoice}
+              buyer={booking.billTo ?? item.lastBillTo ?? { name: client.name, details: "" }}
+              note={business.invoicing.note ?? ""}
+              email={client.email}
+              taxChoice={taxSince?.lines.length ? { names: taxNames(taxSince), total: formatMoney(total, business.currency) } : null}
+            />
           ) : null}
           {reviewLink ? (
             <a href={reviewLink} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">

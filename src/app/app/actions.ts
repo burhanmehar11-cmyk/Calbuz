@@ -33,6 +33,7 @@ import {
   type ServiceExtra,
 } from "@/db/schema";
 import { MAX_MONEY, parseMoneyToMinor } from "@/lib/money";
+import { taxFor, withTax } from "@/lib/tax";
 import { readNeeds } from "@/lib/rooms";
 import { countryInfo, isCurrency, isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
@@ -42,6 +43,7 @@ import { requireBusiness } from "@/server/auth";
 import { decideClaim } from "@/server/payments/manual";
 import { recordEventSafe } from "@/server/activity";
 import { payByGiftCard, takeGiftCardOff } from "@/server/gift-cards";
+import { invoiceLater } from "@/server/invoices";
 import { BookingError, cancelByOwner, createFrontDeskBooking, recordBookingEvent } from "@/server/bookings";
 import { after } from "next/server";
 import { afterOwnerCancelled, afterBookingSaved } from "@/server/booking-hooks";
@@ -101,6 +103,7 @@ export async function recordPayment(bookingId: string, kind: "deposit" | "full")
   }
   // Money the host received from their client: host revenue, never CalBuz revenue.
   await recordBookingEvent(booking, "booking.payment_recorded", { type: "user", id: business.ownerId }, { kind, currency: business.currency });
+  invoiceLater(booking.id);
   refresh();
 }
 
@@ -109,6 +112,7 @@ export async function payWithGiftCard(bookingId: string, _: ActionState, fd: For
   const { user, business } = await requireBusiness();
   if (!z.uuid().safeParse(bookingId).success) return { error: "This booking wasn’t found." };
   const result = await payByGiftCard(business, user.id, bookingId, String(fd.get("code") ?? ""));
+  if (result && "ok" in result) invoiceLater(bookingId);
   refresh();
   return result;
 }
@@ -324,7 +328,9 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   const priceMinor = parseMoneyToMinor(d.price ?? "", business.currency);
   const depositMinor = parseMoneyToMinor(d.deposit ?? "", business.currency);
   if (priceMinor === null || depositMinor === null) return { error: "Please enter prices as numbers, like 25 or 1500." };
-  if (priceMinor + extrasPrice(extras.map((x) => ({ ...x, quantity: x.max }))) > MAX_MONEY) return { error: "That price is too high. Please check it for extra zeros." };
+  const taxFree = !!business.tax && fd.get("taxFree") === "on";
+  const most = priceMinor + extrasPrice(extras.map((x) => ({ ...x, quantity: x.max })));
+  if (withTax(most, taxFor(business, { taxFree })).total > MAX_MONEY) return { error: "That price is too high. Please check it for extra zeros." };
   if (!canOffer(business, { ...d, depositMinor })) return { error: "Packages, deposits and Zoom require Pro." };
   if (d.kind === "package" && (!d.sessionsCount || priceMinor <= 0 || depositMinor !== 0)) {
     return { error: "Set the number of sessions and a total package price. Packages use a single full payment." };
@@ -413,6 +419,8 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     sessionsCount: d.kind === "package" ? d.sessionsCount : null,
     durationMinutes: d.durationMinutes,
     priceMinor,
+    // The form only asks while there's a tax.
+    ...(business.tax ? { taxFree } : {}),
     depositMinor,
     capacity: d.kind === "group" ? d.capacity : 1,
     bufferBeforeMinutes: d.bufferBeforeMinutes,

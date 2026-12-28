@@ -85,23 +85,26 @@ html {
 /* Dark mode, from the brand book's interface colours. The <html> element gets
    .dark from the theme script in the root layout (device setting, or the
    person's choice in the account menu). Utilities read these variables, so
-   bg-surface, text-ink, bg-brand and the rest switch on their own. */
-.dark {
-  color-scheme: dark;
-  --color-brand: #aaa6ff; /* Iris: action fill and focus ring */
-  --color-brand-dark: #c7c4ff;
-  --color-on-brand: #0e0f17; /* Ink label on Iris */
-  --color-chart: #8f8aff; /* Iris stepped down to sit in the dark-mode lightness band */
-  --color-ink: #ffffff; /* Primary text */
-  --color-muted: #b7b9ce; /* Secondary text */
-  --color-canvas: #0e0f17; /* Page background */
-  --color-surface: #1a1b29; /* Card surface */
-  --color-tint: #2c294f; /* Selected time background */
-  --color-line: #37394f; /* Decorative divider */
-  --color-edge: #7f819d; /* Interactive border */
-  --color-success: #2fa36f;
-  --color-alert: #f04438;
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+   bg-surface, text-ink, bg-brand and the rest switch on their own. On paper
+   it's always light. */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --color-brand: #aaa6ff; /* Iris: action fill and focus ring */
+    --color-brand-dark: #c7c4ff;
+    --color-on-brand: #0e0f17; /* Ink label on Iris */
+    --color-chart: #8f8aff; /* Iris stepped down to sit in the dark-mode lightness band */
+    --color-ink: #ffffff; /* Primary text */
+    --color-muted: #b7b9ce; /* Secondary text */
+    --color-canvas: #0e0f17; /* Page background */
+    --color-surface: #1a1b29; /* Card surface */
+    --color-tint: #2c294f; /* Selected time background */
+    --color-line: #37394f; /* Decorative divider */
+    --color-edge: #7f819d; /* Interactive border */
+    --color-success: #2fa36f;
+    --color-alert: #f04438;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  }
 }
 
 /* Keeps a region in light colours whatever the theme (the marketing site). */
@@ -260,6 +263,14 @@ body {
   inset: 0;
   z-index: -1;
   background: var(--color-canvas);
+}
+@media print {
+  .booking-skin-bg {
+    display: none;
+  }
+  body:has([data-skin-page]) {
+    background: none !important;
+  }
 }
 [data-template="midnight"] .booking-skin-bg {
   background:

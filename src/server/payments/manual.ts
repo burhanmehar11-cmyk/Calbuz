@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { bookings, paymentClaims, paymentMethods, type Booking, type Business, type PaymentClaim, type PaymentMethod } from "@/db/schema";
 import { cleanMethod, MAX_METHODS, MAX_PROOF_BYTES, sniffImage, type MethodInput } from "@/lib/payment-methods";
 import { recordBookingEvent } from "../bookings";
+import { invoiceLater } from "../invoices";
 import { applyPayment, outstanding } from "./index";
 
 /**
@@ -181,6 +182,7 @@ export async function decideClaim(
     { type: "user", id: ownerId },
     { method: done.c.methodLabel, currency: done.c.currency, amount_minor: done.c.amountMinor },
   );
+  if (decision === "confirmed") invoiceLater(done.booking.id);
   return {};
 }
 

@@ -17,6 +17,7 @@ import {
 import { isDeposit } from "@/lib/booking-price";
 import { PAYPAL_CURRENCIES, paypalValue, stripeAmount } from "@/lib/money";
 import { recordBookingEvent } from "../bookings";
+import { invoiceLater } from "../invoices";
 import { clientUrl, manageUrl } from "../messages";
 import { IntegrationError } from "../integrations/oauth";
 import { clientId, clientSecret, integrationsMock, PROVIDERS } from "../integrations/providers";
@@ -211,6 +212,7 @@ export async function markPaid(paymentId: string, ref: string | null): Promise<b
     currency: changed.p.currency,
     amount_minor: changed.p.amountMinor,
   });
+  invoiceLater(changed.booking.id);
   return true;
 }
 

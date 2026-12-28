@@ -7,6 +7,7 @@ import { cancelByClient, rescheduleByClient } from "@/server/bookings";
 import { afterLineChange, setPatientWhatsapp } from "@/server/message-jobs";
 import { afterBookingRescheduled, afterClientCancelled, afterPaymentClaim } from "@/server/booking-hooks";
 import { submitClaim } from "@/server/payments/manual";
+import { invoiceForClient } from "@/server/invoices";
 import { notifyBooking } from "@/server/notifications";
 import { deleteReview, saveReview } from "@/server/reviews";
 
@@ -32,6 +33,13 @@ export async function removeReview(token: string) {
   if (typeof token !== "string") return;
   await deleteReview(token);
   refresh();
+}
+
+export async function askInvoice(token: string, _: { error?: string; ok?: string } | undefined, fd: FormData): Promise<{ error?: string; ok?: string }> {
+  if (typeof token !== "string") return {};
+  const result = await invoiceForClient(token, { name: fd.get("name"), details: fd.get("details") });
+  if ("ok" in result) refresh();
+  return result;
 }
 
 export type RescheduleState = { error?: string; slotTaken?: boolean } | undefined;

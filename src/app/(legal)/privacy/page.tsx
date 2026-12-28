@@ -104,6 +104,10 @@ export default function PrivacyPage() {
           unless you told the business that you paid. For a day we also keep a code made from your IP address, to limit misuse.
         </li>
         <li>
+          If there&rsquo;s an invoice for your booking, or you ask for one: the name, address and tax number that you or the business put on
+          it. The business sees it, and so does anyone who has the invoice&rsquo;s private link.
+        </li>
+        <li>
           If you tell the business you paid it directly: the method, an optional transaction ID and an optional
           screenshot of the payment, which only that business can see.
         </li>
@@ -287,6 +291,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Account and business data: while the account exists.</li>
         <li>Bookings and client records: while the business&rsquo;s account exists, unless the business deletes them sooner.</li>
+        <li>Invoices: while the business&rsquo;s account exists, also when the booking or client they were for is deleted.</li>
         <li>Sign-in IP addresses are visible for up to 30 days after the last use per account and removed at the next daily cleanup.</li>
         <li>Sign-in sessions: until you log out, or 400 days after your last visit.</li>
       </ul>

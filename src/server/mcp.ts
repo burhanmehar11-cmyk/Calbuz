@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { extrasOf } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
+import { taxFor, taxSuffix } from "@/lib/tax";
 import { siteUrl } from "@/lib/seo";
 import { isValidBusinessSlug } from "@/lib/slug";
 import { addDaysToKey, dateKeyInZone, isDateKey, zonedToUtc } from "@/lib/time";
@@ -39,7 +40,7 @@ async function result(run: () => Promise<Record<string, unknown> | string>): Pro
 function serviceInfo({ business: b, service: s }: Pick<BookingTarget, "business" | "service">) {
   return {
     name: s.name, slug: s.slug, type: s.kind, durationMinutes: s.durationMinutes,
-    currency: b.currency, price: formatMoney(s.priceMinor, b.currency),
+    currency: b.currency, price: formatMoney(s.priceMinor, b.currency) + (s.priceMinor ? taxSuffix(taxFor(b, s)) : ""),
     deposit: formatMoney(s.depositMinor, b.currency), requiresApproval: s.requiresApproval,
     sessions: s.kind === "package" ? s.sessionsCount : 1,
     extras: extrasOf(s, b).map((x) => ({ name: x.name, price: formatMoney(x.priceMinor, b.currency), addsMinutes: x.minutes })),

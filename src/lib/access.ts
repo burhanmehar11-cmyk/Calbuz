@@ -26,6 +26,7 @@ export function effectiveBusiness(b: Business): Business {
     allowPayAtVisit: hasPro(b) && b.allowPayAtVisit,
     paymentInstructions: hasPro(b) ? b.paymentInstructions : null,
     reviews: hasPro(b) ? b.reviews : null,
+    invoicing: hasPro(b) ? b.invoicing : null,
     // Cards that were sold keep working: people paid for them.
     giftCards: b.giftCards && { ...b.giftCards, selling: hasPro(b) && b.giftCards.selling },
   };

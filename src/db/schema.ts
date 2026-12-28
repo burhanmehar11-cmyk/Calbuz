@@ -2,6 +2,7 @@ import type { BookingDesign } from "@/lib/booking-design";
 import type { RoutingDestination, RoutingQuestion, RoutingRule } from "@/lib/routing";
 import type { EmailReminder, FollowUpEmail } from "@/lib/email-reminders";
 import type { DayPart, Told } from "@/lib/waitlist";
+import { sql } from "drizzle-orm";
 import {
   boolean,
   customType,
@@ -83,6 +84,7 @@ export const templateKeyEnum = pgEnum("template_key", [
   "reminder",
   "payment_due",
   "review_request",
+  "invoice",
   "client_reschedule",
   "rebook",
 ]);
@@ -124,7 +126,54 @@ export interface BookedExtra {
   quantity: number;
 }
 
-/** Reviews from clients (Pro). The rules are in src/lib/reviews.ts. */
+/** The tax on a business's prices. The rules are in src/lib/tax.ts. */
+export interface TaxSettings {
+  /** Prices have it in them. False: it's added when someone books. */
+  included: boolean;
+  /** Several when they're named apart, like GST and QST. `rate` in thousandths of a percent: 20% is 20000. */
+  lines: { name: string; rate: number }[];
+}
+
+/** The tax in a booking, as it was when it was made. No lines: the service had none. */
+export interface BookedTax {
+  included: boolean;
+  lines: { name: string; rate: number; minor: number }[];
+}
+
+/** Invoices for bookings (Pro). The rules are in src/lib/invoices.ts. */
+export interface InvoiceSettings {
+  /** Who sends them: the name, then the address and contact details in lines of their own. */
+  name: string;
+  details: string;
+  taxNumber: string | null;
+  /** With tax on it, it's called a "Tax invoice". Some countries want those words. */
+  taxTitle: boolean;
+  /** Days to pay; null = no last day. */
+  days: number | null;
+  /** The business's own words at the end. */
+  note: string | null;
+  /** Clients can get theirs on their booking page. */
+  clients: boolean;
+  /** Since when a booking that's paid in full gets one by email, by itself; null = off. */
+  autoSince: string | null;
+}
+
+/** Who an invoice is for, as the client or the business typed it: a person or a company. */
+export interface BillTo {
+  name: string;
+  /** The address, and a tax number if they have one. */
+  details: string;
+}
+
+export interface InvoiceLine {
+  text: string;
+  note: string | null;
+  quantity: number;
+  /** For all of them together, on the same terms as the prices: with tax in it or not. */
+  amountMinor: number;
+}
+
+/** Gift cards (Pro). The rules are in src/lib/gift-cards.ts. */
 export interface GiftCardSettings {
   /** On sale on the booking page. The rest is kept while it's off. */
   selling: boolean;
@@ -138,6 +187,7 @@ export interface GiftCardSettings {
   note: string | null;
 }
 
+/** Reviews from clients (Pro). The rules are in src/lib/reviews.ts. */
 export interface ReviewSettings {
   /** Show new ones only after the owner has looked at them. */
   checkFirst: boolean;
@@ -353,6 +403,10 @@ export const businesses = pgTable("businesses", {
   reviews: jsonb("reviews").$type<ReviewSettings>(),
   /** Pro: gift cards on the booking page; null = never set up. */
   giftCards: jsonb("gift_cards").$type<GiftCardSettings>(),
+  /** The tax on its prices; null = none. Setting one up needs Pro, but it goes on after a downgrade: it's part of the price. */
+  tax: jsonb("tax").$type<TaxSettings>(),
+  /** Pro: invoices for bookings; null = never set up. */
+  invoicing: jsonb("invoicing").$type<InvoiceSettings>(),
   /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   /** Pro: an AI assistant on the booking page that answers questions and finds a time. */
@@ -554,6 +608,8 @@ export const services = pgTable(
     questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
     /** Pro: things clients can add, each with its own price and time. */
     extras: jsonb("extras").$type<ServiceExtra[]>().notNull().default([]),
+    /** The business's tax isn't on this one. */
+    taxFree: boolean("tax_free").notNull().default(false),
     locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
     locationDetail: text("location_detail"),
     /** Pro: send the client here after booking (https only). */
@@ -669,8 +725,13 @@ export const bookings = pgTable(
     discountedTotal: integer("discounted_total"),
     /** What was added to the service, as it was then. */
     extras: jsonb("extras").$type<BookedExtra[]>(),
-    /** The price of everything in it. Null on bookings from before this was saved: use bookingTotal(). */
+    /** The price of everything in it, tax too. Null on bookings from before this was saved: use bookingTotal(). */
     totalMinor: integer("total_minor"),
+    /** The part of totalMinor that is tax, and what tax it was. Null: the business had none set up then. */
+    taxMinor: integer("tax_minor").notNull().default(0),
+    tax: jsonb("tax").$type<BookedTax>(),
+    /** Who the invoice is for, when the client or the business said so. */
+    billTo: jsonb("bill_to").$type<BillTo>(),
     reminderConsent: boolean("reminder_consent").notNull().default(false),
     amountDueMinor: integer("amount_due_minor").notNull().default(0),
     amountPaidMinor: integer("amount_paid_minor").notNull().default(0),
@@ -887,6 +948,7 @@ export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
 export type BookingCopy = typeof bookingCopies.$inferSelect;
 export type GiftCard = typeof giftCards.$inferSelect;
 export type GiftCardEntry = typeof giftCardEntries.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
 export type PlatformStaff = typeof platformStaff.$inferSelect;
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
@@ -1195,6 +1257,58 @@ export const giftCardEntries = pgTable(
   },
   (t) => [index("gift_card_entries_card_idx").on(t.cardId), index("gift_card_entries_booking_idx").on(t.bookingId)],
 );
+
+/** An invoice for a booking (Pro), as it was made: nothing on it changes after that. What's paid comes from the booking. */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    /** Its number, as printed: "INV-1001". Unique per business. */
+    label: text("label").notNull(),
+    /** The invoice's private page: /i/<token>. */
+    token: text("token").notNull().unique(),
+    currency: text("currency").notNull(),
+    /** Who sent it, as in the settings that day. */
+    seller: jsonb("seller").$type<Pick<InvoiceSettings, "name" | "details" | "taxNumber" | "taxTitle">>().notNull(),
+    buyer: jsonb("buyer").$type<BillTo>().notNull(),
+    lines: jsonb("lines").$type<InvoiceLine[]>().notNull(),
+    tax: jsonb("tax").$type<BookedTax>(),
+    taxMinor: integer("tax_minor").notNull().default(0),
+    /** Tax included. */
+    totalMinor: integer("total_minor").notNull(),
+    // Days in the business's time zone.
+    issuedOn: date("issued_on").notNull(),
+    visitOn: date("visit_on").notNull(),
+    /** The last day to pay; null = none given. */
+    dueOn: date("due_on"),
+    note: text("note"),
+    /** The last time it was emailed, and how often it was. */
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
+    emails: integer("emails").notNull().default(0),
+    /** Cancelled by the business. Its number stays used. */
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("invoices_label_idx").on(t.businessId, t.label),
+    index("invoices_issued_idx").on(t.businessId, t.issuedOn),
+    index("invoices_booking_idx").on(t.bookingId),
+    // A booking has one invoice at a time.
+    uniqueIndex("invoices_booking_live_idx").on(t.bookingId).where(sql`${t.voidedAt} is null`),
+  ],
+);
+
+/** The number of a business's next invoice. A row of its own, so that giving one out doesn't hold up bookings. */
+export const invoiceNumbers = pgTable("invoice_numbers", {
+  businessId: uuid("business_id")
+    .primaryKey()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  next: text("next").notNull(),
+});
 
 /** Colleagues who get a copy of booking emails (Pro). They say yes once, from an email, and can stop at any time. */
 export const bookingCopies = pgTable(

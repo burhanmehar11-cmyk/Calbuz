@@ -8,6 +8,7 @@ import { sendBookingEmails, sendClientCancelledEmails, sendGiftReturnedEmail, se
 import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 import { syncKeyedApps, type BookingChange } from "./integrations/apps";
+import { invoiceWhenPaid } from "./invoices";
 import { waitlistAfterBooking } from "./waitlist";
 
 /**
@@ -33,6 +34,14 @@ export async function afterBookingSaved(bookingId: string, change?: BookingChang
   }
   await notifyBooking(bookingId);
   await appsSafe(bookingId, change);
+  // Paid already, by a gift card.
+  if (change !== "rescheduled") {
+    try {
+      await invoiceWhenPaid(bookingId);
+    } catch (err) {
+      console.error("[invoices] making one failed", bookingId, err);
+    }
+  }
   await copiesSafe(sendCopies(bookingId, change === "rescheduled" ? "moved" : "saved"));
   await waitlistAfterBooking(bookingId);
 }

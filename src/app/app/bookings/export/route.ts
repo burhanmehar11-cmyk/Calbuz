@@ -1,16 +1,10 @@
 import { bookingTotal } from "@/lib/booking-price";
+import { csvFile } from "@/lib/csv";
 import { extrasText } from "@/lib/extras";
 import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, formatTime } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { bookingsForView, parseBookingView } from "@/server/owner";
-
-/** Quote a CSV cell. Cells that start like a formula are prefixed so spreadsheets don't run them. */
-function cell(v: string | number | null | undefined) {
-  let s = v === null || v === undefined ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 export async function GET(request: Request) {
   const { business } = await requireBusiness();
@@ -42,8 +36,10 @@ export async function GET(request: Request) {
     "Extras",
     "Total",
     "Gift card",
+    "Tax in total",
+    "Invoice",
   ];
-  const rows = items.map(({ booking, client, service, staffName }) => [
+  const rows = items.map(({ booking, client, service, staffName, invoice }) => [
     dateKeyInZone(booking.startAt, tz),
     formatTime(booking.startAt, tz, false),
     formatTime(booking.endAt, tz, false),
@@ -64,14 +60,8 @@ export async function GET(request: Request) {
     extrasText(booking.extras ?? []),
     booking.packageRootId ? "" : formatMoney(bookingTotal(booking, service), business.currency),
     booking.giftMinor ? formatMoney(booking.giftMinor, business.currency) : "",
+    booking.taxMinor ? formatMoney(booking.taxMinor, business.currency) : "",
+    invoice?.label,
   ]);
-  const csv = "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
-
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="calbuz-${business.slug}-${view}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return csvFile([header, ...rows], `calbuz-${business.slug}-${view}`);
 }

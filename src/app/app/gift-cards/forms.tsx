@@ -106,7 +106,7 @@ export function EmailCardForm({ id, email }: { id: string; email: string }) {
   const [state, action, pending] = useActionState(emailCard.bind(null, id), undefined);
   return (
     <form action={action} onSubmit={keepFields(action)} className="space-y-2">
-      <label className="label mb-0 block" htmlFor={`gift-email-${id}`}>Email this card</label>
+      <label className="label mb-1.5 block" htmlFor={`gift-email-${id}`}>Email this card</label>
       <div className="flex gap-2">
         <input id={`gift-email-${id}`} className="field min-w-0 py-1.5 text-[15px]" name="email" type="email" maxLength={200} required defaultValue={email} />
         <SubmitButton className="btn-secondary btn-sm min-h-10" busy={pending} pendingText="Sending…">Send</SubmitButton>
@@ -140,7 +140,7 @@ export function EndForm({ id, endsOn, today }: { id: string; endsOn: string | nu
   const [state, action, pending] = useActionState(changeEnd.bind(null, id), undefined);
   return (
     <form action={action} onSubmit={keepFields(action)} className="space-y-2">
-      <label className="label mb-0 block" htmlFor={`gift-end-${id}`}>Last day to use it</label>
+      <label className="label mb-1.5 block" htmlFor={`gift-end-${id}`}>Last day to use it</label>
       <div className="flex gap-2">
         <input id={`gift-end-${id}`} className="field min-w-0 py-1.5 text-[15px]" name="endsOn" type="date" min={today} max="9999-12-31" defaultValue={endsOn ?? ""} />
         <SubmitButton className="btn-secondary btn-sm min-h-10" busy={pending}>Save</SubmitButton>

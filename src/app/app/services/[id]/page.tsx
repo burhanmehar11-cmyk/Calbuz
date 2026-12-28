@@ -22,7 +22,7 @@ async function EditService({ params }: { params: PageProps<"/app/services/[id]">
   ]);
   if (!initial) notFound();
   if (!canOffer(business, { ...initial, depositMinor: initial.deposit ? 1 : 0 })) return <PlanLock feature={initial.name} />;
-  return <ServiceForm plan={displayPlan(business)} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} rooms={rooms} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />;
+  return <ServiceForm plan={displayPlan(business)} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} rooms={rooms} currency={business.currency} tax={business.tax} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />;
 }
 
 export default function EditServicePage(props: PageProps<"/app/services/[id]">) {

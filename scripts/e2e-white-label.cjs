@@ -310,6 +310,25 @@ function httpsFront(host) {
   await sql`insert into gift_cards (business_id, number, code, token, status, currency, amount_minor, balance_minor) values (${other.id}, 1001, 'ABCD-EFGH-JKMN', ${`other-${stamp}-gift-card-token`}, 'active', 'USD', 5000, 5000)`;
   check((await at(`/g/other-${stamp}-gift-card-token`)).status() === 404, "another business's gift card isn't served");
 
+  /* ---------- An invoice, on the domain ---------- */
+  const cron = () => client.request.get(`${BASE}/api/cron/reminders`, { headers: { Authorization: `Bearer ${CRON}` }, timeout: 60000 });
+  // Invoices are only emailed from a page that's a day old and has had its first visit.
+  await sql`update bookings set start_at = now() - interval '3 hours', end_at = now() - interval '2 hours' where manage_token = ${freeBooking.token}`;
+  await sql`update businesses set created_at = now() - interval '2 days', invoicing = ${sql.json({ name: NAME, details: "1 Main Street", taxNumber: null, taxTitle: false, days: null, note: null, clients: true, autoSince: new Date(Date.now() - 3600000).toISOString() })} where id = ${biz.id}`;
+  await sql`update bookings set payment_status = 'paid', amount_paid_minor = 10000, amount_due_minor = 10000 where manage_token = ${mine.token}`;
+  await cron();
+  const invoiceMail = await email(mine.mail, `Invoice INV-1001 from ${NAME}`);
+  const invoiceLink = invoiceMail?.text.match(new RegExp(`https://${domain}/i/[\\w-]+`))?.[0];
+  check(!!invoiceLink && invoiceMail.from.startsWith(`"${NAME}" <`) && mentions(invoiceMail.text).length === 0, "the email with an invoice links to the domain and never mentions CalBuz");
+  await c.goto(invoiceLink);
+  check((await seen(c.getByTestId("invoice"))) && mentions(await c.content()).length === 0 && (await c.title()) === `Invoice INV-1001 · ${NAME}`, "and neither does the invoice");
+  await c.goto(`https://${domain}/b/${mine.token}`);
+  check((await c.getByRole("link", { name: "Open or print" }).getAttribute("href")) === invoiceLink, "the client's booking page links to it on the domain");
+  await sql`
+    insert into invoices (business_id, label, token, currency, seller, buyer, lines, total_minor, issued_on, visit_on)
+    values (${other.id}, 'INV-1001', ${`other-${stamp}-invoice-token`}, 'USD', ${sql.json({ name: "Other Studio", details: "", taxNumber: null, taxTitle: false })}, ${sql.json({ name: "Someone", details: "" })}, ${sql.json([{ text: "Colour session", note: null, quantity: 1, amountMinor: 5000 }])}, 5000, current_date, current_date)`;
+  check((await at(`/i/other-${stamp}-invoice-token`)).status() === 404, "another business's invoice isn't served");
+
   /* ---------- What else the domain answers ---------- */
   const robots = await at("/robots.txt");
   check(robots.status() === 200 && mentions(await robots.text()).length === 0, "robots.txt is neutral");
@@ -329,7 +348,6 @@ function httpsFront(host) {
 
   /* ---------- The domain stops working: links go back, the owner hears ---------- */
   mock({ type: "domain_live", domain, live: "0" });
-  const cron = () => client.request.get(`${BASE}/api/cron/reminders`, { headers: { Authorization: `Bearer ${CRON}` }, timeout: 60000 });
   await cron();
   check((await row()).custom_domain_live_at !== null, "a domain checked today isn't checked again");
   await sql`update businesses set custom_domain_checked_at = now() - interval '1 day' where id = ${biz.id}`;

@@ -13,6 +13,7 @@ import { PoweredBy } from "@/components/powered-by";
 import { RatingLine, ReviewsSection } from "@/components/reviews";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
+import { priceLabel, taxFor } from "@/lib/tax";
 import { DEFAULT_TEMPLATES, renderTemplate, waLink } from "@/lib/whatsapp";
 import { assistantOpen } from "@/server/ai/assistant";
 import { clientMetadata } from "@/server/client-metadata";
@@ -146,7 +147,7 @@ async function BusinessPage({ params }: { params: PageProps<"/[slug]">["params"]
                       <Clock size={14} /> {durationLabel(s.durationMinutes)}{s.kind === "package" ? ` × ${s.sessionsCount} sessions` : ""}
                     </span>
                     <span className="font-semibold text-ink">
-                      {s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free"}
+                      {priceLabel(s.priceMinor, business.currency, taxFor(business, s))}
                     </span>
                     {s.depositMinor > 0 ? (
                       <span className="badge bg-accent/15 text-ink">

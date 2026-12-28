@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Clock,
   DoorOpen,
+  FileText,
   Gift,
   Home,
   Hourglass,
@@ -62,7 +63,10 @@ export const NAV: { group?: string; items: Item[] }[] = [
   },
   {
     group: "Money",
-    items: [{ href: "/app/gift-cards", label: "Gift cards", icon: Gift, pro: true }],
+    items: [
+      { href: "/app/invoices", label: "Invoices", icon: FileText, pro: true },
+      { href: "/app/gift-cards", label: "Gift cards", icon: Gift, pro: true },
+    ],
   },
   {
     group: "Grow",

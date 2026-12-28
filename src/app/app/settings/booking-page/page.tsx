@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { services, staff } from "@/db/schema";
 import { PageSkeleton } from "@/components/page-header";
 import { planTier } from "@/lib/access";
-import { formatMoney } from "@/lib/money";
+import { priceLabel, taxFor } from "@/lib/tax";
 import { requireBusiness } from "@/server/auth";
 import { COLORS } from "../tools/colors";
 import { DesignEditor, type PreviewService } from "./design-editor";
@@ -38,7 +38,7 @@ async function Editor() {
     name: s.name,
     color: s.color,
     description: s.description,
-    meta: `${s.durationMinutes} min · ${s.priceMinor > 0 ? formatMoney(s.priceMinor, b.currency) : "Free"}`,
+    meta: `${s.durationMinutes} min · ${priceLabel(s.priceMinor, b.currency, taxFor(b, s))}`,
   }));
   return (
     <DesignEditor

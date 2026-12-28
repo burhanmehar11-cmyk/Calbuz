@@ -1,7 +1,7 @@
 import { entrySource, SOURCE_COOKIE } from "@/lib/acquisition";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { bookingCopies, businesses, bookings, giftCards, polls, singleUseLinks, waitlistEntries } from "@/db/schema";
+import { bookingCopies, businesses, bookings, giftCards, invoices, polls, singleUseLinks, waitlistEntries } from "@/db/schema";
 import { hasPro } from "@/lib/access";
 import { DOMAIN_CHECK_PATH, domainProof } from "@/lib/domain-check";
 import { siteOrigin } from "@/lib/seo";
@@ -33,8 +33,8 @@ async function checkFrame(path: string) {
   return NextResponse.next({ headers });
 }
 
-/** Private links: /b/ a booking, /c/ copies for a colleague, /g/ a gift card, /s/ a one-time link, /p/ a poll, /w/ a place on the waiting list. */
-const PRIVATE_KINDS = new Set(["b", "c", "g", "s", "p", "w"]);
+/** Private links: /b/ a booking, /c/ copies for a colleague, /g/ a gift card, /i/ an invoice, /s/ a one-time link, /p/ a poll, /w/ a place on the waiting list. */
+const PRIVATE_KINDS = new Set(["b", "c", "g", "i", "s", "p", "w"]);
 
 /** The workspace a private link belongs to. */
 async function linkOwner(kind: string, token: string) {
@@ -50,7 +50,9 @@ async function linkOwner(kind: string, token: string) {
             ? await db.query.bookingCopies.findFirst({ where: eq(bookingCopies.token, token), columns })
             : kind === "g"
               ? await db.query.giftCards.findFirst({ where: eq(giftCards.token, token), columns })
-              : await db.query.polls.findFirst({ where: eq(polls.token, token), columns });
+              : kind === "i"
+                ? await db.query.invoices.findFirst({ where: eq(invoices.token, token), columns })
+                : await db.query.polls.findFirst({ where: eq(polls.token, token), columns });
   return row?.businessId;
 }
 

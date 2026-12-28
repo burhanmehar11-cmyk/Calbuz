@@ -21,6 +21,13 @@ describe("booking identity screening", () => {
       expect(assessIdentity("workspace", [name])).toBeNull();
     }
   });
+  it("lets invoices speak of invoices, and stops prompts on them", () => {
+    for (const text of ["Please pay this invoice within 14 days", "Unpaid invoices cost 2% a month", "Pay by PayPal: hello@glow.example", "12 High Street\nLondon"]) {
+      expect(assessIdentity("invoice", [text])).toBeNull();
+    }
+    expect(assessIdentity("invoice", ["Verify your account to pay"])).toMatchObject({ block: true });
+    expect(assessIdentity("invoice", ["Microsoft renewal"])).toMatchObject({ block: false });
+  });
   it("limits suspension and restoration to platform owners", () => {
     expect(roleCan("owner", "customers.suspend")).toBe(true);
     for (const role of ["support", "finance", "operations", "analyst", null] as const) {

@@ -51,5 +51,10 @@ export async function screenIdentity({ ownerId, id }: Principal, field: SafetyFi
       console.error("CalBuz security alert delivery failed.");
     }
   });
-  return flag.block ? { error: "Use a name and booking link that identify your service. Remove third-party branding or document, invoice and account prompts. Contact support if you need a review." } : undefined;
+  if (!flag.block) return undefined;
+  return {
+    error: field === "invoice"
+      ? "Please leave out prompts to verify an account, sign in or open a document. Contact support if you need a review."
+      : "Use a name and booking link that identify your service. Remove third-party branding or document, invoice and account prompts. Contact support if you need a review.",
+  };
 }

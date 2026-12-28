@@ -46,6 +46,7 @@ export const TEMPLATE_LABELS: Record<TemplateKey, { label: string; who: string }
   client_reschedule: { label: "Client wants to reschedule", who: "Client → you" },
   rebook: { label: "Rebook nudge", who: "You → client" },
   review_request: { label: "Ask for a review", who: "You → client" },
+  invoice: { label: "Send an invoice", who: "You → client" },
 };
 
 export const TEMPLATE_TAGS = [
@@ -71,6 +72,7 @@ export const DEFAULT_TEMPLATES: Record<Language, Record<TemplateKey, string>> = 
     client_reschedule: "I need to reschedule booking #[code]",
     rebook: "Time for your next visit? Book here: [link]",
     review_request: "Thanks for coming, [name]! How was your [service]? Leave a review here: [link]",
+    invoice: "Hi [name], here is your invoice for [service]: [link]",
   },
   roman_ur: {
     share_page: "[business] ke saath appointment book karein: [link]",
@@ -83,6 +85,7 @@ export const DEFAULT_TEMPLATES: Record<Language, Record<TemplateKey, string>> = 
     client_reschedule: "Mujhe booking #[code] ka waqt badalna hai",
     rebook: "Agli visit ka waqt ho gaya? Yahan book karein: [link]",
     review_request: "Aane ka shukriya, [name]! Aap ka [service] kaisa raha? Yahan apni raaye dein: [link]",
+    invoice: "Assalam o Alaikum [name], [service] ki invoice yahan hai: [link]",
   },
   ur: {
     share_page: "[business] کے ساتھ اپائنٹمنٹ بُک کریں: [link]",
@@ -95,6 +98,7 @@ export const DEFAULT_TEMPLATES: Record<Language, Record<TemplateKey, string>> = 
     client_reschedule: "مجھے بکنگ #[code] کا وقت بدلنا ہے",
     rebook: "اگلی وزٹ کا وقت ہو گیا؟ یہاں بُک کریں: [link]",
     review_request: "آنے کا شکریہ، [name]! آپ کا [service] کیسا رہا؟ یہاں اپنی رائے دیں: [link]",
+    invoice: "السلام علیکم [name]، [service] کی انوائس یہاں ہے: [link]",
   },
   ar: {
     share_page: "احجز موعدك مع [business]: [link]",
@@ -106,6 +110,7 @@ export const DEFAULT_TEMPLATES: Record<Language, Record<TemplateKey, string>> = 
     client_reschedule: "أحتاج إلى تغيير موعد الحجز #[code]",
     rebook: "حان موعد زيارتك القادمة؟ احجز هنا: [link]",
     review_request: "شكراً لزيارتك، [name]! كيف كانت تجربتك مع [service]؟ اترك تقييمك هنا: [link]",
+    invoice: "مرحباً [name]، هذه فاتورة [service]: [link]",
   },
   es: {
     share_page: "Reserva tu cita con [business]: [link]",
@@ -117,6 +122,7 @@ export const DEFAULT_TEMPLATES: Record<Language, Record<TemplateKey, string>> = 
     client_reschedule: "Necesito cambiar la reserva #[code]",
     rebook: "¿Lista tu próxima visita? Reserva aquí: [link]",
     review_request: "¡Gracias por venir, [name]! ¿Qué tal tu [service]? Deja tu reseña aquí: [link]",
+    invoice: "Hola [name], aquí tienes la factura de [service]: [link]",
   },
   fr: {
     share_page: "Prenez rendez-vous avec [business] : [link]",
@@ -128,6 +134,7 @@ export const DEFAULT_TEMPLATES: Record<Language, Record<TemplateKey, string>> = 
     client_reschedule: "Je dois déplacer la réservation n°[code]",
     rebook: "C'est l'heure de votre prochaine visite ? Réservez ici : [link]",
     review_request: "Merci de votre visite, [name] ! Comment s'est passé votre [service] ? Laissez un avis ici : [link]",
+    invoice: "Bonjour [name], voici votre facture pour [service] : [link]",
   },
 };
 

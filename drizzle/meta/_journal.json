@@ -309,6 +309,13 @@
       "when": 1798492067905,
       "tag": "0043_gift_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798495240929,
+      "tag": "0044_invoices",
+      "breakpoints": true
     }
   ]
 }

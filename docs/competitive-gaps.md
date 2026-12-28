@@ -52,13 +52,14 @@ The first review lists AI as row 11, and the section above says that a mobile ap
 
 ### What AppSumo lists that CalBuz still lacks
 
-Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz has the rest of them, and has added a waiting list, copies of booking emails for colleagues, extras, reviews, rooms and equipment, and gift cards since. The order is a suggestion, by how many bookings each might bring in, without usage data behind it.
+Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz has the rest of them, and has added a waiting list, copies of booking emails for colleagues, extras, reviews, rooms and equipment, gift cards, and invoices with tax since. The order is a suggestion, by how many bookings each might bring in, without usage data behind it.
 
 | | Missing | Listed by | What a CalBuz customer can do today |
 | --- | --- | --- | --- |
 | 1 | Booking pages in other languages | TidyCal (30+), Trafft | The pages are in English; WhatsApp messages come in six languages |
-| 2 | Invoices with tax | Trafft | Record payments, without an invoice |
-| 3 | Commission per staff member | Trafft | Staff reports without commission |
+| 2 | Commission per staff member | Trafft | Staff reports without commission |
+
+Not built within those: paying for a gift card at a checkout (buyers pay the business directly and the owner confirms it), sending a card on a chosen date, invoices for anything but a booking, and electronic invoices in a government's own format.
 
 Online card payments are on all three lists. Stripe and PayPal are built but shown as "coming soon" until CalBuz's own accounts there are connected ([docs](payments.md)). An owner can write reminders and follow-ups, but not the text of the confirmation email.
 

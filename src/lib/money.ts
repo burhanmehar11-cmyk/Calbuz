@@ -20,18 +20,19 @@ export function currencyDigits(currency: string): number {
   return 2;
 }
 
-export function formatMoney(minor: number, currency = "PKR"): string {
+/** `exact` keeps the cents of whole amounts, for columns of figures: "£50.00". */
+export function formatMoney(minor: number, currency = "PKR", exact = false): string {
   const digits = currencyDigits(currency);
   const major = minor / 10 ** digits;
-  const whole = Number.isInteger(major);
+  const least = exact ? digits : Number.isInteger(major) ? 0 : Math.min(digits, 2);
   if (currency === "PKR") {
-    return `Rs ${major.toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
+    return `Rs ${major.toLocaleString("en-US", { minimumFractionDigits: least, maximumFractionDigits: 2 })}`;
   }
   return new Intl.NumberFormat("en", {
     style: "currency",
     currency,
     currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: whole ? 0 : Math.min(digits, 2),
+    minimumFractionDigits: least,
     maximumFractionDigits: digits,
   }).format(major);
 }

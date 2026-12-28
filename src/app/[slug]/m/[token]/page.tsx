@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { hasPro } from "@/lib/access";
 import { memberPrice, quarterOf } from "@/lib/members";
 import { formatMoney } from "@/lib/money";
+import { priceLabel, taxFor } from "@/lib/tax";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { BookingThemeFooter } from "@/components/booking-footer";
@@ -69,8 +70,8 @@ async function MemberHome({ params }: { params: PageProps<"/[slug]/m/[token]">["
                         {quote.perk === "free"
                           ? `Free · ${freeLeft} left in ${quarter.label}`
                           : quote.perk === "discount"
-                            ? `${formatMoney(quote.totalMinor, business.currency)} member price`
-                            : s.priceMinor > 0 ? formatMoney(s.priceMinor, business.currency) : "Free"}
+                            ? `${priceLabel(quote.totalMinor, business.currency, taxFor(business, s))} member price`
+                            : priceLabel(s.priceMinor, business.currency, taxFor(business, s))}
                       </span>
                       {quote.perk && s.priceMinor > 0 ? <s>{formatMoney(s.priceMinor, business.currency)}</s> : null}
                     </span>
