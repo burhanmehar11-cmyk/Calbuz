@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/page-header";
 import { PlanLock } from "@/components/plan-lock";
 import { requireBusiness } from "@/server/auth";
 import { BRAND_LIMIT, brandRoom, listBrands, mainOf } from "@/server/brands";
-import { appUrl } from "@/server/messages";
+import { bookingPageUrl } from "@/server/messages";
 import { switchBrand } from "./actions";
 import { BrandForm } from "./brand-form";
 
@@ -35,7 +35,7 @@ async function Brands() {
                   {b.id === main?.id ? <span className="ml-2 rounded-full bg-tint px-2 py-0.5 text-xs font-bold text-brand">Main</span> : null}
                 </p>
                 <a href={`/${b.slug}`} target="_blank" className="inline-flex items-center gap-1 text-xs font-semibold text-brand">
-                  {appUrl(`/${b.slug}`).replace(/^https?:\/\//, "")} <ExternalLink size={11} />
+                  {bookingPageUrl(b).replace(/^https?:\/\//, "")} <ExternalLink size={11} />
                 </a>
               </div>
               {b.id === business.id ? (

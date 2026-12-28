@@ -5,10 +5,15 @@ import { CalendarCheck, Clock } from "lucide-react";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { formatDate, formatLongDate, formatTime, zoneLabel } from "@/lib/time";
+import { clientMetadata } from "@/server/client-metadata";
 import { getPollByToken, tally } from "@/server/polls";
 import { VoteForm } from "./vote-form";
 
-export const metadata: Metadata = { title: "Meeting poll", robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/p/[token]">): Promise<Metadata> {
+  const data = await getPollByToken((await params).token);
+  const robots = { index: false };
+  return data ? clientMetadata(data.business, { title: data.poll.title, description: `Pick the times that suit you.`, robots }) : { title: "Meeting poll", robots };
+}
 
 async function PublicPoll({ params }: PageProps<"/p/[token]">) {
   const { token } = await params;

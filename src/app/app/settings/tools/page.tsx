@@ -23,9 +23,8 @@ async function Tools() {
   if (!hasPro(b))
     return (
       <div className="space-y-3">
-        <PlanLock feature="Analytics, tracking and custom domain" />
+        <PlanLock feature="Analytics and tracking" />
         <AutomationsLink />
-        {b.customDomain && <ToolForm tool="remove-domain" label="Remove domain" />}
       </div>
     );
   const ready = !!(await businessSender(b.id)) || (senderStatus().mode !== "missing" && b.reminderCredits > 0);
@@ -74,24 +73,10 @@ async function Tools() {
           />
         </ToolForm>
       </section>
-      <section className="card space-y-3 p-5">
-        <h2>Booking domain</h2>
-        <p>For book.example.com add a DNS TXT record at _calbuz.book.example.com with this value.</p>
-        <code className="block break-all">{b.domainChallenge}</code>
-        <p>
-          After verification, contact CalBuz support to attach your domain to Vercel and configure HTTPS. Your original
-          booking link stays active.
-        </p>
-        <ToolForm tool="domain" label="Verify domain" remove={b.customDomain ? "remove-domain" : undefined}>
-          <input
-            className="field"
-            name="host"
-            aria-label="Booking subdomain"
-            defaultValue={b.customDomain ?? ""}
-            placeholder="book.example.com"
-            required
-          />
-        </ToolForm>
+      <section className="card space-y-2 p-5">
+        <h2>Your own domain and brand</h2>
+        <p>Your booking domain, and what clients see in place of CalBuz&rsquo;s name, are under White label.</p>
+        <Link href="/app/settings/white-label" className="inline-block text-sm font-bold text-brand hover:underline">Open White label →</Link>
       </section>
       <section className="card space-y-3 p-5">
         <h2 className="flex items-center gap-2.5"><BrandLogo brand="whatsapp" size={22} />WhatsApp appointment reminders</h2>

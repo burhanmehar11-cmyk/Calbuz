@@ -3,6 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { IntegrationError } from "../integrations/oauth";
 import { mockLines, mockLog } from "../integrations/mock";
 import { integrationsMock } from "../integrations/providers";
+import { appUrl } from "../messages";
 
 /**
  * Stripe Connect, the way Standard accounts work: each business has its own
@@ -157,9 +158,8 @@ export async function createCheckout(input: {
 }): Promise<StripeSession> {
   if (integrationsMock()) {
     const id = `cs_mock_${randomUUID()}`;
-    const origin = new URL(input.cancelUrl).origin;
     const url =
-      `${origin}/api/payments/mock/checkout?provider=stripe&id=${encodeURIComponent(id)}` +
+      `${appUrl()}/api/payments/mock/checkout?provider=stripe&id=${encodeURIComponent(id)}` +
       `&success=${encodeURIComponent(input.successUrl.replace("{CHECKOUT_SESSION_ID}", id))}&cancel=${encodeURIComponent(input.cancelUrl)}`;
     mockLog({ type: "stripe_checkout_created", id, account: input.account, amount: input.amount, currency: input.currency, name: input.name });
     return { id, url, paid: false, status: "open", paymentIntent: null };

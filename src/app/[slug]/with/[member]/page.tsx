@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { BookingThemeFooter } from "@/components/booking-footer";
+import { clientMetadata, missingPage } from "@/server/client-metadata";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
 
 async function findMember(slug: string, member: string) {
@@ -25,9 +26,13 @@ async function findMember(slug: string, member: string) {
 export async function generateMetadata({ params }: PageProps<"/[slug]/with/[member]">): Promise<Metadata> {
   const { slug, member } = await params;
   const found = await findMember(slug, member);
-  if (!found) return { title: "Not found" };
-  const title = `Book ${found.person.name} at ${found.business.name}`;
-  return { title, description: `Pick a service and a time with ${found.person.name}.`, openGraph: { title, siteName: "CalBuz" } };
+  if (!found) return missingPage(slug);
+  const { business, person } = found;
+  return clientMetadata(business, {
+    title: `Book ${person.name} at ${business.name}`,
+    description: `Pick a service and a time with ${person.name}.`,
+    path: `/${business.slug}/with/${person.slug}`,
+  });
 }
 
 /** A team member's own booking link: the services they take, booked with them. */

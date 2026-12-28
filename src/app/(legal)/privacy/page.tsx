@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           forgery.
         </li>
         <li>
-          <code>calbuz-theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.
+          <code>theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.
         </li>
         <li>
           <code>_clck</code>, <code>_clsk</code> and related cookies from Microsoft Clarity, which we use to see how

@@ -11,7 +11,7 @@ import { requireBusiness } from "@/server/auth";
 import { setStaffActive } from "../actions";
 import { Roles } from "./roles";
 import { changeRotation } from "./access";
-import { appUrl } from "@/server/messages";
+import { appUrl, clientUrl } from "@/server/messages";
 import { AddStaffForm } from "./add-staff-form";
 import { MemberSettings } from "./member-settings";
 import { ensureStaffSlugs } from "@/server/staff-slugs";
@@ -63,7 +63,7 @@ async function Team() {
               {p.active && (
                 <MemberSettings
                   person={{ id: p.id, name: p.name, priority: p.priority, maxPerDay: p.maxPerDay, slug: p.slug }}
-                  linkBase={appUrl(`/${business.slug}/with/`)}
+                  linkBase={clientUrl(business, `/${business.slug}/with/`)}
                 />
               )}
             </span>

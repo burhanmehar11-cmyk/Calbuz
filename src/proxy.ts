@@ -1,8 +1,10 @@
 import { entrySource, SOURCE_COOKIE } from "@/lib/acquisition";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { businesses, bookings, singleUseLinks } from "@/db/schema";
+import { businesses, bookings, polls, singleUseLinks } from "@/db/schema";
 import { hasPro } from "@/lib/access";
+import { DOMAIN_CHECK_PATH, domainProof } from "@/lib/domain-check";
+import { siteOrigin } from "@/lib/seo";
 import { NextResponse, type NextRequest } from "next/server";
 
 const COOKIE = "calbuz_session";
@@ -14,16 +16,10 @@ const MAX_AGE = 400 * 86_400;
 async function checkFrame(path: string) {
   const [, slug, token] = path.split("/");
   let filter = eq(businesses.slug, slug);
-  if (token && (slug === "b" || slug === "s")) {
-    const target =
-      slug === "b"
-        ? await db.query.bookings.findFirst({ where: eq(bookings.manageToken, token), columns: { businessId: true } })
-        : await db.query.singleUseLinks.findFirst({
-            where: eq(singleUseLinks.token, token),
-            columns: { businessId: true },
-          });
-    if (!target) return new NextResponse(null, { status: 404 });
-    filter = eq(businesses.id, target.businessId);
+  if (token && ["b", "s", "p"].includes(slug)) {
+    const owner = await linkOwner(slug, token);
+    if (!owner) return new NextResponse(null, { status: 404 });
+    filter = eq(businesses.id, owner);
   }
   const account = await db.query.businesses.findFirst({
     where: filter,
@@ -35,6 +31,58 @@ async function checkFrame(path: string) {
     return new NextResponse("Open the booking link in a new tab.", { status: 403, headers });
   }
   return NextResponse.next({ headers });
+}
+
+/** The workspace a private link (/b/ a booking, /s/ a one-time link, /p/ a poll) belongs to. */
+async function linkOwner(kind: string, token: string) {
+  const columns = { businessId: true } as const;
+  const row =
+    kind === "b"
+      ? await db.query.bookings.findFirst({ where: eq(bookings.manageToken, token), columns })
+      : kind === "s"
+        ? await db.query.singleUseLinks.findFirst({ where: eq(singleUseLinks.token, token), columns })
+        : await db.query.polls.findFirst({ where: eq(polls.token, token), columns });
+  return row?.businessId;
+}
+
+/** What a booking domain serves besides its own pages: the calls those pages make. */
+const DOMAIN_CALLS = /^\/api\/(availability|payments\/checkout|payments\/stripe\/success|payments\/paypal\/return|queue\/[^/]+|logos\/[^/]+)$/;
+
+/**
+ * A business's own booking domain (white label): its booking pages and its clients' private links, and
+ * nothing of CalBuz's. Its /{slug} pages keep their paths, and / is the main booking page.
+ */
+async function bookingDomain(request: NextRequest, host: string, path: string) {
+  // Only verified domains attached to this deployment may serve a booking page.
+  const b = await db.query.businesses.findFirst({
+    where: eq(businesses.customDomain, host),
+    columns: { id: true, slug: true, suspendedAt: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+  });
+  if (!b || b.suspendedAt) return new NextResponse("Domain unavailable", { status: 404 });
+  if (!hasPro(b)) {
+    // The plan ended: links already sent keep working, on CalBuz's address.
+    if (path === DOMAIN_CHECK_PATH || path.includes(".")) return new NextResponse(null, { status: 404 });
+    const home = new URL(siteOrigin);
+    home.pathname = path === "/" ? `/${b.slug}` : path;
+    home.search = request.nextUrl.search;
+    return NextResponse.redirect(home, 303);
+  }
+  if (path === DOMAIN_CHECK_PATH) return new NextResponse(domainProof(b.id), { headers: { "Cache-Control": "no-store" } });
+  if (path === "/robots.txt") return new NextResponse("User-agent: *\nAllow: /\nDisallow: /api/\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  // CalBuz's own files (sitemap, app manifest, icons): see the matcher below.
+  if (path.includes(".")) return new NextResponse(null, { status: 404 });
+  if (path === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/" + b.slug;
+    return NextResponse.rewrite(url, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (path === `/${b.slug}` || path.startsWith(`/${b.slug}/`) || path.startsWith(`/api/brand/${b.slug}/`) || DOMAIN_CALLS.test(path)) return NextResponse.next();
+  const [, kind, token] = path.split("/");
+  if (token && ["b", "s", "p"].includes(kind)) {
+    return (await linkOwner(kind, token)) === b.id ? NextResponse.next() : new NextResponse(null, { status: 404 });
+  }
+  if (path.startsWith("/api/")) return new NextResponse(null, { status: 404 });
+  return NextResponse.redirect(new URL(`https://${host}/`), 303);
 }
 
 /**
@@ -52,34 +100,7 @@ export async function proxy(request: NextRequest) {
     ["calbuz.com", "www.calbuz.com", "localhost", "127.0.0.1", "[", "0.0.0.0"].includes(host) ||
     host.endsWith(".vercel.app") ||
     host === new URL(process.env.APP_URL || "http://localhost").hostname;
-  if (!firstParty) {
-    // Only verified domains attached to this deployment may serve a booking page.
-    const b = await db.query.businesses.findFirst({
-      where: eq(businesses.customDomain, host),
-      columns: { id: true, slug: true, suspendedAt: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
-    });
-    if (!b || b.suspendedAt || !hasPro(b)) return new NextResponse("Domain unavailable", { status: 404 });
-    if (path === "/") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/" + b.slug;
-      return NextResponse.rewrite(url, { headers: { "Cache-Control": "private, no-store" } });
-    }
-    if (path === "/" + b.slug || path.startsWith("/" + b.slug + "/") || path === "/api/availability") {
-      return NextResponse.next();
-    }
-    if (path.startsWith("/b/")) {
-      const visit = await db.query.bookings.findFirst({
-        where: eq(bookings.manageToken, path.split("/")[2]),
-        columns: { businessId: true },
-      });
-      if (!visit || visit.businessId !== b.id) return new NextResponse(null, { status: 404 });
-      return NextResponse.next();
-    }
-    const canonical = new URL("https://www.calbuz.com");
-    canonical.pathname = path;
-    canonical.search = request.nextUrl.search;
-    return NextResponse.redirect(canonical, 303);
-  }
+  if (!firstParty) return bookingDomain(request, host, path);
   if (/^\/(?:login|signup|pricing|features|solutions|blog|help|integrations|support|about|terms|privacy|refunds)?(?:\/.*)?$/.test(path)
     && request.method === "GET" && !request.cookies.has(COOKIE)
     && !request.headers.has("next-router-prefetch") && !request.headers.has("rsc")
@@ -122,6 +143,13 @@ export const config = {
     "/",
     {
       source: "/((?!_next|.*\\..*).*)",
+      missing: [
+        { type: "host", value: "(localhost|127\\.0\\.0\\.1|calbuz\\.com|www\\.calbuz\\.com|.*\\.vercel\\.app)" },
+      ],
+    },
+    {
+      // CalBuz's own files, which a booking domain must not serve (the rule above skips paths with a dot).
+      source: "/(robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest|icon\\.svg|apple-icon\\.png|opengraph-image\\.png|twitter-image\\.png)",
       missing: [
         { type: "host", value: "(localhost|127\\.0\\.0\\.1|calbuz\\.com|www\\.calbuz\\.com|.*\\.vercel\\.app)" },
       ],

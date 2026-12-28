@@ -1,3 +1,5 @@
+import { headerName } from "./white-label";
+
 /**
  * Minimal iCalendar (RFC 5545) invite, so the client's phone reminds them
  * even if no WhatsApp reminder is sent.
@@ -11,7 +13,10 @@ export interface IcsEvent {
   description?: string;
   location?: string;
   url?: string;
-  organizerName?: string;
+  /** Shown as the event's organizer. The address must be one the email really comes from. */
+  organizer?: { name: string; email: string } | null;
+  /** White label: leaves CalBuz's name out of the file. */
+  unbranded?: boolean;
   /** Bumped each time the event moves, so calendars update it instead of adding another. */
   sequence?: number;
   /** Minutes before start for the phone alarm. */
@@ -56,7 +61,7 @@ export function buildIcs(event: IcsEvent, now = new Date()): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//CalBuz//Booking//EN",
+    `PRODID:-//${event.unbranded ? "Online booking" : "CalBuz"}//Booking//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
@@ -70,7 +75,8 @@ export function buildIcs(event: IcsEvent, now = new Date()): string {
   if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
   if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`);
   if (event.url) lines.push(`URL:${event.url}`);
-  if (event.organizerName) lines.push(`ORGANIZER;CN=${escapeText(event.organizerName)}:noreply@calbuz.com`);
+  // A parameter value: quoted, so commas and colons in a name are safe.
+  if (event.organizer) lines.push(`ORGANIZER;CN="${headerName(event.organizer.name)}":mailto:${event.organizer.email}`);
   for (const minutes of event.alarmMinutesBefore ?? [24 * 60, 60]) {
     lines.push(
       "BEGIN:VALARM",

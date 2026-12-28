@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 
 export default function LegalLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-screen">
+      <CalbuzExtras />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-5 py-4">
           <Link href="/" aria-label="CalBuz home">

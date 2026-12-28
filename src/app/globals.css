@@ -335,7 +335,7 @@ html[data-splash] .signin-splash {
 html.dark[data-splash] .signin-splash {
   background: var(--color-night);
 }
-html[data-splash] body {
+html[data-splash]:has(.signin-splash) body {
   overflow: hidden;
 }
 .signin-splash-inner {

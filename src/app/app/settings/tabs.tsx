@@ -10,6 +10,7 @@ const tabs = [
   { href: "/app/settings/email", label: "Email sender" },
   { href: "/app/settings/share", label: "Share & embed" },
   { href: "/app/settings/booking-page", label: "Booking page" },
+  { href: "/app/settings/white-label", label: "White label" },
   { href: "/app/settings/tools", label: "Tracking & tools" },
   { href: "/app/settings/brands", label: "Brands" },
   { href: "/app/settings/billing", label: "Plan & billing" },

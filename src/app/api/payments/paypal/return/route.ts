@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { appOrigin } from "@/server/google";
 import { settlePaypalOrder } from "@/server/payments";
+import { backToBooking } from "@/server/payments/back";
 
 /** PayPal sends the client back here after they approve (?token=<order id>); CalBuz captures the payment. */
 export async function GET(request: Request) {
@@ -8,7 +8,6 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
   const manage = q.get("b") ?? "";
   const order = q.get("token") ?? "";
-  const origin = appOrigin(request.url);
   if (!/^[A-Za-z0-9_-]{10,100}$/.test(manage)) return new Response("Bad request", { status: 400 });
   let state = "pending";
   try {
@@ -19,5 +18,5 @@ export async function GET(request: Request) {
     console.error("[payments] PayPal capture failed:", err instanceof Error ? err.message : err);
     state = "failed";
   }
-  return Response.redirect(`${origin}/b/${manage}?pay=${state}`, 303);
+  return backToBooking(manage, state);
 }

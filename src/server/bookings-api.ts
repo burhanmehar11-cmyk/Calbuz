@@ -11,10 +11,13 @@ export async function bookingsAccount(request: Request) {
   if (!key) return null;
   const account = await db.query.businesses.findFirst({
     where: eq(businesses.apiKeyHash, sha256(key)),
-    columns: { suspendedAt: true, id: true, slug: true, timezone: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true },
+    columns: {
+      suspendedAt: true, id: true, slug: true, timezone: true, plan: true, trialEndsAt: true, paddleSubscriptionId: true,
+      customDomain: true, customDomainLiveAt: true,
+    },
   });
   if (!account || account.suspendedAt || !hasPro(account)) return null;
-  return { id: account.id, slug: account.slug, timezone: account.timezone, team: hasTeam(account) };
+  return { ...account, team: hasTeam(account) };
 }
 
 export async function readBookings(businessId: string, after: number, range?: { from: Date; until: Date }) {

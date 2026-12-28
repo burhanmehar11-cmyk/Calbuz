@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LinkIcon } from "lucide-react";
-import { getOpenSingleUseLink } from "@/server/public";
+import { clientMetadata } from "@/server/client-metadata";
+import { getLinkBusiness, getOpenSingleUseLink } from "@/server/public";
 import { BookingPage } from "../../[slug]/[service]/booking-page";
 import { BookingThemeFooter } from "@/components/booking-footer";
 
-export const metadata: Metadata = { title: "Book", robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/s/[token]">): Promise<Metadata> {
+  // Used links too: they still say whose they are.
+  const business = await getLinkBusiness((await params).token);
+  const page = { title: "Book", robots: { index: false } };
+  return business ? clientMetadata(business, page) : page;
+}
 
 async function SingleUse({ params }: { params: PageProps<"/s/[token]">["params"] }) {
   const { token } = await params;

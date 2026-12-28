@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { appOrigin } from "@/server/google";
 import { settleStripeSession } from "@/server/payments";
+import { backToBooking } from "@/server/payments/back";
 
 /** Stripe Checkout sends the client back here; the payment is checked with Stripe, not taken from the URL. */
 export async function GET(request: Request) {
@@ -8,7 +8,6 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
   const token = q.get("b") ?? "";
   const session = q.get("session_id") ?? "";
-  const origin = appOrigin(request.url);
   if (!/^[A-Za-z0-9_-]{10,100}$/.test(token)) return new Response("Bad request", { status: 400 });
   let state = "pending";
   try {
@@ -17,5 +16,5 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("[payments] Stripe return check failed:", err instanceof Error ? err.message : err);
   }
-  return Response.redirect(`${origin}/b/${token}?pay=${state}`, 303);
+  return backToBooking(token, state);
 }

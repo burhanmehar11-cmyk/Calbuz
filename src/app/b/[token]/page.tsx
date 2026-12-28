@@ -3,7 +3,8 @@ import { meetingLabel } from "@/lib/meetings";
 import { hostLabel } from "@/lib/hosts";
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { CalendarClock, CalendarPlus, CheckCircle2, CreditCard, ExternalLink, Hourglass, MapPin, Video, XCircle } from "lucide-react";
 import { Brand, BusinessHeader } from "@/components/business-header";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
@@ -31,8 +32,14 @@ import { hasPro } from "@/lib/access";
 import { currencyDigits } from "@/lib/money";
 import { redirectTarget } from "@/lib/after-booking";
 import { AfterBookingRedirect } from "@/components/after-booking-redirect";
+import { liveDomain } from "@/lib/white-label";
+import { clientMetadata } from "@/server/client-metadata";
 
-export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/b/[token]">): Promise<Metadata> {
+  const data = await getBookingByToken((await params).token);
+  const page = { title: "Your booking", robots: { index: false } };
+  return data ? clientMetadata(data.business, page) : page;
+}
 
 async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const { token } = await params;
@@ -40,6 +47,12 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const data = await getBookingByToken(token);
   if (!data) notFound();
   const { booking, business, service, client, staff } = data;
+  // A business with its own booking domain: older links and WhatsApp buttons, which open calbuz.com, go on to it.
+  const domain = liveDomain(business);
+  if (domain && (await headers()).get("host") !== domain) {
+    const query = new URLSearchParams(Object.entries(await searchParams).filter((e): e is [string, string] => typeof e[1] === "string"));
+    redirect(`https://${domain}/b/${token}${query.size ? `?${query}` : ""}`);
+  }
   const root = booking.packageSize ? booking : booking.packageRootId ? (await getBookingById(booking.packageRootId))?.booking : null;
   if (next === "1" && root) {
     const target = await resolveBookingTarget({ pack: root.manageToken });
@@ -247,7 +260,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                 </button>
               </form>
             ) : null}
-            <p className="text-xs text-muted">Secure checkout by {payWith.map((p) => (p === "stripe" ? "Stripe" : "PayPal")).join(" or ")}. CalBuz never sees your card.</p>
+            <p className="text-xs text-muted">Secure checkout by {payWith.map((p) => (p === "stripe" ? "Stripe" : "PayPal")).join(" or ")}. Your card details go straight to them.</p>
           </div>
         ) : booking.paymentStatus === "due" && !cancelled && !direct.methods.length ? (
           <p className="mt-4 rounded-[10px] bg-accent/15 p-3 text-sm">

@@ -6,12 +6,12 @@ import { bookings, members, type Business, type Member, type Service } from "@/d
 import { hasPro } from "@/lib/access";
 import { MEMBER_TOKEN, memberPrice, quarterOf } from "@/lib/members";
 import { randomToken } from "@/lib/password";
-import { appUrl } from "./messages";
+import { clientUrl } from "./messages";
 
 /** Most members one workspace holds. */
 export const MEMBER_LIMIT = 50_000;
 
-export const memberLink = (business: Pick<Business, "slug">, m: Pick<Member, "linkToken">) => appUrl(`/${business.slug}/m/${m.linkToken}`);
+export const memberLink = (business: Parameters<typeof clientUrl>[0], m: Pick<Member, "linkToken">) => clientUrl(business, `/${business.slug}/m/${m.linkToken}`);
 
 /** The active member behind a personal link, if the workspace's plan includes members. */
 export async function memberByToken(business: Business, token: string | null | undefined) {
@@ -63,7 +63,7 @@ export async function memberQuote(tx: Tx | typeof db, member: Member, service: S
   return memberPrice(service, await freeUsed(tx, member, service, at, timeZone));
 }
 
-export function apiMember(business: Pick<Business, "slug">, m: Member) {
+export function apiMember(business: Parameters<typeof clientUrl>[0], m: Member) {
   return {
     id: m.id, email: m.email, name: m.name, externalId: m.externalId, active: m.active,
     bookingUrl: memberLink(business, m), createdAt: m.createdAt, updatedAt: m.updatedAt,

@@ -29,6 +29,7 @@ import {
   UserCheck,
   Wallet,
 } from "lucide-react";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 import { Avatar, AvatarStack, type FaceName } from "@/components/landing/avatar";
 import { AiBooking } from "@/components/landing/ai-booking";
@@ -234,6 +235,7 @@ const FOOTER = [
 export default function Home() {
   return (
     <div className="theme-light min-h-screen overflow-x-clip bg-white">
+      <CalbuzExtras />
       <JsonLd data={{
         "@graph": [
           ...brandGraph(),

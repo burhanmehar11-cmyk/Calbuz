@@ -1,4 +1,5 @@
 import { purgeSignIns } from "@/server/admin/networks";
+import { checkDueDomains } from "@/server/domains";
 import { sendDueReminders } from "@/server/email";
 import { retryIntegrationSync } from "@/server/integrations/sync";
 import { testClock } from "@/server/test-clock";
@@ -26,5 +27,10 @@ export async function GET(request: Request) {
     console.error("Trial ended emails failed", err);
     return 0;
   });
-  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails }, { headers: { "Cache-Control": "no-store" } });
+  // Last: a domain that doesn't answer takes seconds to give up on.
+  const domains = await checkDueDomains(now).catch((err) => {
+    console.error("Booking domain checks failed", err);
+    return null;
+  });
+  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails, domains }, { headers: { "Cache-Control": "no-store" } });
 }

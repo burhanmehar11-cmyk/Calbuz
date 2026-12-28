@@ -1,14 +1,29 @@
+import { mix, rgba } from "./white-label";
+
 /**
  * The look of every CalBuz email: an Indigo band with the CalBuz logo, a white
- * card, details in a tinted panel and one clear button. Table layout and
- * inline styles only, so it holds up in Gmail, Outlook and Apple Mail.
- * Pure: no I/O. `origin` is the site's address, for the logo images.
+ * card, details in a tinted panel and one clear button. With `brand` (white
+ * label) the band, colours and footer are the business's own and nothing of
+ * CalBuz's shows. Table layout and inline styles only, so it holds up in Gmail,
+ * Outlook and Apple Mail. Pure: no I/O. `origin` is the site's address, for the logo images.
  */
 
 export type Tone = "good" | "info" | "warn" | "bad";
 
+/** White label: the business's own look in place of CalBuz's. */
+export interface ShellBrand {
+  name: string;
+  logoUrl?: string | null;
+  /** #RRGGBB dark enough for white text, as saved brand colours are. Null = CalBuz's default colour. */
+  color?: string | null;
+  /** The business's booking page. */
+  url: string;
+  address?: string | null;
+}
+
 export interface ShellInput {
   origin: string;
+  brand?: ShellBrand | null;
   /** Inbox preview line (hidden in the email). */
   preheader?: string;
   /** A small pill above the heading, e.g. "Booking confirmed". */
@@ -30,8 +45,9 @@ export interface ShellInput {
   unsubscribeUrl?: string | null;
 }
 
-const C = {
-  brand: "#3B35E1",
+const DEFAULT_COLOR = "#3B35E1";
+const BASE = {
+  brand: DEFAULT_COLOR,
   brand2: "#5B4BFF",
   ink: "#0E0F17",
   muted: "#56596D",
@@ -40,6 +56,16 @@ const C = {
   tint: "#ECEBFF",
   page: "#EEF0FA",
 };
+
+type Palette = typeof BASE;
+/** The same scheme built around another colour. */
+const paletteFor = (color: string): Palette => ({
+  ...BASE,
+  brand: color,
+  brand2: mix(color, "#FFFFFF", 0.14),
+  tint: mix(color, "#FFFFFF", 0.9),
+  page: mix(color, "#FFFFFF", 0.93),
+});
 
 const TONE: Record<Tone, { bg: string; fg: string; dot: string }> = {
   good: { bg: "#E7F6EF", fg: "#0E6B4C", dot: "#12805C" },
@@ -61,7 +87,14 @@ export const esc = (s: string) =>
 
 const FONT = "'DM Sans','Helvetica Neue',Helvetica,Arial,sans-serif";
 
-function paragraph(p: string): string {
+/** The business's logo, or its initial, in a circle. */
+function mark(name: string, logoUrl: string | null | undefined, color: string, border: string): string {
+  return logoUrl
+    ? `<img src="${esc(logoUrl)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:22px;border:2px solid #fff;background:#ffffff;object-fit:cover">`
+    : `<div style="width:44px;height:44px;border-radius:22px;background:${BASE.panel};border:1px solid ${border};color:${color};font-size:19px;font-weight:bold;line-height:44px;text-align:center">${esc(([...name.trim()][0] ?? "C").toUpperCase())}</div>`;
+}
+
+function paragraph(p: string, C: Palette): string {
   const lines = p.split("\n");
   if (lines.every((l) => l.startsWith("• ") || !l.trim()) || lines.some((l) => l.startsWith("• "))) {
     const out: string[] = [];
@@ -80,21 +113,18 @@ function paragraph(p: string): string {
 }
 
 export function emailShell(i: ShellInput): { html: string; text: string } {
-  const logo = `${i.origin}/brand/email-logo-white.png`;
-  const mark = `${i.origin}/brand/email-logo.png`;
-  const b = i.business;
-  const initial = (b?.name.trim()[0] ?? "C").toUpperCase();
+  const brand = i.brand;
+  const C = brand ? paletteFor(brand.color ?? DEFAULT_COLOR) : BASE;
+  const tones = brand ? { ...TONE, info: { bg: C.tint, fg: mix(C.brand, "#000000", 0.15), dot: C.brand } } : TONE;
+  // White label puts the business in the band itself.
+  const b = brand ? null : i.business;
   const businessRow = b
     ? `<tr><td style="padding:0 32px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td valign="middle" style="padding-right:12px">${
-        b.logoUrl
-          ? `<img src="${esc(b.logoUrl)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:22px;border:2px solid #fff;object-fit:cover">`
-          : `<div style="width:44px;height:44px;border-radius:22px;background:${C.panel};border:1px solid ${C.line};color:${C.brand};font-size:19px;font-weight:bold;line-height:44px;text-align:center">${esc(initial)}</div>`
-      }</td>
+<td valign="middle" style="padding-right:12px">${mark(b.name, b.logoUrl, C.brand, C.line)}</td>
 <td valign="middle" style="font-size:15px;font-weight:bold;color:${C.ink}">${esc(b.name)}</td></tr></table></td></tr>`
     : "";
   const badge = i.badge
-    ? `<tr><td style="padding:${b ? "18px" : "4px"} 32px 0"><span style="display:inline-block;background:${TONE[i.badge.tone].bg};color:${TONE[i.badge.tone].fg};border-radius:999px;padding:5px 12px 5px 10px;font-size:12px;font-weight:bold;letter-spacing:0.02em"><span style="display:inline-block;width:7px;height:7px;border-radius:4px;background:${TONE[i.badge.tone].dot};margin-right:6px;vertical-align:1px"></span>${esc(i.badge.label)}</span></td></tr>`
+    ? `<tr><td style="padding:${b ? "18px" : "4px"} 32px 0"><span style="display:inline-block;background:${tones[i.badge.tone].bg};color:${tones[i.badge.tone].fg};border-radius:999px;padding:5px 12px 5px 10px;font-size:12px;font-weight:bold;letter-spacing:0.02em"><span style="display:inline-block;width:7px;height:7px;border-radius:4px;background:${tones[i.badge.tone].dot};margin-right:6px;vertical-align:1px"></span>${esc(i.badge.label)}</span></td></tr>`
     : "";
   const rows = i.rows?.length
     ? `<tr><td style="padding:4px 32px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.panel};border:1px solid ${C.line};border-radius:16px">
@@ -116,9 +146,21 @@ ${i.rows
         .join("")}</td></tr>`
     : "";
   const button = i.button
-    ? `<tr><td style="padding:16px 32px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.brand}" style="border-radius:14px;background:${C.brand};box-shadow:0 8px 20px rgba(59,53,225,0.28)"><a href="${esc(i.button.url)}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:14px">${esc(i.button.label)} &rarr;</a></td></tr></table></td></tr>`
+    ? `<tr><td style="padding:16px 32px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.brand}" style="border-radius:14px;background:${C.brand};box-shadow:0 8px 20px ${rgba(C.brand, 0.28)}"><a href="${esc(i.button.url)}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:14px">${esc(i.button.label)} &rarr;</a></td></tr></table></td></tr>`
     : "";
   const note = i.note ? `<tr><td style="padding:16px 32px 0;font-size:13px;line-height:1.6;color:${C.muted}">${esc(i.note)}</td></tr>` : "";
+
+  const band = brand
+    ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="padding-right:14px">${mark(brand.name, brand.logoUrl, C.brand, "#ffffff")}</td>
+<td valign="middle"><a href="${esc(brand.url)}" style="font-size:19px;line-height:1.3;font-weight:bold;color:#ffffff;text-decoration:none">${esc(brand.name)}</a></td></tr></table>`
+    : `<a href="${esc(i.origin)}" style="text-decoration:none"><img src="${i.origin}/brand/email-logo-white.png" width="116" alt="CalBuz" style="display:block;border:0;width:116px;height:auto;color:#ffffff;font-size:20px;font-weight:bold"></a>`;
+  const small = (html: string, top: number) => `<p style="margin:${top}px 0 0;font-size:12px;line-height:1.6;color:${C.muted}">${html}</p>`;
+  const link = (url: string, label: string) => `<a href="${esc(url)}" style="color:${C.muted};text-decoration:underline">${esc(label)}</a>`;
+  const foot = brand
+    ? [small(`<strong style="color:${C.ink}">${esc(brand.name)}</strong>`, 0), brand.address ? small(esc(brand.address), 4) : "", small(esc(i.footer), 6)].join("\n")
+    : `<a href="${esc(i.origin)}" style="text-decoration:none"><img src="${i.origin}/brand/email-logo.png" width="84" alt="CalBuz" style="display:block;border:0;width:84px;height:auto;opacity:0.85;color:${C.brand};font-size:15px;font-weight:bold"></a>
+${small(esc(i.footer), 12)}
+${small([link(`${i.origin}/help`, "Help centre"), link(`${i.origin}/privacy`, "Privacy"), ...(i.unsubscribeUrl ? [link(i.unsubscribeUrl, "Unsubscribe")] : [])].join(" &nbsp;·&nbsp; "), 6)}`;
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${LIGHT_ONLY}<title>${esc(i.heading)}</title></head>
 <body style="margin:0;padding:0;background:${C.page};font-family:${FONT};color:${C.ink};-webkit-font-smoothing:antialiased">
@@ -127,13 +169,13 @@ ${i.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;border-radius:24px;border:1px solid ${C.line};box-shadow:0 18px 40px rgba(14,15,23,0.08);border-collapse:separate;overflow:hidden">
 <tr><td bgcolor="${C.brand}" style="background:${C.brand};background-image:linear-gradient(135deg,${C.brand} 0%,${C.brand2} 100%);border-radius:23px 23px 0 0;padding:24px 32px">
-<a href="${esc(i.origin)}" style="text-decoration:none"><img src="${logo}" width="116" alt="CalBuz" style="display:block;border:0;width:116px;height:auto;color:#ffffff;font-size:20px;font-weight:bold"></a>
+${band}
 </td></tr>
 <tr><td style="height:26px;line-height:26px;font-size:0">&nbsp;</td></tr>
 ${businessRow}
 ${badge}
 <tr><td style="padding:12px 32px 10px"><h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:bold;letter-spacing:-0.01em;color:${C.ink}">${esc(i.heading)}</h1></td></tr>
-${i.paragraphs?.length ? `<tr><td style="padding:4px 32px 0">${i.paragraphs.map(paragraph).join("")}</td></tr>` : ""}
+${i.paragraphs?.length ? `<tr><td style="padding:4px 32px 0">${i.paragraphs.map((p) => paragraph(p, C)).join("")}</td></tr>` : ""}
 ${rows}
 ${sections}
 ${button}
@@ -141,16 +183,14 @@ ${note}
 <tr><td style="height:30px;line-height:30px;font-size:0">&nbsp;</td></tr>
 </table></td></tr>
 <tr><td align="center" style="padding:26px 24px 0">
-<a href="${esc(i.origin)}" style="text-decoration:none"><img src="${mark}" width="84" alt="CalBuz" style="display:block;border:0;width:84px;height:auto;opacity:0.85;color:${C.brand};font-size:15px;font-weight:bold"></a>
-<p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:${C.muted}">${esc(i.footer)}</p>
-<p style="margin:6px 0 0;font-size:12px;color:${C.muted}"><a href="${esc(i.origin)}/help" style="color:${C.muted};text-decoration:underline">Help centre</a> &nbsp;·&nbsp; <a href="${esc(i.origin)}/privacy" style="color:${C.muted};text-decoration:underline">Privacy</a>${i.unsubscribeUrl ? ` &nbsp;·&nbsp; <a href="${esc(i.unsubscribeUrl)}" style="color:${C.muted};text-decoration:underline">Unsubscribe</a>` : ""}</p>
+${foot}
 </td></tr>
 </table>
 </td></tr></table>
 </body></html>`;
 
   const text = [
-    b ? b.name : null,
+    (brand ?? b)?.name ?? null,
     i.badge ? `[${i.badge.label}]` : null,
     i.heading,
     "",
@@ -164,7 +204,7 @@ ${note}
     "—",
     i.footer,
     i.unsubscribeUrl ? `Unsubscribe: ${i.unsubscribeUrl}` : null,
-    "CalBuz · " + i.origin,
+    brand ? [brand.name, brand.address, brand.url].filter(Boolean).join(" · ") : "CalBuz · " + i.origin,
   ]
     .filter((l) => l !== null)
     .join("\n");

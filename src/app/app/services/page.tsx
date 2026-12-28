@@ -14,7 +14,7 @@ import { Tabs } from "@/components/tabs";
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
-import { appUrl, loadTemplates, messageLink } from "@/server/messages";
+import { bookingPageUrl, clientUrl, loadTemplates, messageLink } from "@/server/messages";
 import { deleteSingleUseLink } from "../actions";
 import { BusinessAvatar } from "@/components/business-header";
 import { OneTimeLinkForm } from "./one-time-link-form";
@@ -42,7 +42,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
   const list = allServices.filter((s) => canOffer(business, s));
   const locked = allServices.filter((s) => !canOffer(business, s));
   const openLinks = links.filter((l) => list.some((s) => s.id === l.serviceId));
-  const origin = appUrl("");
+  const origin = clientUrl(business);
   const pagePath = `/${business.slug}`;
 
   const tabs = (
@@ -81,7 +81,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
             <ul className="divide-y divide-line overflow-hidden rounded-[16px] border border-line bg-surface">
               {openLinks.map((l) => {
                 const service = list.find((s) => s.id === l.serviceId);
-                const url = appUrl(`/s/${l.token}`);
+                const url = clientUrl(business, `/s/${l.token}`);
                 return (
                   <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                     <span className="size-2.5 shrink-0 rounded-full" style={{ background: service?.color ?? "#3B35E1" }} />
@@ -111,7 +111,7 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
   }
 
   const cards: ServiceCardData[] = list.map((s) => {
-    const url = appUrl(`/${business.slug}/${s.slug}`);
+    const url = clientUrl(business, `/${business.slug}/${s.slug}`);
     return {
       id: s.id,
       name: s.name,
@@ -150,10 +150,10 @@ async function Scheduling({ searchParams }: { searchParams: PageProps<"/app/serv
         <BusinessAvatar name={business.name} logoId={business.logoId} size={48} />
         <div className="min-w-0 flex-1">
           <p className="font-bold text-ink">{business.name}</p>
-          <p className="truncate text-sm text-muted">{appUrl(pagePath).replace(/^https?:\/\//, "")}</p>
+          <p className="truncate text-sm text-muted">{bookingPageUrl(business).replace(/^https?:\/\//, "")}</p>
         </div>
         <div className="flex gap-2">
-          <CopyButton text={appUrl(pagePath)} />
+          <CopyButton text={bookingPageUrl(business)} />
           <Link href={pagePath} target="_blank" className="btn-secondary btn-sm">
             <ExternalLink size={15} /> View booking page
           </Link>

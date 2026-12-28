@@ -8,13 +8,16 @@ import { hasTeam } from "@/lib/access";
 /** Brands (workspaces) one owner can have, the main one included. A Team plan feature. */
 export const BRAND_LIMIT = 5;
 
-export type BrandSummary = Pick<Business, "id" | "name" | "slug" | "logoId" | "brandOf" | "plan">;
+export type BrandSummary = Pick<Business, "id" | "name" | "slug" | "logoId" | "brandOf" | "plan" | "trialEndsAt" | "paddleSubscriptionId" | "customDomain" | "customDomainLiveAt">;
 
 export function listBrands(ownerId: string): Promise<BrandSummary[]> {
   return db.query.businesses.findMany({
     where: eq(businesses.ownerId, ownerId),
     orderBy: [asc(businesses.createdAt), asc(businesses.id)],
-    columns: { id: true, name: true, slug: true, logoId: true, brandOf: true, plan: true },
+    columns: {
+      id: true, name: true, slug: true, logoId: true, brandOf: true, plan: true,
+      trialEndsAt: true, paddleSubscriptionId: true, customDomain: true, customDomainLiveAt: true,
+    },
   });
 }
 

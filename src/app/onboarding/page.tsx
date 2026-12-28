@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses } from "@/db/schema";
 import { requireUser } from "@/server/auth";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 import { allTimeZones, countryOptions, isCountryCode } from "@/lib/countries";
 import { examplePhone } from "@/lib/phone";
@@ -40,6 +41,7 @@ async function Gate() {
 export default function OnboardingPage() {
   return (
     <div className="flex min-h-screen flex-col items-center px-5 py-10">
+      <CalbuzExtras />
       <div className="mb-8"><Logo size={34} /></div>
       <div className="card w-full max-w-md p-6 sm:p-8">
         <Suspense fallback={<p className="text-muted">Loading…</p>}>

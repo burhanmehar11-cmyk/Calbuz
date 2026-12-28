@@ -3,6 +3,7 @@ import { guestHoldMessage } from "@/lib/workspace-safety";
 import { effectiveBusiness, canOffer, hasTeam, hasPro } from "@/lib/access";
 import { fixedMeeting } from "@/lib/meetings";
 import "server-only";
+import { cache } from "react";
 import { recordEventSafe } from "./activity";
 import { and, asc, desc, eq, gt, or, isNull, max, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -402,11 +403,11 @@ export async function createFrontDeskBooking(args: {
 }
 
 /** Loads a booking with everything the confirmation and owner views show. */
-export async function getBookingByToken(token: string) {
+export const getBookingByToken = cache(async (token: string) => {
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.manageToken, token) });
   if (!booking) return null;
   return withRelations(booking);
-}
+});
 
 export async function getBookingById(id: string) {
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.id, id) });

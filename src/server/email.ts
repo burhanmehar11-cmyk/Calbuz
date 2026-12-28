@@ -24,10 +24,11 @@ import { emailShell, type ShellInput } from "@/lib/email-shell";
 import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { formatMoney } from "@/lib/money";
 import { formatDate, formatTime } from "@/lib/time";
+import { headerName, whiteLabel, whiteLabelEmail } from "@/lib/white-label";
 import { recordEventSafe } from "./activity";
 import { businessFrom } from "./sender";
 import { getBookingById, recordBookingEvent, type BookingWithRelations } from "./bookings";
-import { appUrl, manageUrl } from "./messages";
+import { appUrl, bookingPageUrl, clientUrl, manageUrl } from "./messages";
 import { payOptions } from "./payments";
 import { claimable, getClaim, listMethods } from "./payments/manual";
 
@@ -47,6 +48,8 @@ interface Mail {
   to: string;
   /** Defaults to MAIL_FROM (booking emails); CalBuz's own messages pass helloFrom(). */
   from?: string;
+  /** Goes to the business's client: carries the business's name as the sender on Pro. */
+  toClient?: boolean;
   subject: string;
   text: string;
   html: string;
@@ -54,6 +57,15 @@ interface Mail {
   ics?: { filename: string; content: string; method?: "PUBLISH" | "CANCEL" };
   /** One-click unsubscribe (RFC 8058) for product announcements. */
   unsubscribe?: { url: string; post: string };
+}
+
+const sharedFrom = () => process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
+const sharedAddress = () => sharedFrom().match(/<([^>]+)>/)?.[1] ?? sharedFrom();
+
+/** White label without an address of its own: the business's name on CalBuz's shared sending address. */
+function namedFrom(b: Parameters<typeof whiteLabel>[0] & { name: string }) {
+  if (!whiteLabel(b)) return null;
+  return `"${headerName(b.name)}${whiteLabelEmail(b) ? "" : " via CalBuz"}" <${sharedAddress()}>`;
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
@@ -66,10 +78,11 @@ export async function sendMail(mail: Mail): Promise<void> {
     : null;
   if (mail.businessId && !owner) throw new Error("Workspace mail disabled");
   // A business with its own verified sender sends its emails from that address.
-  const from = mail.from ?? (owner ? businessFrom(owner, hasTeam(owner)) : null) ?? process.env.MAIL_FROM ?? "CalBuz <bookings@calbuz.com>";
+  const from =
+    mail.from ?? (owner ? (businessFrom(owner, hasTeam(owner)) ?? (mail.toClient ? namedFrom(owner) : null)) : null) ?? sharedFrom();
   const t = getTransport();
   if (!t) {
-    if (!mail.from && owner?.senderVerifiedAt) console.info(`[email-from] to=${mail.to} from=${from}`);
+    if (!mail.from && from !== sharedFrom()) console.info(`[email-from] to=${mail.to} from=${from}`);
     console.info(`[email] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
     return;
   }
@@ -89,12 +102,25 @@ export async function sendMail(mail: Mail): Promise<void> {
   });
 }
 
+/**
+ * The event's id, the same for a booking's whole life: calendars use it to move the event they have
+ * instead of adding another. Bookings made before 2027 keep the longer id their calendars already know.
+ */
+const icsUid = (b: { id: string; createdAt: Date }) => (b.createdAt < new Date("2027-01-01T00:00:00Z") ? `${b.id}@calbuz.com` : b.id);
+
+/** The organizer calendars show: the business's own address, else CalBuz's shared one, else (white label) nobody. */
+function icsOrganizer(b: BookingWithRelations["business"]) {
+  if (hasTeam(b) && b.senderEmail && b.senderVerifiedAt) return { name: b.senderName || b.name, email: b.senderEmail };
+  return whiteLabel(b) ? null : { name: b.name, email: sharedAddress() };
+}
+
 export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean } = {}): string {
   const { booking, business, service, staff } = data;
   // A guest's copy leaves out the booker's private manage link.
-  const manage = opts.guest ? null : manageUrl(booking);
+  const manage = opts.guest ? null : manageUrl(business, booking);
   return buildIcs({
-    uid: `${booking.id}@calbuz.com`,
+    uid: icsUid(booking),
+    unbranded: whiteLabel(business),
     start: booking.startAt,
     end: booking.endAt,
     title: `${service.name}, ${business.name}`,
@@ -102,15 +128,15 @@ export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean }
       .filter(Boolean)
       .join("\n"),
     location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
-    url: manage ?? appUrl(`/${business.slug}`),
-    organizerName: business.name,
+    url: manage ?? bookingPageUrl(business),
+    organizer: icsOrganizer(business),
     sequence: booking.rescheduleCount,
   });
 }
 
-type LayoutOptions = { badge?: ShellInput["badge"]; business?: Pick<BookingWithRelations["business"], "name" | "logoId"> | null };
+type LayoutOptions = { badge?: ShellInput["badge"]; business?: BookingWithRelations["business"] | null };
 
-/** One email in the CalBuz design: heading, a few rows, one button. */
+/** One email: heading, a few rows, one button. With `business` it goes to that business's client, in its own look on Pro. */
 function layout(
   heading: string,
   rows: [string, string][],
@@ -119,17 +145,24 @@ function layout(
   intro?: string | null,
   opts: LayoutOptions = {},
 ) {
+  const b = opts.business;
+  const logoUrl = b?.logoId ? clientUrl(b, `/api/logos/${b.logoId}?format=png`) : null;
   return emailShell({
     origin: appUrl(),
     preheader: rows.find(([k]) => k === "When")?.[1] ?? undefined,
     badge: opts.badge,
-    business: opts.business ? { name: opts.business.name, logoUrl: opts.business.logoId ? appUrl(`/api/logos/${opts.business.logoId}`) : null } : null,
+    brand: b && whiteLabel(b) ? { name: b.name, logoUrl, color: b.brandColor, url: bookingPageUrl(b), address: b.address } : null,
+    business: b ? { name: b.name, logoUrl } : null,
     heading,
     paragraphs: intro ? [intro] : [],
     rows,
     button,
     note: footer,
-    footer: opts.business ? `Sent for ${opts.business.name} by CalBuz, the online booking page.` : "Sent by CalBuz to the owner of this booking page.",
+    footer: !b
+      ? "Sent by CalBuz to the owner of this booking page."
+      : whiteLabelEmail(b)
+        ? `You're getting this because of a booking with ${b.name}.`
+        : `Sent for ${b.name} by CalBuz, the online booking page.`,
   });
 }
 
@@ -167,7 +200,7 @@ export async function sendGuestEmails(
         : kind === "reminder"
           ? `Reminder: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`
           : `Invitation: ${service.name} on ${formatDate(booking.startAt, tz)}`;
-  const button = booking.meetingUrl && kind !== "cancelled" ? { label: "Join link", url: booking.meetingUrl } : { label: `Visit ${business.name}`, url: appUrl(`/${business.slug}`) };
+  const button = booking.meetingUrl && kind !== "cancelled" ? { label: "Join link", url: booking.meetingUrl } : { label: `Visit ${business.name}`, url: bookingPageUrl(business) };
   const footer =
     kind === "cancelled"
       ? `${client.name}'s booking was cancelled, so this time is off your calendar.`
@@ -179,6 +212,7 @@ export async function sendGuestEmails(
   for (const to of guests) {
     try {
       await sendMail({ businessId: business.id,
+        toClient: true,
         to,
         replyTo: replyTo ?? client.email ?? undefined,
         subject,
@@ -234,12 +268,12 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
       const { html, text } = layout(
         `Your booking with ${business.name} is cancelled`,
         rows,
-        { label: "Book another time", url: appUrl(`/${business.slug}`) },
+        { label: "Book another time", url: bookingPageUrl(business) },
         business.policyText?.trim() || "Thanks for letting us know.",
         null,
         { badge: { label: "Cancelled", tone: "bad" }, business }
       );
-      await sendMail({ businessId: business.id, to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
+      await sendMail({ businessId: business.id, toClient: true, to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
     }
     await recordBookingEvent(booking, "messaging.cancellation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName(), to_client: !!client.email, to_owner: !!owner });
   } catch (err) {
@@ -346,7 +380,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
               : pay === "direct"
                 ? `How to pay ${owed}`
                 : booking.packageSize || booking.packageRootId ? "Manage package" : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
-          url: manageUrl(booking),
+          url: manageUrl(business, booking),
         },
         [
           pending
@@ -369,6 +403,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
         },
       );
       await sendMail({ businessId: business.id,
+        toClient: true,
         to: client.email!,
         replyTo: owner?.email,
         subject: moved
@@ -475,9 +510,13 @@ function emailVars(data: BookingWithRelations, tz: string): EmailVars {
     date: formatDate(data.booking.startAt, tz),
     time: formatTime(data.booking.startAt, tz),
     staff: data.hosts.length ? hostLabel(data.hosts.map((h) => h.name)) : data.business.name,
-    link: manageUrl(data.booking),
+    link: manageUrl(data.business, data.booking),
   };
 }
+
+/** Where clients' replies go: the business, not the shared sending address. */
+const ownerEmail = async (ownerId: string) =>
+  (await db.query.users.findFirst({ where: eq(users.id, ownerId), columns: { email: true } }))?.email;
 
 /** Marks automatic emails as done; returns false if another run got there first. */
 async function claimSend(bookingId: string, kinds: string[]): Promise<boolean> {
@@ -548,14 +587,17 @@ async function sendReminderEmails(now: Date): Promise<number> {
     const { html, text } = layout(
       `Reminder: ${data.service.name} with ${data.business.name}`,
       whenRows(data, tz, await payWay(data)),
-      { label: "View, change or cancel", url: manageUrl(data.booking) },
+      { label: "View, change or cancel", url: manageUrl(data.business, data.booking) },
       "Can't make it? Please cancel or change your time so someone else can book it.",
       send.message ? renderEmail(send.message, vars) : null,
       { badge: { label: "Reminder", tone: "info" }, business: data.business }
     );
     try {
+      const replyTo = await ownerEmail(data.business.ownerId);
       await sendMail({ businessId: data.business.id,
+        toClient: true,
         to: data.client.email,
+        replyTo,
         subject: send.subject
           ? renderEmail(send.subject, vars)
           : `Reminder: ${data.service.name}, ${formatDate(data.booking.startAt, tz)} ${formatTime(data.booking.startAt, tz)}`,
@@ -563,7 +605,7 @@ async function sendReminderEmails(now: Date): Promise<number> {
         text,
       });
       sent++;
-      await sendGuestEmails(data, "reminder");
+      await sendGuestEmails(data, "reminder", replyTo);
       await db.update(bookings).set({ reminderEmailAt: new Date() }).where(eq(bookings.id, id));
       await recordBookingEvent(data.booking, "messaging.reminder_email", { type: "worker", id: "reminders" }, { transport: mailTransportName(), minutesBefore: send.minutesBefore });
     } catch (err) {
@@ -609,13 +651,14 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
     const { html, text } = layout(
       `Thank you from ${data.business.name}`,
       [["Your visit", `${data.service.name}, ${formatDate(data.booking.startAt, tz)}`]],
-      { label: "Book again", url: appUrl(`/${data.business.slug}`) },
-      `You booked ${data.business.name} on CalBuz.`,
+      { label: "Book again", url: bookingPageUrl(data.business) },
+      `Thanks again for booking with ${data.business.name}.`,
       message,
       { badge: { label: "Thank you", tone: "info" }, business: data.business }
     );
     try {
-      await sendMail({ businessId: data.business.id, to: data.client.email, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });
+      const replyTo = await ownerEmail(data.business.ownerId);
+      await sendMail({ businessId: data.business.id, toClient: true, to: data.client.email, replyTo, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });
       sent++;
       await recordBookingEvent(data.booking, "messaging.follow_up_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
     } catch (err) {

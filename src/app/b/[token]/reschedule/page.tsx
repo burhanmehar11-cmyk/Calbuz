@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { io } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/db";
-import { BusinessHeader } from "@/components/business-header";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { blockedMessage, clientChange, policyForClients, policyOf } from "@/lib/booking-policy";
@@ -15,9 +15,14 @@ import { dateKeyInZone, formatDate, formatTime } from "@/lib/time";
 import { isCollective, loadAvailabilityInput, staffForService } from "@/server/availability";
 import { hostLabel } from "@/lib/hosts";
 import { getBookingByToken } from "@/server/bookings";
+import { clientMetadata } from "@/server/client-metadata";
 import { BookingFlow } from "@/app/[slug]/[service]/booking-flow";
 
-export const metadata: Metadata = { title: "Change your time", robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/b/[token]/reschedule">): Promise<Metadata> {
+  const data = await getBookingByToken((await params).token);
+  const page = { title: "Change your time", robots: { index: false } };
+  return data ? clientMetadata(data.business, page) : page;
+}
 
 async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule">["params"] }) {
   const { token } = await params;
@@ -41,13 +46,13 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
 
   if (!check.ok) {
     return (
-      <>
+      <Brand business={business}>
         {header}
         <section className="card p-5" data-testid="reschedule-blocked">
           <h1 className="text-xl font-bold">This booking can’t be moved online</h1>
           <p className="mt-2 text-muted">{blockedMessage("reschedule", check, rules, business.name)}</p>
         </section>
-      </>
+      </Brand>
     );
   }
 
@@ -61,7 +66,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
   });
 
   return (
-    <>
+    <Brand business={business}>
       {header}
       <h1 className="text-2xl font-bold tracking-[-0.01em]">Change your time</h1>
       <p className="mt-1 text-[15px] text-muted" data-testid="current-time">
@@ -97,7 +102,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
           reminder={false}
         />
       </div>
-    </>
+    </Brand>
   );
 }
 

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { SiteNav } from "@/components/landing/site-nav";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="theme-light min-h-screen bg-white text-ink">
+      <CalbuzExtras />
       <SiteNav />
       <main>{children}</main>
       <footer className="border-t border-line">

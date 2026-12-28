@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { redirect } from "next/navigation";
 import { and, asc, eq, isNull, gt, lt, ne, or, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
@@ -95,6 +96,7 @@ async function Agenda({ searchParams }: PageProps<"/m/staff">) {
 export default function StaffPage(props: PageProps<"/m/staff">) {
   return (
     <main className="mx-auto max-w-2xl px-5 py-14">
+      <CalbuzExtras />
       <Suspense>
         <Agenda {...props} />
       </Suspense>

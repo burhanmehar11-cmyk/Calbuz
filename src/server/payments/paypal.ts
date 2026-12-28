@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { IntegrationError } from "../integrations/oauth";
 import { mockLines, mockLog } from "../integrations/mock";
 import { clientId, clientSecret, integrationsMock, paypalApi, PROVIDERS } from "../integrations/providers";
+import { appUrl } from "../messages";
 
 /**
  * PayPal Checkout (Orders v2) with the business's PayPal account as the payee:
@@ -87,10 +88,9 @@ export async function createOrder(input: {
 }): Promise<PaypalOrder> {
   if (integrationsMock()) {
     const id = `MOCKORDER${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
-    const origin = new URL(input.cancelUrl).origin;
     const sep = input.returnUrl.includes("?") ? "&" : "?";
     const url =
-      `${origin}/api/payments/mock/checkout?provider=paypal&id=${id}` +
+      `${appUrl()}/api/payments/mock/checkout?provider=paypal&id=${id}` +
       `&success=${encodeURIComponent(`${input.returnUrl}${sep}token=${id}&PayerID=MOCKPAYER`)}&cancel=${encodeURIComponent(input.cancelUrl)}`;
     mockLog({ type: "paypal_order_created", id, payee: input.merchantId, value: input.value, currency: input.currency });
     return { id, status: "PAYER_ACTION_REQUIRED", approveUrl: url, captureId: null, captureStatus: null };

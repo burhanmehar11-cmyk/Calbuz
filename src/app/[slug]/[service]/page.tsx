@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { clientMetadata, missingPage } from "@/server/client-metadata";
 import { getBusinessBySlug, resolveBookingTarget } from "@/server/public";
 import { BookingPage } from "./booking-page";
 import { BookingThemeFooter } from "@/components/booking-footer";
@@ -13,8 +14,12 @@ export async function generateMetadata({ params, searchParams }: { params: Param
   const business = await getBusinessBySlug(slug);
   const target = business ? await resolveBookingTarget({ business: slug, service: serviceSlug, member: typeof m === "string" ? m : null }) : null;
   const service = target?.service;
-  if (!business || !service) return { title: "Not found" };
-  return { title: `${service.name} · ${business.name}`, description: `Book ${service.name} with ${business.name}.` };
+  if (!business || !service) return missingPage(slug);
+  return clientMetadata(business, {
+    title: `${service.name} · ${business.name}`,
+    description: `Book ${service.name} with ${business.name}.`,
+    path: `/${business.slug}/${service.slug}`,
+  });
 }
 
 async function ServiceBooking({ params, searchParams }: PageProps<"/[slug]/[service]">) {

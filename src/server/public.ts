@@ -29,6 +29,17 @@ export const getActiveService = cache(async (business: Business, slug: string, f
   return service && canOffer(business, service) && (forMember || !service.membersOnly) ? service : null;
 });
 
+/** The business a single-use link belongs to, used or not. */
+export const getLinkBusiness = cache(async (token: string) => {
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) return null;
+  const [row] = await db
+    .select({ business: businesses })
+    .from(singleUseLinks)
+    .innerJoin(businesses, eq(businesses.id, singleUseLinks.businessId))
+    .where(eq(singleUseLinks.token, token));
+  return row && !row.business.suspendedAt ? effectiveBusiness(row.business) : null;
+});
+
 /** An unused single-use link with its business and service (the service may be hidden). */
 export const getOpenSingleUseLink = cache(async (token: string) => {
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(token)) return null;

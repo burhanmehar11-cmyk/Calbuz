@@ -7,7 +7,7 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { dateKeyInZone, formatDate, formatLongDate, formatTime } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
-import { appUrl } from "@/server/messages";
+import { clientUrl } from "@/server/messages";
 import { bestOptionId, getOwnedPoll, tally } from "@/server/polls";
 import { closePollAction } from "../actions";
 import { BookTimeButton } from "./book-button";
@@ -22,7 +22,7 @@ async function Poll({ params, searchParams }: PageProps<"/app/polls/[id]">) {
   if (!data) notFound();
   const { poll, service, votes } = data;
   const tz = business.timezone;
-  const link = appUrl(`/p/${poll.token}`);
+  const link = clientUrl(business, `/p/${poll.token}`);
   const rows = tally(data);
   const best = bestOptionId(data);
   const open = poll.status === "open";

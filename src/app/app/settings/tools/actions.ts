@@ -1,7 +1,6 @@
 "use server";
 import { screenIdentity } from "@/server/workspace-safety";
 
-import { resolveTxt } from "node:dns/promises";
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/db";
@@ -19,7 +18,7 @@ import { normalizeGaId, normalizePixelId } from "@/lib/after-booking";
 export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: string; ok?: string; secret?: string }> {
   const { business } = await requireBusiness();
   const action = fd.get("tool");
-  if (!hasPro(business) && !["remove-domain", "remove-hook", "remove-key"].includes(String(action)))
+  if (!hasPro(business) && !["remove-hook", "remove-key"].includes(String(action)))
     return { error: "Requires Pro." };
   const save = async (patch: Partial<typeof businesses.$inferInsert>) => {
     await db.update(businesses).set(patch).where(eq(businesses.id, business.id));
@@ -44,29 +43,6 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
       await save({ automaticReminders: fd.has("enabled") });
       break;
     }
-    case "domain": {
-      const host = String(fd.get("host") ?? "")
-        .trim()
-        .toLowerCase();
-      if (
-        !business.domainChallenge ||
-        host.length > 253 ||
-        !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/.test(host) ||
-        /\.(calbuz\.com|vercel\.app|localhost)$/.test(host)
-      )
-        return { error: "Enter a booking subdomain, such as book.example.com." };
-      const unsafe = await screenIdentity(business, "domain", host);
-      if (unsafe) return unsafe;
-      const records = await resolveTxt("_calbuz." + host).catch(() => []);
-      if (!records.some((r) => r.join("") === business.domainChallenge))
-        return { error: "The verification record is missing. Check the TXT value and allow time for DNS to update." };
-      try {
-        await save({ customDomain: host });
-      } catch {
-        return { error: "Could not connect that domain. Check if it is already linked." };
-      }
-      return { ok: "Domain ownership verified. Contact CalBuz support to finish setup before sharing the link." };
-    }
     case "analytics": {
       const id = normalizeGaId(String(fd.get("gaId") ?? ""));
       if (id === "invalid") return { error: "Enter a Google tag ID that starts with G- or AW-." };
@@ -79,9 +55,6 @@ export async function saveTool(_: unknown, fd: FormData): Promise<{ error?: stri
       await save({ metaPixelId: id });
       return { ok: id ? "Meta Pixel is on for your booking pages." : "Meta Pixel is off." };
     }
-    case "remove-domain":
-      await save({ customDomain: null });
-      break;
     case "key": {
       const key = "cb_" + randomToken(32);
       await save({ apiKeyHash: sha256(key) });

@@ -11,10 +11,19 @@ import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { freeUsed, memberByToken } from "@/server/members";
+import { clientMetadata, missingPage } from "@/server/client-metadata";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
 
 // A personal link: keep it out of search results and other sites' referrers.
-export const metadata: Metadata = { title: "Member booking", robots: { index: false, follow: false }, referrer: "no-referrer" };
+const PRIVATE = { robots: { index: false, follow: false }, referrer: "no-referrer" } as const;
+
+export async function generateMetadata({ params }: PageProps<"/[slug]/m/[token]">): Promise<Metadata> {
+  const { slug, token } = await params;
+  const business = await getBusinessBySlug(slug);
+  // A link that isn't a member's says nothing about whether the page exists.
+  if (!business || !(await memberByToken(business, token))) return { ...(await missingPage(slug)), ...PRIVATE };
+  return clientMetadata(business, { title: "Member booking", ...PRIVATE });
+}
 
 /** A member's own page: every service they can book, members-only ones included, with their perks. */
 async function MemberHome({ params }: { params: PageProps<"/[slug]/m/[token]">["params"] }) {

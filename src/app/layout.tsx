@@ -3,10 +3,6 @@ import type { Metadata, Viewport } from "next";
 import { DM_Mono, DM_Sans, Fraunces, Noto_Naskh_Arabic, Nunito, Space_Grotesk } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SPLASH_SCRIPT } from "@/lib/signin-splash";
-import { SigninSplash } from "@/components/signin-splash";
-import { Suspense } from "react";
-import { SigninSplashWatcher } from "@/components/signin-splash-watcher";
-import { Clarity } from "@/components/clarity";
 import "./globals.css";
 
 // Brand type: DM Sans for everything, DM Mono for times and time zones.
@@ -70,14 +66,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
       </head>
-      <body className="min-h-full">
-        <SigninSplash />
-        <Suspense fallback={null}>
-          <SigninSplashWatcher />
-        </Suspense>
-        {children}
-        <Clarity />
-      </body>
+      {/* CalBuz's own pages add <CalbuzExtras />; pages clients see carry nothing of CalBuz's (white label). */}
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

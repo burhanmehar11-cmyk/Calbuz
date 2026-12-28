@@ -219,14 +219,14 @@ async function googleContext(browser, email) {
 
   // Dark mode screenshots.
   await p.goto(ticketUrl);
-  await p.evaluate(() => { localStorage.setItem("calbuz-theme", "dark"); });
+  await p.evaluate(() => { localStorage.setItem("theme", "dark"); });
   await p.reload();
   await p.getByText("Thanks, that fixed it!").waitFor();
   await p.screenshot({ path: SHOTS + "/07-ticket-dark.png", fullPage: true });
   await p.getByRole("button", { name: /^Notifications/ }).click();
   await p.waitForTimeout(400);
   await p.screenshot({ path: SHOTS + "/08-bell-dark.png" });
-  await p.evaluate(() => localStorage.removeItem("calbuz-theme"));
+  await p.evaluate(() => localStorage.removeItem("theme"));
 
   await browser.close();
   await sql.end();

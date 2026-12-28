@@ -10,7 +10,7 @@ import { PlanLock } from "@/components/plan-lock";
 import { hasPro, hasTeam } from "@/lib/access";
 import { formatDate, formatTime } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
-import { appUrl } from "@/server/messages";
+import { clientUrl } from "@/server/messages";
 import { getRoutingForm, recentSubmissions, routingTargets } from "@/server/routing";
 import { deleteRoutingForm } from "../actions";
 import { RoutingEditor } from "./editor";
@@ -24,7 +24,7 @@ async function Form({ params }: { params: PageProps<"/app/routing/[id]">["params
   if (!form) notFound();
   if (!hasPro(business)) return <PlanLock feature="Routing forms" />;
   const [targets, responses] = await Promise.all([routingTargets(business.id), recentSubmissions(form.id)]);
-  const url = appUrl(`/${business.slug}/r/${form.slug}`);
+  const url = clientUrl(business, `/${business.slug}/r/${form.slug}`);
   const tz = business.timezone;
   return (
     <div className="space-y-5">

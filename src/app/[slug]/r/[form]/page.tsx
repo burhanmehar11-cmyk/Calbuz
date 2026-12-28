@@ -5,6 +5,7 @@ import { Brand, BusinessHeader } from "@/components/business-header";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { PoweredBy } from "@/components/powered-by";
 import { hasPro } from "@/lib/access";
+import { clientMetadata, missingPage } from "@/server/client-metadata";
 import { getBusinessBySlug } from "@/server/public";
 import { publicRoutingForm } from "@/server/routing";
 import { RoutingFormView } from "./routing-form";
@@ -21,8 +22,8 @@ async function load(params: Params) {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const found = await load(params);
-  if (!found) return { title: "Not found" };
-  return { title: `${found.form.title} · ${found.business.name}`, robots: { index: false } };
+  if (!found) return missingPage((await params).slug);
+  return clientMetadata(found.business, { title: `${found.form.title} · ${found.business.name}`, robots: { index: false } });
 }
 
 async function RoutingPage({ params }: { params: Params }) {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 
 /** The brand's calendar squares (corner radius a quarter of the width), as edge decoration. */
@@ -26,6 +27,7 @@ function Tiles({ side }: { side: "left" | "right" }) {
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="relative flex min-h-screen flex-col items-center overflow-hidden px-5 py-12">
+      <CalbuzExtras />
       <Tiles side="left" />
       <Tiles side="right" />
       <Link href="/" className="relative mb-10" aria-label="CalBuz home">

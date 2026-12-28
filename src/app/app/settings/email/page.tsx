@@ -22,15 +22,15 @@ async function Sender() {
         <h2 className="font-bold">Send from your own email address</h2>
         <p className="mt-1 text-sm text-muted">
           Confirmations, reminders and other client emails come from your address (for example hello@yourdomain.com) instead of
-          CalBuz&rsquo;s. Replies go straight to you.
+          our shared one. Replies go straight to you.
         </p>
         <p className="mt-3 flex items-center gap-2 text-sm font-semibold">
           {verified ? (
             <><CheckCircle2 size={17} className="text-success" /> Sending as {b.senderName || b.name} &lt;{b.senderEmail}&gt;</>
           ) : b.senderEmail ? (
-            <><CircleDashed size={17} className="text-muted" /> Waiting for DNS records for {b.senderEmail}. Emails come from CalBuz until then.</>
+            <><CircleDashed size={17} className="text-muted" /> Waiting for DNS records for {b.senderEmail}. Until then, emails come from &ldquo;{b.name}&rdquo; at our shared address.</>
           ) : (
-            <><CircleDashed size={17} className="text-muted" /> Emails come from CalBuz&rsquo;s address now.</>
+            <><CircleDashed size={17} className="text-muted" /> Emails come from &ldquo;{b.name}&rdquo; at our shared calbuz.com address now.</>
           )}
         </p>
       </section>

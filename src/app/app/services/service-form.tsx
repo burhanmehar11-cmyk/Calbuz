@@ -333,7 +333,7 @@ export function ServiceForm({
             />
             <p className="hint">
               {pro ? (
-                "They see their confirmation first, then go to this page after a few seconds. Leave blank to stay on CalBuz."
+                "They see their confirmation first, then go to this page after a few seconds. Leave blank to stay on the confirmation page."
               ) : (
                 <>
                   Send clients to your own thank-you page.{" "}

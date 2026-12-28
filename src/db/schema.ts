@@ -93,7 +93,9 @@ export const contactModeEnum = pgEnum("contact_mode", ["whatsapp", "email", "bot
 export interface BookingQuestion {
   id: string;
   label: string;
-  type: "text" | "textarea" | "select";
+  /** See src/lib/booking-questions.ts for what each one asks and how answers are checked. */
+  type: "text" | "textarea" | "select" | "multiselect" | "checkbox" | "number" | "date" | "phone" | "url";
+  /** For "select" (choose one) and "multiselect" (choose several). */
   options?: string[];
   required: boolean;
 }
@@ -203,6 +205,9 @@ export const businesses = pgTable("businesses", {
   /** Booking page template and options (Pro; Studio is Team). Applied by plan, see resolveDesign. */
   bookingDesign: jsonb("booking_design").$type<BookingDesign>(),
   customDomain: text("custom_domain").unique(),
+  /** Set while the booking domain answers with this workspace's page; client links use the domain only then. */
+  customDomainLiveAt: timestamp("custom_domain_live_at", { withTimezone: true }),
+  customDomainCheckedAt: timestamp("custom_domain_checked_at", { withTimezone: true }),
   domainChallenge: uuid("domain_challenge").defaultRandom(),
   roundRobin: boolean("round_robin").notNull().default(false),
   /** "rotate": take turns. "balanced": the person with the fewest bookings that week goes next. */
@@ -256,6 +261,10 @@ export const businesses = pgTable("businesses", {
   emailReminders: jsonb("email_reminders").$type<EmailReminder[]>().notNull().default([{ minutesBefore: 1440 }]),
   /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
+  /** Pro: an AI assistant on the booking page that answers questions and finds a time. */
+  aiAssistant: boolean("ai_assistant").notNull().default(false),
+  /** Extra facts the assistant may tell clients, in the owner's words (parking, how to prepare). */
+  aiAssistantNotes: text("ai_assistant_notes"),
   /** Another brand of the same owner: its plan follows this main workspace. Null = a main workspace. */
   brandOf: uuid("brand_of").references((): AnyPgColumn => businesses.id, { onDelete: "cascade" }),
   /** Most active staff (set by CalBuz staff); null = STAFF_LIMIT. */
@@ -270,6 +279,52 @@ export const businesses = pgTable("businesses", {
 });
 
 export type SenderDnsRecord = { type: "TXT" | "CNAME"; host: string; value: string; purpose: string; ok?: boolean };
+
+/** One row per AI request, for the monthly allowance. What people typed is never kept. */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    /** "write": the service editor. "assistant": the booking page. */
+    kind: text("kind").$type<"write" | "assistant">().notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_usage_business_idx").on(t.businessId, t.kind, t.createdAt), index("ai_usage_created_idx").on(t.createdAt)],
+);
+
+/** A phone or computer that shows the owner's notifications. Tied to its sign-in, so logging out stops them. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** Shown in the list of devices, e.g. "iPhone". */
+    device: text("device").notNull(),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+/** Keys CalBuz makes for itself once, sealed with INTEGRATIONS_KEY (the push notification key pair). */
+export const platformSecrets = pgTable("platform_secrets", {
+  name: text("name").primaryKey(),
+  value: text("value").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // Keep image bytes out of workspace queries. Replacing the logo rotates its public URL.
 export const businessLogos = pgTable("business_logos", {

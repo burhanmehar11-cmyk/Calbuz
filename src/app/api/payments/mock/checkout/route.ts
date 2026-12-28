@@ -8,10 +8,12 @@ import { integrationsMock } from "@/server/integrations/providers";
  */
 function check(request: Request, params: URLSearchParams) {
   const origin = new URL(request.url).origin;
+  // A business's own booking domain sends its clients back there.
+  const ours = (u: string) => u.startsWith(`${origin}/`) || /^https:\/\/[a-z0-9.-]+\/(b|api\/payments)\//.test(u);
   const id = params.get("id") ?? "";
   const success = params.get("success") ?? "";
   const cancel = params.get("cancel") ?? "";
-  const ok = /^[A-Za-z0-9_-]{6,80}$/.test(id) && success.startsWith(`${origin}/`) && cancel.startsWith(`${origin}/`);
+  const ok = /^[A-Za-z0-9_-]{6,80}$/.test(id) && ours(success) && ours(cancel);
   return ok ? { id, success, cancel, provider: params.get("provider") === "paypal" ? "PayPal" : "Stripe" } : null;
 }
 

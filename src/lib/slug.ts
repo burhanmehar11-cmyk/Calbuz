@@ -10,7 +10,7 @@ export function slugify(value: string): string {
 
 /** Slugs that would clash with app routes. */
 export const RESERVED_SLUGS = new Set([
-  "app", "api", "login", "signup", "logout", "m", "b", "onboarding", "settings",
+  "app", "api", "login", "signup", "logout", "m", "b", "p", "s", "onboarding", "settings",
   "admin", "pricing", "features", "solutions", "about", "blog", "help", "support", "integrations", "developers", "docs", "terms", "privacy", "refunds", "unsubscribe", "_next", "static",
 ]);
 

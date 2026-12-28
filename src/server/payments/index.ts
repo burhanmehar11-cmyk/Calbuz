@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { PAYPAL_CURRENCIES, paypalValue, stripeAmount } from "@/lib/money";
 import { recordBookingEvent } from "../bookings";
+import { clientUrl, manageUrl } from "../messages";
 import { IntegrationError } from "../integrations/oauth";
 import { clientId, clientSecret, integrationsMock, PROVIDERS } from "../integrations/providers";
 import { captureOrder, createOrder, getOrder } from "./paypal";
@@ -76,7 +77,7 @@ export async function takesOnlinePayments(business: Business): Promise<boolean> 
  * returns where to send them. An open checkout of the same kind is reused; an
  * open one of the other kind is closed so the client can't pay twice.
  */
-export async function startCheckout(origin: string, manageToken: string, provider: PayProvider): Promise<{ url: string } | { error: string }> {
+export async function startCheckout(manageToken: string, provider: PayProvider): Promise<{ url: string } | { error: string }> {
   const booking = await db.query.bookings.findFirst({ where: eq(bookings.manageToken, manageToken) });
   if (!booking) return { error: "not_found" };
   const [business, service, client] = await Promise.all([
@@ -114,7 +115,8 @@ export async function startCheckout(origin: string, manageToken: string, provide
     .insert(payments)
     .values({ businessId: business.id, bookingId: booking.id, connectionId: conn.id, provider, amountMinor: amount, currency, expiresAt })
     .returning();
-  const back = `${origin}/b/${booking.manageToken}`;
+  // The client pays and comes back on the address they book at: the business's own domain if it has one.
+  const back = manageUrl(business, booking);
   try {
     let externalId: string;
     let url: string | null;
@@ -128,7 +130,7 @@ export async function startCheckout(origin: string, manageToken: string, provide
         name: what,
         description,
         email: client.email,
-        successUrl: `${origin}/api/payments/stripe/success?b=${booking.manageToken}&session_id={CHECKOUT_SESSION_ID}`,
+        successUrl: clientUrl(business, `/api/payments/stripe/success?b=${booking.manageToken}&session_id={CHECKOUT_SESSION_ID}`),
         cancelUrl: back,
         expiresAt,
       });
@@ -143,7 +145,7 @@ export async function startCheckout(origin: string, manageToken: string, provide
         value: paypalValue(amount, currency),
         description,
         brandName: business.name,
-        returnUrl: `${origin}/api/payments/paypal/return?b=${booking.manageToken}`,
+        returnUrl: clientUrl(business, `/api/payments/paypal/return?b=${booking.manageToken}`),
         cancelUrl: back,
       });
       externalId = o.id;

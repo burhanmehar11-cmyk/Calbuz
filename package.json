@@ -38,9 +38,11 @@
     "test:e2e:routing": "node scripts/e2e-routing.cjs",
     "test:e2e:announcements": "node scripts/e2e-announcements.cjs",
     "test:e2e:booking-upgrades": "node scripts/e2e-booking-upgrades.cjs",
-    "test:e2e:partner": "node scripts/e2e-partner-features.cjs"
+    "test:e2e:partner": "node scripts/e2e-partner-features.cjs",
+    "test:e2e:white-label": "node scripts/e2e-white-label.cjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@date-fns/tz": "^1.5.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "date-fns": "^4.4.0",

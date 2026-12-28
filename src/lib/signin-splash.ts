@@ -4,7 +4,7 @@
  * first paint) reads it once, clears it and shows the splash, so the page
  * behind never flashes first. Reduced motion skips it.
  */
-export const SPLASH_COOKIE = "calbuz_hello";
+export const SPLASH_COOKIE = "signin_hello";
 /** The same for someone already signed in who clicked Log in or Get started: ?hello=1, removed once read. */
 export const SPLASH_PARAM = "hello";
 /** How long the splash stays up, in ms. Keep in step with the splash-out delay in globals.css (2.5s + 0.7s). */

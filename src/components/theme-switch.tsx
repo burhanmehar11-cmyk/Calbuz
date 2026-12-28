@@ -56,7 +56,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
             }}
             className={`flex items-center justify-center gap-1.5 rounded-[9px] text-xs font-bold transition-colors ${
               compact ? "size-9" : "px-2 py-1.5"
-            } ${on ? (compact ? "bg-tint text-brand" : "bg-surface text-ink shadow-soft") : "text-muted hover:text-ink"}`}
+            } ${on ? (compact ? "bg-canvas text-ink" : "bg-surface text-ink shadow-soft") : "text-muted hover:text-ink"}`}
           >
             <Icon size={compact ? 16 : 14} aria-hidden /> {compact ? null : label}
           </button>

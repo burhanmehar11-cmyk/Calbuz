@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/db";
@@ -38,7 +39,7 @@ async function loadPoll(where: ReturnType<typeof eq>) {
   return { poll, business: effectiveBusiness(business), service, options, votes };
 }
 
-export const getPollByToken = (token: string) => loadPoll(eq(polls.token, token));
+export const getPollByToken = cache((token: string) => loadPoll(eq(polls.token, token)));
 
 export async function getOwnedPoll(businessId: string, id: string) {
   const data = await loadPoll(eq(polls.id, id));

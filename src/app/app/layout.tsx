@@ -2,9 +2,10 @@ import { hasPro, hasTeam, onTrial } from "@/lib/access";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ExternalLink, Sparkles } from "lucide-react";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 import { requireBusiness } from "@/server/auth";
-import { appUrl } from "@/server/messages";
+import { bookingPageUrl } from "@/server/messages";
 import { PLAN_NAME } from "@/server/billing/paddle";
 import { MobileBar, MobileBarView, SettingsLink, SettingsLinkView, SidebarNav, SidebarNavView } from "./nav";
 import { AccountMenu, CreateMenu } from "./shell-menus";
@@ -37,7 +38,7 @@ async function TopBarRight({ compact = false }: { compact?: boolean }) {
         userEmail={user.email}
         businessName={business.name}
         logoId={business.logoId}
-        bookingUrl={appUrl(path)}
+        bookingUrl={bookingPageUrl(business)}
         bookingPath={path}
         brands={brands.length > 1 ? brands.map((b) => ({ id: b.id, name: b.name, logoId: b.logoId, current: b.id === business.id })) : []}
       />
@@ -93,6 +94,7 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
   return (
     // data-clarity-mask: Clarity recordings never show client details or calendar data.
     <div className="min-h-screen bg-canvas md:flex" data-clarity-mask="True">
+      <CalbuzExtras />
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-surface px-4 pb-4 pt-5 md:flex">
         <Link href="/app" className="mb-5 px-2">
           <Logo />

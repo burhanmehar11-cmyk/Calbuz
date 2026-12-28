@@ -12,7 +12,7 @@ export function clarityId(): string | null {
 }
 
 /**
- * Microsoft Clarity (heatmaps and session recordings) on every page. Dashboard
+ * Microsoft Clarity (heatmaps and session recordings) on CalBuz's own pages and Free booking pages. Dashboard
  * content is masked (see data-clarity-mask in the app layout) so client details
  * and calendar data never appear in recordings.
  */

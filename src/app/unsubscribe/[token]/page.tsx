@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { CalbuzExtras } from "@/components/calbuz-extras";
 import { Logo } from "@/components/logo";
 import { setProductEmails } from "@/server/announcements";
 
@@ -57,6 +58,7 @@ async function Prefs({ params, searchParams }: PageProps<"/unsubscribe/[token]">
 export default function Page(props: PageProps<"/unsubscribe/[token]">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center px-6 py-16">
+      <CalbuzExtras />
       <Link href="/" className="mb-8 inline-block" aria-label="CalBuz home">
         <Logo />
       </Link>

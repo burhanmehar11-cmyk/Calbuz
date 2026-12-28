@@ -13,6 +13,7 @@ import { PoweredBy } from "@/components/powered-by";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { formatMoney } from "@/lib/money";
 import { DEFAULT_TEMPLATES, renderTemplate, waLink } from "@/lib/whatsapp";
+import { clientMetadata } from "@/server/client-metadata";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
 import { BookingThemeFooter } from "@/components/booking-footer";
 
@@ -20,12 +21,11 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
   const { slug } = await params;
   const business = await getBusinessBySlug(slug);
   if (!business) return { title: "Not found" };
-  const title = `Book a time with ${business.name}`;
-  return {
-    title,
+  return clientMetadata(business, {
+    title: `Book a time with ${business.name}`,
     description: business.description ?? `Pick a service and time. Book ${business.name} in seconds.`,
-    openGraph: { title, description: business.description ?? "Book a time", siteName: "CalBuz" },
-  };
+    path: `/${business.slug}`,
+  });
 }
 
 function durationLabel(minutes: number) {

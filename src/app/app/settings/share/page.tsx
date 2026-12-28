@@ -8,7 +8,7 @@ import { services } from "@/db/schema";
 import { CopyButton } from "@/components/copy-button";
 import { PageSkeleton } from "@/components/page-header";
 import { requireBusiness } from "@/server/auth";
-import { appUrl } from "@/server/messages";
+import { bookingPageUrl, clientUrl } from "@/server/messages";
 
 export const metadata: Metadata = { title: "Share & embed" };
 
@@ -35,14 +35,14 @@ async function Share() {
     where: eq(services.businessId, business.id),
     orderBy: [asc(services.sortOrder), asc(services.name)],
   });
-  const page = appUrl(`/${business.slug}`);
+  const page = bookingPageUrl(business);
   const first = list.find((s) => s.active);
-  const servicePage = first ? appUrl(`/${business.slug}/${first.slug}`) : page;
+  const servicePage = first ? clientUrl(business, `/${business.slug}/${first.slug}`) : page;
 
   const inline = `<iframe src="${page}" title="Book with ${business.name}"
   style="width:100%;min-height:720px;border:0" loading="lazy"></iframe>`;
   const button = `<a href="${page}" target="_blank" rel="noopener"
-  style="display:inline-block;padding:12px 22px;border-radius:12px;background:#3B35E1;color:#fff;font:700 16px sans-serif;text-decoration:none">
+  style="display:inline-block;padding:12px 22px;border-radius:12px;background:${business.brandColor ?? "#3B35E1"};color:#fff;font:700 16px sans-serif;text-decoration:none">
   Book now
 </a>`;
   const signature = `<a href="${page}">Book a time with me</a>`;

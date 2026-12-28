@@ -26,6 +26,22 @@ describe("emailShell", () => {
     for (const t of ["Booking confirmed", "Tue 3 PM", "One", "Two", "Calendar file attached."]) expect(out.html).toContain(t);
     expect(out.html).not.toContain("• One");
   });
+  it("is the business's own on white label", () => {
+    const own = emailShell({
+      origin: "https://www.calbuz.com",
+      brand: { name: "Glow <Salon>", color: "#0E7490", logoUrl: "https://www.calbuz.com/api/logos/1?format=png", url: "https://book.glow.example", address: "1 High St" },
+      badge: { label: "Booking confirmed", tone: "good" },
+      heading: "You're booked",
+      paragraphs: ["See you soon."],
+      button: { label: "Manage", url: "https://book.glow.example/b/x" },
+      footer: "You're getting this because of a booking with Glow.",
+    });
+    for (const version of [own.html.replace(/https:\/\/www\.calbuz\.com\/api\/logos\/[^"]+/g, ""), own.text]) expect(version.toLowerCase()).not.toContain("calbuz");
+    expect(own.html).toContain("Glow &lt;Salon&gt;");
+    expect(own.html).toContain("https://book.glow.example");
+    expect(own.html.toUpperCase()).toContain("#0E7490");
+    expect(own.text).toContain("Manage: https://book.glow.example/b/x");
+  });
   it("has a plain-text version", () => {
     expect(out.text).toContain("You're booked");
     expect(out.text).toContain("When: Tue 3 PM");
