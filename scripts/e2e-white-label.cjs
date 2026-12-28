@@ -266,6 +266,24 @@ function httpsFront(host) {
   // The event's id keeps its old form for bookings made before 2027 (src/server/email.ts); calendars never show it.
   check(ics.includes(`https://${domain}/b/${mine.token}`) && mentions(ics.replace(/^UID:.*$/m, "")).length === 0, "the calendar file is the business's");
 
+  /* ---------- The waiting list, on the domain ---------- */
+  await sql`update services set waitlist = true where id = ${biz.service}`;
+  await c.goto(`https://${domain}/`);
+  await c.getByRole("link", { name: /Colour session/ }).first().click();
+  await c.getByRole("button", { name: /Join the waiting list/ }).first().click();
+  const waiter = `waiter.${stamp}@example.com`;
+  await c.locator("#wait-name").fill("Wanda Waiter");
+  await c.locator("#wait-email").fill(waiter);
+  await c.getByRole("button", { name: "Join the waiting list", exact: true }).click();
+  // This business never closes, so there's always something open.
+  await c.getByRole("button", { name: "None of these work, join the list" }).click();
+  check(await seen(c.getByTestId("waitlist-joined")), "a client joins the waiting list on the domain");
+  const listed = await email(waiter, "You're on the waiting list: Colour session");
+  const place = listed?.text.match(new RegExp(`https://${domain}/w/[\\w-]+`))?.[0];
+  check(!!place && mentions(listed.text).length === 0, "the email about it links to the domain and never mentions CalBuz");
+  await c.goto(place);
+  check(await seen(c.getByTestId("waitlist-request")) && mentions(await c.content()).length === 0 && (await c.title()) === `Waiting list · ${NAME}`, "and so does its page");
+
   /* ---------- What else the domain answers ---------- */
   const robots = await at("/robots.txt");
   check(robots.status() === 200 && mentions(await robots.text()).length === 0, "robots.txt is neutral");

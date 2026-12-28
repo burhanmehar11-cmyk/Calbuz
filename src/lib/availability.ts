@@ -98,6 +98,8 @@ export interface AvailabilityInput {
   serviceWeekStarts?: Date[];
   /** Bookings per person in the week being picked for (balanced round robin). Key "" = the business. */
   weekLoad?: Record<string, number>;
+  /** Also list classes with no seats left, for a waiting list. They come with no one free and can't be picked. */
+  showFull?: boolean;
   now: Date;
   fromDate: string;
   days: number;
@@ -276,6 +278,7 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
     }
 
     const byMinute = new Map<number, Slot>();
+    const full = new Map<number, Slot>();
     for (const resource of input.resources) {
       const own = bookingsByResource.get(resource.id) ?? [];
       if (resource.maxPerDay != null) {
@@ -309,9 +312,12 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
               break;
             }
           }
-          if (blocked || seatsTaken >= capacity) continue;
-
+          if (blocked) continue;
           const seatsLeft = capacity - seatsTaken;
+          if (seatsLeft <= 0) {
+            if (input.showFull) full.set(m, { start: start.toISOString(), minute: m, resourceIds: [], seatsLeft: 0 });
+            continue;
+          }
           const existing = byMinute.get(m);
           if (existing) {
             existing.resourceIds.push(resource.id);
@@ -328,6 +334,7 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
       }
     }
 
+    for (const [m, slot] of full) if (!byMinute.has(m)) byMinute.set(m, slot);
     let slots = [...byMinute.values()];
     if (input.collective) slots = slots.filter((slot) => slot.resourceIds.length === input.resources.length);
     result.push({ date, slots: slots.sort((a, b) => a.minute - b.minute) });
@@ -358,7 +365,7 @@ export function pickResourceForSlot(
   const start = new Date(startIso);
   if (Number.isNaN(start.getTime())) return { ok: false };
   const date = dateKeyInZone(start, input.business.timezone);
-  const [day] = computeAvailability({ ...input, fromDate: date, days: 1 });
+  const [day] = computeAvailability({ ...input, showFull: false, fromDate: date, days: 1 });
   const slot = day?.slots.find((s) => s.start === start.toISOString());
   if (!slot) return { ok: false };
   // Everyone hosts a collective booking; the first person leads it.

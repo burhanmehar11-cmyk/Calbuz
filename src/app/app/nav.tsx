@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Clock,
   Home,
+  Hourglass,
   LifeBuoy,
   Link2,
   Route,
@@ -27,7 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-type Item = { href: string; label: string; icon: LucideIcon; match?: (p: string) => boolean };
+type Item = { href: string; label: string; icon: LucideIcon; match?: (p: string) => boolean; /** Needs Pro. */ pro?: true };
 
 const startsWith = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
 
@@ -49,14 +50,15 @@ export const NAV: { group?: string; items: Item[] }[] = [
     group: "Clients",
     items: [
       { href: "/app/clients", label: "Clients", icon: Users },
-      { href: "/app/members", label: "Members", icon: BadgeCheck },
+      { href: "/app/waitlist", label: "Waiting list", icon: Hourglass, pro: true },
+      { href: "/app/members", label: "Members", icon: BadgeCheck, pro: true },
       { href: "/app/reminders", label: "Reminders", icon: BellRing },
     ],
   },
   {
     group: "Grow",
     items: [
-      { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
+      { href: "/app/analytics", label: "Analytics", icon: BarChart3, pro: true },
       { href: "/app/integrations", label: "Integrations", icon: Blocks },
       { href: "/app/automations", label: "Automations", icon: Bot },
     ],
@@ -93,7 +95,7 @@ export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true 
           <ul className="space-y-0.5">
             {section.items.filter((item) => visible(item, clinicQueue)).map((item) => (
               <li key={item.href}>
-                <SideLink item={item} active={isActive(item, pathname)} locked={!pro && (item.href === "/app/analytics" || item.href === "/app/members")} />
+                <SideLink item={item} active={isActive(item, pathname)} locked={!pro && item.pro} />
               </li>
             ))}
           </ul>
@@ -187,7 +189,7 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
                       }`}
                     >
                       <Icon size={20} />
-                      {item.label}{!pro && (item.href === "/app/analytics" || item.href === "/app/members") && " · Pro"}
+                      {item.label}{!pro && item.pro && " · Pro"}
                     </Link>
                   </li>
                 );

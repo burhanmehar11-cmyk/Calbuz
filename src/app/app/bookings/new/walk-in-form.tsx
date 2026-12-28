@@ -13,6 +13,7 @@ export function WalkInForm({
   defaultTime,
   phonePlaceholder,
   whatsappUpdates = false,
+  waiting = null,
 }: {
   services: { id: string; name: string; durationMinutes: number }[];
   staff: { id: string; name: string }[];
@@ -21,11 +22,19 @@ export function WalkInForm({
   phonePlaceholder: string;
   /** Clinic queue on: offer WhatsApp ticket, turn and follow-up messages. */
   whatsappUpdates?: boolean;
+  /** Someone from the waiting list, to fill the form in with. */
+  waiting?: { id: string; name: string; phone: string; email: string; serviceId: string; staffId: string; wish: string } | null;
 }) {
   const [state, action, pending] = useActionState(createWalkIn, undefined);
   return (
     <form action={action} onSubmit={keepFields(action)} className="card space-y-4 p-5">
       <FormError message={state?.error} />
+      {waiting ? (
+        <>
+          <input type="hidden" name="waiting" value={waiting.id} />
+          <p className="rounded-xl bg-tint p-4 text-sm" data-testid="from-waitlist"><strong>{waiting.name}</strong> is on your waiting list for {waiting.wish}. Booking them here takes them off it.</p>
+        </>
+      ) : null}
       <fieldset>
         <legend className="label">How did they book?</legend>
         <div className="flex gap-2">
@@ -34,7 +43,7 @@ export function WalkInForm({
             ["phone", "Phone call"],
           ].map(([value, label], i) => (
             <label key={value} className="flex-1">
-              <input type="radio" name="source" value={value} defaultChecked={i === 0} className="peer sr-only" />
+              <input type="radio" name="source" value={value} defaultChecked={waiting ? value === "phone" : i === 0} className="peer sr-only" />
               <span className="btn-secondary w-full peer-checked:border-brand peer-checked:bg-tint peer-checked:text-brand">
                 {label}
               </span>
@@ -45,20 +54,20 @@ export function WalkInForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="name">Client name</label>
-          <input className="field" id="name" name="name" required autoComplete="off" />
+          <input className="field" id="name" name="name" required autoComplete="off" defaultValue={waiting?.name} />
         </div>
         <div>
           <label className="label" htmlFor="phone">Mobile number</label>
-          <input className="field" id="phone" name="phone" type="tel" inputMode="tel" placeholder={phonePlaceholder} />
+          <input className="field" id="phone" name="phone" type="tel" inputMode="tel" placeholder={phonePlaceholder} defaultValue={waiting?.phone} />
         </div>
         <div>
           <label className="label" htmlFor="email">Email <span className="font-normal text-muted">(phone or email needed)</span></label>
-          <input className="field" id="email" name="email" type="email" />
+          <input className="field" id="email" name="email" type="email" defaultValue={waiting?.email} />
         </div>
       </div>
       <div>
         <label className="label" htmlFor="serviceId">Service</label>
-        <select className="field" id="serviceId" name="serviceId" required defaultValue={services[0]?.id}>
+        <select className="field" id="serviceId" name="serviceId" required defaultValue={waiting?.serviceId ?? services[0]?.id}>
           {services.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name} ({s.durationMinutes} min)
@@ -69,7 +78,7 @@ export function WalkInForm({
       {staff.length > 0 ? (
         <div>
           <label className="label" htmlFor="staffId">With</label>
-          <select className="field" id="staffId" name="staffId" defaultValue="">
+          <select className="field" id="staffId" name="staffId" defaultValue={waiting?.staffId ?? ""}>
             <option value="">Anyone available</option>
             {staff.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>

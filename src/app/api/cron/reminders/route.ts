@@ -6,6 +6,7 @@ import { sendDueReminders } from "@/server/email";
 import { retryIntegrationSync } from "@/server/integrations/sync";
 import { testClock } from "@/server/test-clock";
 import { sendTrialEndedEmails, sendTrialEndingEmails } from "@/server/trial";
+import { runWaitlists } from "@/server/waitlist";
 
 /**
  * Run every 10–15 minutes from any scheduler (Vercel Cron, GitHub Actions, crontab):
@@ -31,10 +32,14 @@ export async function GET(request: Request) {
     console.error("Trial ended emails failed", err);
     return 0;
   });
+  const waitlists = await runWaitlists(now).catch((err) => {
+    console.error("Waiting list checks failed", err);
+    return null;
+  });
   // Last: a domain that doesn't answer takes seconds to give up on.
   const domains = await checkDueDomains(now).catch((err) => {
     console.error("Booking domain checks failed", err);
     return null;
   });
-  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails, domains }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...result, integrationsRetried: synced, trialEndingEmails, trialEndedEmails, waitlists, domains }, { headers: { "Cache-Control": "no-store" } });
 }

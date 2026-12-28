@@ -2,9 +2,11 @@
 import { screenIdentity } from "@/server/workspace-safety";
 import { and, eq, ne } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/db";
 import { businesses, staff } from "@/db/schema";
 import { requireBusiness } from "@/server/auth";
+import { checkWaitlistSafe } from "@/server/waitlist";
 import { hasTeam } from "@/lib/access";
 import { randomToken, sha256 } from "@/lib/password";
 import { slugify } from "@/lib/slug";
@@ -49,6 +51,8 @@ export async function saveStaffSettings(_: unknown, fd: FormData): Promise<{ err
     .where(and(eq(staff.id, id), eq(staff.businessId, business.id)))
     .returning({ name: staff.name });
   if (!person) return { error: "Team member not found." };
+  // A higher daily limit can open times for people on the waiting list.
+  after(() => checkWaitlistSafe(business.id));
   refresh();
   return { ok: `Saved ${person.name}.` };
 }

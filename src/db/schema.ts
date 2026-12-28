@@ -1,6 +1,7 @@
 import type { BookingDesign } from "@/lib/booking-design";
 import type { RoutingDestination, RoutingQuestion, RoutingRule } from "@/lib/routing";
 import type { EmailReminder, FollowUpEmail } from "@/lib/email-reminders";
+import type { DayPart, Told } from "@/lib/waitlist";
 import {
   boolean,
   customType,
@@ -497,6 +498,8 @@ export const services = pgTable(
     /** Extra lengths the client can choose besides durationMinutes (Pro). Null or empty = one length. */
     durationOptions: integer("duration_options").array(),
     requiresApproval: boolean("requires_approval").notNull().default(false),
+    /** Pro: when nothing suits, clients can ask to be emailed when a time opens. See src/server/waitlist.ts. */
+    waitlist: boolean("waitlist").notNull().default(false),
     /** Extra questions on the booking form. */
     questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
     locationKind: locationKindEnum("location_kind").notNull().default("in_person"),
@@ -790,6 +793,7 @@ export type TemplateKey = (typeof templateKeyEnum.enumValues)[number];
 export type Language = (typeof languageEnum.enumValues)[number];
 export type ContactMode = (typeof contactModeEnum.enumValues)[number];
 export type SingleUseLink = typeof singleUseLinks.$inferSelect;
+export type WaitlistEntry = typeof waitlistEntries.$inferSelect;
 export type PlatformStaff = typeof platformStaff.$inferSelect;
 export type StaffRole = (typeof staffRoleEnum.enumValues)[number];
 export type ActivityEvent = typeof activityEvents.$inferSelect;
@@ -951,6 +955,53 @@ export interface IntegrationSettings {
 }
 
 export const pollStatusEnum = pgEnum("poll_status", ["open", "booked", "closed"]);
+
+/**
+ * People who want a time that isn't open (Pro). They get an email when one opens, and book it themselves:
+ * nothing is held for them. Days and hours are in their own time zone.
+ */
+export const waitlistEntries = pgTable(
+  "waitlist_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    /** Only with this person; null = anyone. */
+    staffId: uuid("staff_id").references(() => staff.id, { onDelete: "set null" }),
+    /** Asked through a member's link, so they book through it too. */
+    memberId: uuid("member_id").references((): AnyPgColumn => members.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    /** The length they chose, when the service offers several. */
+    durationMinutes: integer("duration_minutes"),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    partOfDay: text("part_of_day").$type<DayPart>().notNull().default("any"),
+    timezone: text("timezone").notNull(),
+    /** A class that was full: only this time. */
+    startAt: timestamp("start_at", { withTimezone: true }),
+    /** Their private link: /w/<token>. */
+    token: text("token").notNull().unique(),
+    status: text("status").$type<"waiting" | "booked" | "left" | "removed" | "expired">().notNull().default("waiting"),
+    /** Times they've been emailed about, so that each is sent once. */
+    told: jsonb("told").$type<Told[]>().notNull().default([]),
+    toldAt: timestamp("told_at", { withTimezone: true }),
+    toldCount: integer("told_count").notNull().default(0),
+    bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    /** Whose requests to count together for an hour (see src/server/visitor.ts), never the address itself. */
+    visitor: text("visitor"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("waitlist_business_idx").on(t.businessId, t.status, t.createdAt),
+    index("waitlist_visitor_idx").on(t.visitor, t.createdAt),
+  ],
+);
 
 /** Meeting poll: the owner proposes times for a service, people vote, the owner books the winner. */
 export const polls = pgTable(

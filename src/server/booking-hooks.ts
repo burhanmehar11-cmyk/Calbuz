@@ -7,6 +7,7 @@ import { sendBookingEmails, sendClientCancelledEmails, sendGuestCancelledEmails 
 import { scheduleAppointmentReminder } from "./message-jobs";
 import { syncBooking, unsyncBooking } from "./integrations/sync";
 import { syncKeyedApps, type BookingChange } from "./integrations/apps";
+import { waitlistAfterBooking } from "./waitlist";
 
 /**
  * After a booking is saved or confirmed (online, desk, approval): calendar
@@ -31,6 +32,7 @@ export async function afterBookingSaved(bookingId: string, change?: BookingChang
   }
   await notifyBooking(bookingId);
   await appsSafe(bookingId, change);
+  await waitlistAfterBooking(bookingId);
 }
 
 /** Slack/Teams/Google Chat, HubSpot and Mailchimp: never let them hold up the rest. */
@@ -56,6 +58,7 @@ export async function afterBookingCancelled(bookingId: string) {
   } catch (err) {
     console.error("[email] guest cancel failed", bookingId, err);
   }
+  await waitlistAfterBooking(bookingId);
 }
 
 /** A client cancelled: as above, plus the emails to the owner and the client. */

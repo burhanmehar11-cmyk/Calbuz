@@ -237,6 +237,26 @@ describe("two people who teach the same class", () => {
     expect(pickResourceForSlot(input([seat("bilal"), seat("bilal"), seat("bilal")]), ten)).toEqual({ ok: true, resourceId: "ayesha" });
   });
 
+  it("lists a full class for the waiting list, but never books it", () => {
+    const both = input([...Array(3).fill(seat("ayesha")), ...Array(3).fill(seat("bilal"))]);
+    const at = (more: Partial<AvailabilityInput>) => computeAvailability({ ...both, ...more })[0].slots.find((s) => s.start === ten);
+    expect(at({})).toBeUndefined();
+    expect(at({ showFull: true })).toEqual({ start: ten, minute: 600, resourceIds: [], seatsLeft: 0 });
+    // The rest of the day is the same with and without.
+    expect(computeAvailability({ ...both, showFull: true })[0].slots.filter((s) => s.seatsLeft > 0)).toEqual(computeAvailability(both)[0].slots);
+    expect(pickResourceForSlot({ ...both, showFull: true }, ten)).toEqual({ ok: false });
+    // One teacher still has seats: it isn't full.
+    const half = { ...input(Array(3).fill(seat("ayesha"))), showFull: true };
+    expect(computeAvailability(half)[0].slots.find((s) => s.start === ten)).toEqual({ start: ten, minute: 600, resourceIds: ["bilal"], seatsLeft: 3 });
+    expect(pickResourceForSlot(half, ten, "ayesha")).toEqual({ ok: false });
+  });
+
+  it("doesn't call a taken 1:1 time full when something else is on", () => {
+    const other = { staffId: "ayesha", serviceId: "other", start: new Date(ten), end: new Date("2026-12-14T06:00:00Z") };
+    const day = computeAvailability(base({ service: { ...base().service, capacity: 3 }, resources: [{ id: "ayesha" }], bookings: [other], showFull: true }))[0];
+    expect(day.slots.find((s) => s.start === ten)).toBeUndefined();
+  });
+
   it("still goes to the person a client chose", () => {
     expect(pickResourceForSlot(input([seat("bilal")]), ten, "ayesha")).toEqual({ ok: true, resourceId: "ayesha" });
   });

@@ -40,6 +40,7 @@ export interface ServiceFormValues {
   /** Extra lengths clients may pick, comma separated. */
   durationOptions: string;
   requiresApproval: boolean;
+  waitlist: boolean;
   active: boolean;
   locationKind: "in_person" | "google_meet" | "zoom" | "teams" | "phone" | "custom";
   locationDetail: string;
@@ -317,6 +318,13 @@ export function ServiceForm({
             <span>
               <span className="block font-semibold">Approve each booking</span>
               <span className="text-sm text-muted">Clients send a request; you confirm it.</span>
+            </span>
+          </label>
+          <label className={`flex items-start gap-3 ${pro ? "" : "opacity-60"}`} data-testid="waitlist-switch">
+            <input type="checkbox" name="waitlist" defaultChecked={pro && initial.waitlist} disabled={!pro} className="mt-1 size-5 accent-brand" />
+            <span>
+              <span className="block font-semibold">Waiting list{pro ? "" : " · Pro"}</span>
+              <span className="text-sm text-muted">When nothing suits a client{kind === "group" ? " or a class is full" : ""}, they can leave their days and get an email when a time opens.</span>
             </span>
           </label>
           <label className="flex items-start gap-3">

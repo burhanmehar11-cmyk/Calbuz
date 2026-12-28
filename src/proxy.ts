@@ -1,7 +1,7 @@
 import { entrySource, SOURCE_COOKIE } from "@/lib/acquisition";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { businesses, bookings, polls, singleUseLinks } from "@/db/schema";
+import { businesses, bookings, polls, singleUseLinks, waitlistEntries } from "@/db/schema";
 import { hasPro } from "@/lib/access";
 import { DOMAIN_CHECK_PATH, domainProof } from "@/lib/domain-check";
 import { siteOrigin } from "@/lib/seo";
@@ -16,7 +16,7 @@ const MAX_AGE = 400 * 86_400;
 async function checkFrame(path: string) {
   const [, slug, token] = path.split("/");
   let filter = eq(businesses.slug, slug);
-  if (token && ["b", "s", "p"].includes(slug)) {
+  if (token && PRIVATE_KINDS.has(slug)) {
     const owner = await linkOwner(slug, token);
     if (!owner) return new NextResponse(null, { status: 404 });
     filter = eq(businesses.id, owner);
@@ -33,7 +33,10 @@ async function checkFrame(path: string) {
   return NextResponse.next({ headers });
 }
 
-/** The workspace a private link (/b/ a booking, /s/ a one-time link, /p/ a poll) belongs to. */
+/** Private links: /b/ a booking, /s/ a one-time link, /p/ a poll, /w/ a place on the waiting list. */
+const PRIVATE_KINDS = new Set(["b", "s", "p", "w"]);
+
+/** The workspace a private link belongs to. */
 async function linkOwner(kind: string, token: string) {
   const columns = { businessId: true } as const;
   const row =
@@ -41,7 +44,9 @@ async function linkOwner(kind: string, token: string) {
       ? await db.query.bookings.findFirst({ where: eq(bookings.manageToken, token), columns })
       : kind === "s"
         ? await db.query.singleUseLinks.findFirst({ where: eq(singleUseLinks.token, token), columns })
-        : await db.query.polls.findFirst({ where: eq(polls.token, token), columns });
+        : kind === "w"
+          ? await db.query.waitlistEntries.findFirst({ where: eq(waitlistEntries.token, token), columns })
+          : await db.query.polls.findFirst({ where: eq(polls.token, token), columns });
   return row?.businessId;
 }
 
@@ -78,7 +83,7 @@ async function bookingDomain(request: NextRequest, host: string, path: string) {
   }
   if (path === `/${b.slug}` || path.startsWith(`/${b.slug}/`) || path.startsWith(`/api/brand/${b.slug}/`) || DOMAIN_CALLS.test(path)) return NextResponse.next();
   const [, kind, token] = path.split("/");
-  if (token && ["b", "s", "p"].includes(kind)) {
+  if (token && PRIVATE_KINDS.has(kind)) {
     return (await linkOwner(kind, token)) === b.id ? NextResponse.next() : new NextResponse(null, { status: 404 });
   }
   if (path.startsWith("/api/")) return new NextResponse(null, { status: 404 });

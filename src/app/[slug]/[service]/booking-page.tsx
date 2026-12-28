@@ -21,14 +21,17 @@ import { policyForClients } from "@/lib/booking-policy";
 import { durationChoices } from "@/lib/booking-options";
 import { memberPrice, quarterOf } from "@/lib/members";
 import { freeUsed } from "@/server/members";
+import { waitlistOn } from "@/server/waitlist";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, prefill }: {
+export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, requestedLength, prefill }: {
   target: BookingTarget;
   packageToken?: string;
   requestedStart?: string;
   /** Preselect this person (from a routing form or a shared link), if they offer the service. */
   requestedStaff?: string;
+  /** Preselect this length in minutes, if the service offers it. */
+  requestedLength?: number;
   /** Fill the client's name and email from the link. */
   prefill?: { name?: string; email?: string };
 }) {
@@ -52,13 +55,15 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
     packageToken ? false : canInviteGuests(db, business.id, now),
   ]);
   const pickedStaff = requestedStaff && people.length > 1 && people.some((p) => p.id === requestedStaff) ? requestedStaff : null;
-  const input = await loadAvailabilityInput(db, business, service, first, 14, now, pickedStaff);
-  const initialDays = toPublicDays(computeAvailability(input));
+  const length = requestedLength && lengths.includes(requestedLength) ? requestedLength : service.durationMinutes;
+  const waitlist = !packageToken && !link && waitlistOn(business, service);
+  const input = await loadAvailabilityInput(db, business, service, first, 14, now, pickedStaff, { durationMinutes: length });
+  const initialDays = toPublicDays(computeAvailability({ ...input, showFull: waitlist }));
   // Collective: the client meets everyone, so there's no one to pick.
   const together = !!input.collective;
   const initialStaffId = together ? null : pickedStaff;
 
-  const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart));
+  const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart && slot.seatsLeft > 0));
   const design = resolveDesign(business.bookingDesign, planTier(business));
   const where = whereLabel(service.locationKind, business.address);
   const meta: { icon: React.ReactNode; text: React.ReactNode; testid?: string }[] = [
@@ -159,6 +164,8 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
                 questions: service.questions ?? [],
               }}
               durations={lengths}
+              initialLength={length}
+              waitlist={waitlist}
               staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
               initialStaffId={initialStaffId}
               prefill={member ? { name: member.name, email: member.email } : prefill}

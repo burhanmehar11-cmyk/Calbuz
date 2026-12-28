@@ -83,6 +83,11 @@ export default function PrivacyPage() {
         <li>The service, date, time, staff member, your time zone, notes, and answers to the business&rsquo;s questions.</li>
         <li>Booking status, attendance (for example arrived or no-show) and payment status recorded by the business.</li>
         <li>
+          If you join a business&rsquo;s waiting list: your name, email address, phone number if you give one, and the days that suit you, so
+          that we can email you when a time opens. When you leave the list we delete your details from it, and otherwise 60 days after the
+          last day you asked for. For two days we also keep a code made from your IP address, to limit misuse.
+        </li>
+        <li>
           If you tell the business you paid it directly: the method, an optional transaction ID and an optional
           screenshot of the payment, which only that business can see.
         </li>

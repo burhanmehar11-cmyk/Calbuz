@@ -39,6 +39,8 @@ export interface ShellInput {
   button?: { label: string; url: string } | null;
   /** Small print under the button. */
   note?: string | null;
+  /** A quiet link after the note, for what few people need: to leave a list, say. */
+  noteLink?: { label: string; url: string };
   /** Under the card. */
   footer: string;
   /** Product announcements: a link to stop them. */
@@ -148,14 +150,16 @@ ${i.rows
   const button = i.button
     ? `<tr><td style="padding:16px 32px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${C.brand}" style="border-radius:14px;background:${C.brand};box-shadow:0 8px 20px ${rgba(C.brand, 0.28)}"><a href="${esc(i.button.url)}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:14px">${esc(i.button.label)} &rarr;</a></td></tr></table></td></tr>`
     : "";
-  const note = i.note ? `<tr><td style="padding:16px 32px 0;font-size:13px;line-height:1.6;color:${C.muted}">${esc(i.note)}</td></tr>` : "";
+  const link = (url: string, label: string) => `<a href="${esc(url)}" style="color:${C.muted};text-decoration:underline">${esc(label)}</a>`;
+  const note = i.note || i.noteLink
+    ? `<tr><td style="padding:16px 32px 0;font-size:13px;line-height:1.6;color:${C.muted}">${[i.note ? esc(i.note) : "", i.noteLink ? link(i.noteLink.url, i.noteLink.label) : ""].filter(Boolean).join(" ")}</td></tr>`
+    : "";
 
   const band = brand
     ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="padding-right:14px">${mark(brand.name, brand.logoUrl, C.brand, "#ffffff")}</td>
 <td valign="middle"><a href="${esc(brand.url)}" style="font-size:19px;line-height:1.3;font-weight:bold;color:#ffffff;text-decoration:none">${esc(brand.name)}</a></td></tr></table>`
     : `<a href="${esc(i.origin)}" style="text-decoration:none"><img src="${i.origin}/brand/email-logo-white.png" width="116" alt="CalBuz" style="display:block;border:0;width:116px;height:auto;color:#ffffff;font-size:20px;font-weight:bold"></a>`;
   const small = (html: string, top: number) => `<p style="margin:${top}px 0 0;font-size:12px;line-height:1.6;color:${C.muted}">${html}</p>`;
-  const link = (url: string, label: string) => `<a href="${esc(url)}" style="color:${C.muted};text-decoration:underline">${esc(label)}</a>`;
   const foot = brand
     ? [small(`<strong style="color:${C.ink}">${esc(brand.name)}</strong>`, 0), brand.address ? small(esc(brand.address), 4) : "", small(esc(i.footer), 6)].join("\n")
     : `<a href="${esc(i.origin)}" style="text-decoration:none"><img src="${i.origin}/brand/email-logo.png" width="84" alt="CalBuz" style="display:block;border:0;width:84px;height:auto;opacity:0.85;color:${C.brand};font-size:15px;font-weight:bold"></a>
@@ -200,6 +204,7 @@ ${foot}
     ...(i.sections ?? []).flatMap((s, n) => [`${n + 1}. ${s.title} ${s.body}`, `${s.button.label}: ${s.button.url}`, ""]),
     i.button ? `${i.button.label}: ${i.button.url}` : null,
     i.note ? `\n${i.note}` : null,
+    i.noteLink ? `${i.note ? "" : "\n"}${i.noteLink.label}: ${i.noteLink.url}` : null,
     "",
     "—",
     i.footer,

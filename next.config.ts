@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       // Clients' private links: the next page they open learns which site it was, not the link. See booking-tags.tsx.
-      ...["/b/:path+", "/s/:path+", "/p/:path+", "/:slug/m/:token", "/unsubscribe/:token"].map((source) => ({ source, headers: PRIVATE_LINK })),
+      ...["/b/:path+", "/s/:path+", "/p/:path+", "/w/:path+", "/:slug/m/:token", "/unsubscribe/:token"].map((source) => ({ source, headers: PRIVATE_LINK })),
       { source: "/:slug/:service", has: [{ type: "query" as const, key: "m" }], headers: PRIVATE_LINK },
       // Preview and branch deployments (*.vercel.app) must never appear in search results.
       {

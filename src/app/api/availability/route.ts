@@ -4,6 +4,7 @@ import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { dateKeyInZone, isDateKey } from "@/lib/time";
 import { loadAvailabilityInput } from "@/server/availability";
 import { resolveBookingTarget } from "@/server/public";
+import { waitlistOn } from "@/server/waitlist";
 import { getBookingByToken } from "@/server/bookings";
 import { clientChange, policyOf } from "@/lib/booking-policy";
 import { durationChoices } from "@/lib/booking-options";
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
   const moving = q.get("reschedule");
   let exclude: { id: string; start: Date; end: Date } | null = null;
   let target: { business: Business; service: Service } | null;
+  let showFull = false;
   if (moving) {
     const data = await getBookingByToken(moving);
     if (!data) return Response.json({ error: "not_found" }, { status: 404 });
@@ -32,6 +34,8 @@ export async function GET(request: NextRequest) {
     exclude = { id: data.booking.id, start: data.booking.startAt, end: data.booking.endAt };
   } else {
     target = await resolveBookingTarget({ business: q.get("b"), service: q.get("s"), link: q.get("link"), pack: q.get("pack"), member: q.get("m") });
+    // Classes with no seats left, to wait for.
+    showFull = !!target && !q.get("link") && !q.get("pack") && waitlistOn(target.business, target.service);
   }
   if (!target) return Response.json({ error: "not_found" }, { status: 404 });
   const { business, service } = target;
@@ -49,7 +53,7 @@ export async function GET(request: NextRequest) {
       : service.durationMinutes;
   const input = await loadAvailabilityInput(db, business, service, fromDate, days, now, staffId, { exclude, durationMinutes });
   return Response.json(
-    { timezone: business.timezone, days: toPublicDays(computeAvailability(input)) },
+    { timezone: business.timezone, days: toPublicDays(computeAvailability({ ...input, showFull })) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

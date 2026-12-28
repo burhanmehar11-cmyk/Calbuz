@@ -28,6 +28,7 @@ const longDate = (key: string) =>
 export function MonthCalendar({
   month,
   open,
+  full,
   selected,
   today,
   canPrev,
@@ -39,6 +40,8 @@ export function MonthCalendar({
   month: string;
   /** Date keys with at least one open time. */
   open: Set<string>;
+  /** Date keys with classes that are all full. They can be chosen, to join the waiting list. */
+  full?: Set<string>;
   selected: string | null;
   today: string;
   canPrev: boolean;
@@ -91,6 +94,7 @@ export function MonthCalendar({
         ))}
         {keys.map((key) => {
           const isOpen = open.has(key);
+          const isFull = !isOpen && !!full?.has(key);
           const active = key === selected;
           return (
             <div key={key} className="flex justify-center" role="presentation">
@@ -98,14 +102,16 @@ export function MonthCalendar({
                 type="button"
                 role="option"
                 aria-selected={active}
-                aria-label={`${longDate(key)}${isOpen ? "" : ", no times"}`}
-                disabled={!isOpen}
+                aria-label={`${longDate(key)}${isOpen ? "" : isFull ? ", full" : ", no times"}`}
+                disabled={!isOpen && !isFull}
                 onClick={() => onSelect(key)}
                 className={`relative grid aspect-square w-full max-w-11 place-items-center rounded-full text-[15px] tabular-nums transition-colors ${
                   active
                     ? "bg-brand font-bold text-on-brand"
                     : isOpen
                       ? "bg-tint font-bold text-brand hover:bg-brand/15"
+                      : isFull
+                        ? "border border-dashed border-edge font-semibold text-muted hover:border-brand hover:text-brand"
                       : "text-muted/55"
                 }`}
               >

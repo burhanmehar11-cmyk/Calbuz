@@ -9,6 +9,8 @@ import { services, staff } from "@/db/schema";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { dateKeyInZone, isDateKey, minutesInZone, minutesToInputValue } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
+import { waitlistRequest } from "@/server/waitlist";
+import { wishLabel } from "@/lib/waitlist";
 import { examplePhone } from "@/lib/phone";
 import { WalkInForm } from "./walk-in-form";
 
@@ -19,6 +21,8 @@ async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/book
   if (!hasTeam(business)) return <PlanLock feature="Walk-in and phone bookings" team />;
   const sp = await searchParams;
   const now = new Date();
+  const waiting = typeof sp.waiting === "string" ? await waitlistRequest(business.id, sp.waiting) : null;
+  const theirDay = waiting?.startAt ? dateKeyInZone(waiting.startAt, business.timezone) : waiting?.fromDate;
   const [svc, people] = await Promise.all([
     db.query.services.findMany({
       where: and(eq(services.businessId, business.id), eq(services.active, true)),
@@ -44,8 +48,9 @@ async function NewBooking({ searchParams }: { searchParams: PageProps<"/app/book
     <WalkInForm
       services={svc.map((s) => ({ id: s.id, name: s.kind === "package" ? `${s.name} · ${s.sessionsCount} sessions` : s.name, durationMinutes: s.durationMinutes }))}
       staff={people.map((p) => ({ id: p.id, name: p.name }))}
-      defaultDate={typeof sp.date === "string" && isDateKey(sp.date) ? sp.date : dateKeyInZone(now, business.timezone)}
-      defaultTime={minutesToInputValue(rounded)}
+      waiting={waiting ? { id: waiting.id, name: waiting.name, phone: waiting.phone ?? "", email: waiting.email, serviceId: waiting.serviceId, staffId: waiting.staffId ?? "", wish: `${wishLabel(waiting)}${waiting.timezone === business.timezone ? "" : ` (${waiting.timezone.replace(/_/g, " ")} time)`}` } : null}
+      defaultDate={typeof sp.date === "string" && isDateKey(sp.date) ? sp.date : theirDay && theirDay > dateKeyInZone(now, business.timezone) ? theirDay : dateKeyInZone(now, business.timezone)}
+      defaultTime={minutesToInputValue(waiting?.startAt ? minutesInZone(waiting.startAt, business.timezone) : rounded)}
       phonePlaceholder={examplePhone(business.country)}
       whatsappUpdates={business.clinicQueueEnabled}
     />

@@ -43,6 +43,7 @@ import { afterBookingCancelled, afterBookingSaved } from "@/server/booking-hooks
 import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
 import { uniqueStaffSlug } from "@/server/staff-slugs";
+import { checkWaitlistSafe, gotBooking } from "@/server/waitlist";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -50,6 +51,9 @@ function phoneError(country: string, what = "mobile number") {
   const ex = examplePhone(country);
   return `Please enter a valid ${what}${ex ? `, like ${ex}` : ""}.`;
 }
+
+/** Hours, days off, services or people changed: someone on the waiting list may have a time now. */
+const timesChanged = (businessId: string) => after(() => checkWaitlistSafe(businessId));
 
 async function ownedBooking(bookingId: string) {
   const { business } = await requireBusiness();
@@ -169,6 +173,8 @@ const walkInSchema = z.object({
   source: z.enum(["walk_in", "phone"]),
   notes: z.string().trim().max(500).optional(),
   whatsappOptIn: z.literal("on").optional(),
+  /** The waiting list request this booking is for. */
+  waiting: z.union([z.literal(""), z.uuid()]).optional(),
 });
 
 export async function createWalkIn(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -201,6 +207,8 @@ export async function createWalkIn(_: ActionState, fd: FormData): Promise<Action
       whatsappOptIn: business.clinicQueueEnabled && data.whatsappOptIn === "on",
     });
     bookingId = booking.id;
+    // Off the waiting list whatever day it is: the owner arranged it with them.
+    if (data.waiting) await gotBooking(business.id, data.waiting, booking.id);
     // The client's confirmation email (with calendar file), when they gave an address.
     after(() => afterBookingSaved(booking.id));
     if (booking.queueTicket && booking.whatsappOptIn) {
@@ -386,6 +394,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     bookingWindowDays,
     ...(hasPro(business) || !durationOptions.length ? { durationOptions: d.kind === "one_on_one" && durationOptions.length ? durationOptions : null } : {}),
     requiresApproval: fd.get("requiresApproval") === "on",
+    ...(hasPro(business) ? { waitlist: fd.get("waitlist") === "on" } : {}),
     active: fd.get("active") === "on",
     locationKind: d.locationKind,
     locationDetail: d.locationDetail || null,
@@ -447,6 +456,7 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     result: "ok",
     metadata: { kind: values.kind, active: values.active ?? true, needs_approval: values.requiresApproval },
   });
+  timesChanged(business.id);
   redirect("/app/services");
 }
 
@@ -470,6 +480,7 @@ export async function toggleService(serviceId: string, active: boolean) {
     channel: "web",
     result: "ok",
   });
+  if (active) timesChanged(business.id);
   refresh();
 }
 
@@ -596,6 +607,7 @@ export async function saveProfile(_: ActionState, fd: FormData): Promise<ActionS
       metadata: { enabled: fd.get("clinicQueueEnabled") === "on" },
     });
   }
+  timesChanged(business.id);
   refresh();
   return { ok: "Saved." };
 }
@@ -620,6 +632,7 @@ export async function saveHours(_: ActionState, fd: FormData): Promise<ActionSta
       await tx.insert(weeklyHours).values(rows.map((r) => ({ ...r, businessId: business.id, staffId: null })));
     }
   });
+  timesChanged(business.id);
   refresh();
   return { ok: "Hours saved." };
 }
@@ -628,7 +641,10 @@ export async function setHolidayState(holidayId: string, change: "confirm" | "re
   const { business } = await requireBusiness();
   const where = and(eq(holidays.id, holidayId), eq(holidays.businessId, business.id));
   if (change === "confirm") await db.update(holidays).set({ confirmed: true }).where(where);
-  else await db.delete(holidays).where(where);
+  else {
+    await db.delete(holidays).where(where);
+    timesChanged(business.id);
+  }
   refresh();
 }
 
@@ -641,6 +657,7 @@ export async function addClosedDate(_: ActionState, fd: FormData): Promise<Actio
     .insert(holidays)
     .values({ businessId: business.id, date, name: name.slice(0, 80), confirmed: true })
     .onConflictDoNothing();
+  timesChanged(business.id);
   refresh();
   return { ok: "Added." };
 }
@@ -660,6 +677,7 @@ export async function addSpecialHours(_: ActionState, fd: FormData): Promise<Act
     endMinute: end,
     note: String(fd.get("note") ?? "").trim() || null,
   });
+  timesChanged(business.id);
   refresh();
   return { ok: "Added." };
 }
@@ -669,6 +687,7 @@ export async function removeOverride(overrideId: string) {
   await db
     .delete(dateOverrides)
     .where(and(eq(dateOverrides.id, overrideId), eq(dateOverrides.businessId, business.id)));
+  timesChanged(business.id);
   refresh();
 }
 
@@ -693,6 +712,7 @@ export async function addStaff(_: ActionState, fd: FormData): Promise<ActionStat
     return true;
   });
   if (!added) return { error: `Pause a staff member first. Your plan includes ${staffLimit(business)} active staff.` };
+  timesChanged(business.id);
   refresh();
   return { ok: `${name} added.` };
 }
@@ -706,6 +726,7 @@ export async function setStaffActive(staffId: string, active: boolean) {
     if (active && members.length >= staffLimit(business)) return;
     await tx.update(staff).set({ active, ...(!active ? { portalTokenHash: null, portalRole: null } : {}) }).where(and(eq(staff.id, staffId), eq(staff.businessId, business.id)));
   });
+  timesChanged(business.id);
   refresh();
 }
 

@@ -136,6 +136,22 @@ export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean }
 
 type LayoutOptions = { badge?: ShellInput["badge"]; business?: BookingWithRelations["business"] | null };
 
+/** Whose email it is: on Pro the business's own look and nothing of CalBuz's. */
+function dressedFor(b: BookingWithRelations["business"]): Pick<ShellInput, "origin" | "brand" | "business"> {
+  const logoUrl = b.logoId ? clientUrl(b, `/api/logos/${b.logoId}?format=png`) : null;
+  return {
+    origin: appUrl(),
+    brand: whiteLabel(b) ? { name: b.name, logoUrl, color: b.brandColor, url: bookingPageUrl(b), address: b.address } : null,
+    business: { name: b.name, logoUrl },
+  };
+}
+const sentFor = (b: { name: string }) => `Sent for ${b.name} by CalBuz, the online booking page.`;
+
+/** An email to a business's client that isn't about a booking they have. `footer` says why they get it. */
+export function clientLayout(b: BookingWithRelations["business"], i: Omit<ShellInput, "origin" | "brand" | "business" | "unsubscribeUrl">) {
+  return emailShell({ ...i, ...dressedFor(b), footer: whiteLabelEmail(b) ? i.footer : `${i.footer} ${sentFor(b)}` });
+}
+
 /** One email: heading, a few rows, one button. With `business` it goes to that business's client, in its own look on Pro. */
 function layout(
   heading: string,
@@ -146,13 +162,10 @@ function layout(
   opts: LayoutOptions = {},
 ) {
   const b = opts.business;
-  const logoUrl = b?.logoId ? clientUrl(b, `/api/logos/${b.logoId}?format=png`) : null;
   return emailShell({
-    origin: appUrl(),
+    ...(b ? dressedFor(b) : { origin: appUrl() }),
     preheader: rows.find(([k]) => k === "When")?.[1] ?? undefined,
     badge: opts.badge,
-    brand: b && whiteLabel(b) ? { name: b.name, logoUrl, color: b.brandColor, url: bookingPageUrl(b), address: b.address } : null,
-    business: b ? { name: b.name, logoUrl } : null,
     heading,
     paragraphs: intro ? [intro] : [],
     rows,
@@ -162,7 +175,7 @@ function layout(
       ? "Sent by CalBuz to the owner of this booking page."
       : whiteLabelEmail(b)
         ? `You're getting this because of a booking with ${b.name}.`
-        : `Sent for ${b.name} by CalBuz, the online booking page.`,
+        : sentFor(b),
   });
 }
 

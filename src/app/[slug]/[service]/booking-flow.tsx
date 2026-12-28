@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, Clock, Globe, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellRing, CalendarDays, Clock, Globe, UserPlus, Users } from "lucide-react";
 import type { BookingQuestion, ContactMode } from "@/db/schema";
 import type { PublicDay } from "@/lib/availability";
 import { weeklyStarts } from "@/lib/booking-options";
@@ -15,6 +15,7 @@ import { TimeZoneSelect } from "@/components/time-zone-select";
 import { checkCoupon, bookSlot } from "./actions";
 import { MonthCalendar, monthEnd, monthOf, monthTitle, shiftMonth } from "./month-calendar";
 import { QuestionField } from "./question-field";
+import { WaitlistForm } from "./waitlist-form";
 import { rescheduleBooking } from "@/app/b/[token]/actions";
 
 export interface FlowService {
@@ -66,9 +67,20 @@ interface Props {
   today?: string;
   /** The last date that can be booked, in the business's time zone. */
   lastDay?: string;
+  /** One of the lengths, chosen in the link. */
+  initialLength?: number;
+  /** Clients can ask to hear when a time opens. Full classes are listed then, with no seats left. */
+  waitlist?: boolean;
 }
 
 const PAGE_DAYS = 14;
+
+/** After a step opens: on a phone the new one starts higher up than where the visitor was, so show its top. */
+const showTop = () =>
+  requestAnimationFrame(() => {
+    const el = document.querySelector("[data-booking-flow]");
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  });
 
 const longDateKey = (key: string) =>
   new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
@@ -77,6 +89,10 @@ const longDate = (instant: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone }).format(instant);
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+const hasSeats = (d: PublicDay) => d.slots.some((s) => s.seatsLeft > 0);
+/** The first day with something to book, else the first with a full class. */
+const firstOpen = (days: PublicDay[]) => (days.find(hasSeats) ?? days.find((d) => d.slots.length > 0))?.date ?? null;
 
 /** Regroups slots by the date they fall on in the viewer's time zone. */
 function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[] {
@@ -103,17 +119,15 @@ export function BookingFlow(props: Props) {
   const moving = props.reschedule ?? null;
   const [staffId, setStaffId] = useState<string>(moving?.staffId ?? props.initialStaffId ?? "");
   const durations = !moving && props.durations && props.durations.length > 1 ? props.durations : null;
-  const [length, setLength] = useState(service.durationMinutes);
+  const [length, setLength] = useState(props.initialLength ?? service.durationMinutes);
   // load() reads the latest choice without being recreated.
   const lengthRef = useRef(length);
   const [days, setDays] = useState<PublicDay[]>(props.initialDays);
   const [loading, setLoading] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<string | null>(
-    () => props.initialDays.find((d) => d.slots.length > 0)?.date ?? null,
-  );
+  const [selectedDate, setSelectedDate] = useState<string | null>(() => firstOpen(props.initialDays));
   const [selectedStart, setSelectedStart] = useState<string | null>(props.initialStart ?? null);
   const [month, setMonth] = useState(() =>
-    monthOf(props.initialDays.find((d) => d.slots.length > 0)?.date ?? props.today ?? props.initialDays[0]?.date ?? "1970-01-01"),
+    monthOf(firstOpen(props.initialDays) ?? props.today ?? props.initialDays[0]?.date ?? "1970-01-01"),
   );
   const [now, setNow] = useState<Date | null>(null);
   const [showGuests, setShowGuests] = useState(false);
@@ -123,7 +137,9 @@ export function BookingFlow(props: Props) {
   const tried = useRef(new Set<string>());
   // Open the next month by itself while the first months shown have no times.
   const autoJump = useRef(true);
-  const [step, setStep] = useState<"time" | "details">(props.initialStart ? "details" : "time");
+  const [step, setStep] = useState<"time" | "details" | "waitlist">(props.initialStart ? "details" : "time");
+  /** The full class to wait for; null = any time on days they name. */
+  const [waitFor, setWaitFor] = useState<string | null>(null);
   const [coupon, setCoupon] = useState("");
   const [quote, setQuote] = useState<{code:string; price:number|null}>();
   const [visits, setVisits] = useState(1);
@@ -184,7 +200,7 @@ export function BookingFlow(props: Props) {
           return [...prev, ...data.days.filter((d) => d.date > last)];
         });
         if (!append) {
-          const first = regroup(data.days, viewTz, businessTz).find((d) => d.slots.length > 0)?.date ?? null;
+          const first = firstOpen(regroup(data.days, viewTz, businessTz));
           setSelectedDate(first);
           setSelectedStart(null);
           if (first) setMonth(monthOf(first));
@@ -208,7 +224,8 @@ export function BookingFlow(props: Props) {
   }, [state]);
 
   const shownDays = useMemo(() => regroup(days, viewTz, businessTz), [days, viewTz, businessTz]);
-  const openDates = useMemo(() => new Set(shownDays.filter((d) => d.slots.length > 0).map((d) => d.date)), [shownDays]);
+  const openDates = useMemo(() => new Set(shownDays.filter(hasSeats).map((d) => d.date)), [shownDays]);
+  const fullDates = useMemo(() => new Set(shownDays.filter((d) => d.slots.length > 0 && !hasSeats(d)).map((d) => d.date)), [shownDays]);
   const today = now ? dateKeyInZone(now, viewTz) : (props.today ?? days[0]?.date ?? `${month}-01`);
   // Nothing past the booking window is fetched or shown.
   const horizon = props.lastDay ?? addDaysToKey(today, 365);
@@ -218,7 +235,7 @@ export function BookingFlow(props: Props) {
   const monthLoaded = !!lastDate && lastDate >= wantUntil;
   // The chosen day, kept valid when the zone or month changes.
   const monthOpen = shownDays.filter((d) => d.slots.length > 0 && monthOf(d.date) === month);
-  const activeDate = monthOpen.some((d) => d.date === selectedDate) ? selectedDate : (monthOpen[0]?.date ?? null);
+  const activeDate = monthOpen.some((d) => d.date === selectedDate) ? selectedDate : firstOpen(monthOpen);
   const day = monthOpen.find((d) => d.date === activeDate);
   const time = (iso: string) => formatTime(new Date(iso), viewTz, hour12);
 
@@ -255,6 +272,43 @@ export function BookingFlow(props: Props) {
       {props.policy.text ? <p className="mt-2 whitespace-pre-line text-muted">{props.policy.text}</p> : null}
     </div>
   ) : null;
+
+  const wait = (start: string | null) => {
+    setWaitFor(start);
+    setStep("waitlist");
+    showTop();
+  };
+
+  if (step === "waitlist") {
+    return (
+      <WaitlistForm
+        businessSlug={businessSlug}
+        serviceSlug={service.slug}
+        serviceName={service.name}
+        member={props.member ?? null}
+        staff={staff.find((s) => s.id === staffId) ?? null}
+        length={length}
+        start={waitFor}
+        firstDay={activeDate ?? (month > monthOf(today) ? `${month}-01` : today)}
+        lastDay={horizon}
+        today={today}
+        timezone={viewTz}
+        hour12={hour12}
+        phonePlaceholder={props.phonePlaceholder}
+        prefill={props.prefill}
+        onBack={() => setStep("time")}
+        onPick={(start) => {
+          const date = dateKeyInZone(new Date(start), viewTz);
+          autoJump.current = false;
+          setMonth(monthOf(date));
+          setSelectedDate(date);
+          setSelectedStart(start);
+          setStep("details");
+          showTop();
+        }}
+      />
+    );
+  }
 
   if (step === "details" && selectedStart && moving) {
     const start = new Date(selectedStart);
@@ -541,6 +595,7 @@ export function BookingFlow(props: Props) {
           <MonthCalendar
             month={month}
             open={openDates}
+            full={fullDates}
             selected={activeDate}
             today={today}
             canPrev={month > monthOf(today)}
@@ -607,6 +662,16 @@ export function BookingFlow(props: Props) {
                   const active = s.start === selectedStart;
                   const current = !!moving && new Date(s.start).getTime() === new Date(moving.currentStart).getTime();
                   const note = current ? "Your time" : service.kind === "group" ? `${s.seatsLeft} left` : null;
+                  if (s.seatsLeft <= 0) {
+                    return (
+                      <div key={s.start} className="flex min-h-12 items-center justify-between gap-2 rounded-[12px] border border-line pl-4 pr-2 text-[15px] tabular-nums" data-testid="full-time">
+                        <span className="text-muted">{time(s.start)} <span className="ml-1 text-xs font-semibold">Full</span></span>
+                        <button type="button" className="btn-ghost btn-sm text-brand" onClick={() => wait(s.start)}>
+                          <BellRing size={15} aria-hidden /> Tell me
+                        </button>
+                      </div>
+                    );
+                  }
                   const slot = (
                     <button
                       key={s.start}
@@ -635,11 +700,7 @@ export function BookingFlow(props: Props) {
                         className="btn-primary min-h-12 min-w-0 flex-1 px-3"
                         onClick={() => {
                           setStep("details");
-                          // On a phone the form starts higher up than the time list: show its top.
-                          requestAnimationFrame(() => {
-                            const el = document.querySelector("[data-booking-flow]");
-                            if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
-                          });
+                          showTop();
                         }}
                       >
                         Continue
@@ -650,6 +711,11 @@ export function BookingFlow(props: Props) {
                   );
                 })}
               </div>
+              {props.waitlist ? (
+                <button type="button" className="mt-4 inline-flex items-start gap-2 text-left text-sm font-semibold text-brand underline-offset-2 hover:underline" onClick={() => wait(null)}>
+                  <BellRing size={16} className="mt-0.5 shrink-0" aria-hidden /> Nothing suits you? Join the waiting list
+                </button>
+              ) : null}
             </>
           ) : monthLoaded && !loading ? (
             <div className="rounded-[12px] border border-dashed border-line p-5 text-center text-[15px] text-muted">
@@ -668,6 +734,14 @@ export function BookingFlow(props: Props) {
                 >
                   View next month <ArrowRight size={16} aria-hidden />
                 </button>
+              ) : null}
+              {props.waitlist ? (
+                <div className="mt-4 border-t border-line pt-4">
+                  <p className="mb-2">We can email you when a time opens.</p>
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => wait(null)}>
+                    <BellRing size={16} aria-hidden /> Join the waiting list
+                  </button>
+                </div>
               ) : null}
             </div>
           ) : (

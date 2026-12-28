@@ -64,6 +64,12 @@ export async function externalBusy(business: Business, from: Date, to: Date): Pr
   );
 }
 
+/** Looks at the business's calendars afresh next time: what's remembered can hold a booking that has just gone. */
+export async function forgetBusyTimes(businessId: string) {
+  const conns = await db.query.integrationConnections.findMany({ where: eq(integrationConnections.businessId, businessId), columns: { id: true } });
+  for (const key of busyCache.keys()) if (conns.some((c) => key.startsWith(`${c.id}:`))) busyCache.delete(key);
+}
+
 async function cachedBusy(c: IntegrationConnection, from: Date, to: Date): Promise<{ start: Date; end: Date }[]> {
   const key = `${c.id}:${from.toISOString()}:${to.toISOString()}`;
   const hit = busyCache.get(key);
