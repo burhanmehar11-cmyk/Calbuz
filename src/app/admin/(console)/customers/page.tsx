@@ -20,6 +20,7 @@ const FILTERS = [
   { id: "no_service", label: "No live service" },
   { id: "no_booking", label: "No online booking" },
   { id: "paid_plan_field", label: "Pro or Team" },
+  { id: "tags", label: "Google tag or Pixel" },
 ] as const;
 
 const NOTICES: Record<string, string> = {

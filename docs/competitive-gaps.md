@@ -50,6 +50,24 @@ Added after comparing CalBuz with the standout features that AppSumo lists for s
 
 The first review lists AI as row 11, and the section above says that a mobile app isn't built. Both are covered now. Still open: SMS (row 9), a CalBuz app in Zapier (row 10), and the phone app in the App Store and Google Play, which needs developer accounts at Apple and Google.
 
+### What AppSumo lists that CalBuz still lacks
+
+Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz has the rest of them. The order is a suggestion, by how many bookings each might bring in, without usage data behind it.
+
+| | Missing | Listed by | What a CalBuz customer can do today |
+| --- | --- | --- | --- |
+| 1 | Waiting list | Trafft | Clients only see times that are open |
+| 2 | Booking pages in other languages | TidyCal (30+), Trafft | The pages are in English; WhatsApp messages come in six languages |
+| 3 | Extras to add to a service | Trafft | Offer different lengths and packages |
+| 4 | Ratings and reviews | Trafft | Nothing |
+| 5 | Copy a colleague on booking emails | [TidyCal](https://help.tidycal.com/article/935-how-to-add-cc-email-addresses-to-booking-notifications) | Only the owner gets them; clients can add guests to their own |
+| 6 | Gift cards | Trafft | One discount code per service |
+| 7 | Rooms and equipment that can't be booked twice | Trafft | Free times are worked out per staff member, not per room |
+| 8 | Invoices with tax | Trafft | Record payments, without an invoice |
+| 9 | Commission per staff member | Trafft | Staff reports without commission |
+
+Online card payments are on all three lists. Stripe and PayPal are built but shown as "coming soon" until CalBuz's own accounts there are connected ([docs](payments.md)). An owner can write reminders and follow-ups, but not the text of the confirmation email.
+
 ## Suggested rollout
 
 1. **Free** — allow a client to change a single visit from their private link. Recheck availability when they submit, update calendar invitations, cancel stale reminders and confirm the new time to both parties. Measure completed changes and failed attempts. Add polls next, with votes in each participant’s time zone.

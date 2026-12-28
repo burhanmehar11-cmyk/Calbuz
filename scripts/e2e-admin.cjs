@@ -147,6 +147,17 @@ async function login(page, email, password, next = "/admin") {
   check(await seen(p.getByRole("tab", { name: "Summary" }).or(p.getByRole("link", { name: "Summary" }))), "workspace page opens from the booking");
   await p.screenshot({ path: SHOTS + "/workspace-light.png", fullPage: true });
   const workspaceUrl = p.url();
+
+  // Who sends visits to Google Analytics or Meta: asked when something about those tags has to be explained to them.
+  const [tagged] = await sql`select id, ga_measurement_id from businesses where id = ${workspaceUrl.match(/customers\/([0-9a-f-]{36})/)[1]}`;
+  const inList = p.locator(`tbody a[href="/admin/customers/${tagged.id}"]`);
+  await sql`update businesses set ga_measurement_id = null, meta_pixel_id = null where id = ${tagged.id}`;
+  await p.goto(`${BASE}/admin/customers?filter=tags`);
+  check((await seen(p.getByRole("link", { name: "Google tag or Pixel" }))) && !(await inList.count()), "the tag filter leaves out a workspace without tags");
+  await sql`update businesses set meta_pixel_id = '123456789012345' where id = ${tagged.id}`;
+  await p.reload();
+  check(await seen(inList), "and lists one with a Pixel");
+  await sql`update businesses set ga_measurement_id = ${tagged.ga_measurement_id}, meta_pixel_id = null where id = ${tagged.id}`;
   await p.goto(bookingUrl);
   await p.getByTestId("back-to-list").click();
   await p.waitForURL((u) => u.pathname === "/admin/bookings");

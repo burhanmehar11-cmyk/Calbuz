@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activityEvents,
@@ -290,6 +290,7 @@ export async function listWorkspaces(opts: { q?: string; filter?: string; cursor
     opts.filter === "trial" ? activeTrial : opts.filter === "free" ? sql`${businesses.plan} = 'free' and not ${activeTrial}`
       : opts.filter === "starter" || opts.filter === "business" ? eq(businesses.plan,opts.filter) : undefined,
     opts.filter === "paid_plan_field" ? ne(businesses.plan, "free") : undefined,
+    opts.filter === "tags" ? or(isNotNull(businesses.gaMeasurementId), isNotNull(businesses.metaPixelId)) : undefined,
     opts.cursor ? sql`(${businesses.createdAt}, ${businesses.id}) < (${opts.cursor.time.toISOString()}::timestamptz, ${opts.cursor.id}::uuid)` : undefined,
   ];
   const since = new Date(Date.now() - 30 * 86_400_000);
