@@ -243,7 +243,9 @@ const sent = () =>
     await box.waitFor();
     check(!(await owner.getByText("Write with AI").count()) && !(await owner.getByText("AI write it").count()), "not in the service editor");
     await owner.goto(`${process.env.PLAIN_URL}/app/settings`);
-    await owner.getByRole("link", { name: "White label" }).first().waitFor();
+    // The live tabs, which mark the current one. Until they arrive the page shows Next's stored copy, and
+    // that copy is shared by every server running from one build folder, whatever its settings.
+    await owner.locator('nav[aria-label="Settings"] a[aria-current="page"]').waitFor();
     check(!(await owner.getByRole("link", { name: "AI assistant" }).count()), "nor in Settings");
   }
 
