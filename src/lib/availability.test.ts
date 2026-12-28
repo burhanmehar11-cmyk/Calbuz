@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeAvailability, cutOut, pickResourceForSlot, weekStartKey, type AvailabilityInput } from "./availability";
+import { computeAvailability, cutOut, pickResourceForSlot, roomFree, weekStartKey, type AvailabilityInput, type RoomNeed } from "./availability";
+import { explainSlot } from "./slot-explain";
 import { formatTime } from "./time";
 
 const TZ = "Asia/Karachi"; // UTC+5, no DST
@@ -402,5 +403,71 @@ describe("booking limits and team assignment", () => {
     const input = base({ resources: [{ id: "ayesha" }, { id: "bilal" }, { id: "cara" }], weekLoad: { ayesha: 4, bilal: 2, cara: 2 } });
     expect(pickResourceForSlot(input, "2026-12-14T09:00:00.000Z", null, "balanced")).toEqual({ ok: true, resourceId: "bilal" });
     expect(pickResourceForSlot({ ...input, weekLoad: { ayesha: 0, bilal: 2, cara: 1 } }, "2026-12-14T09:00:00.000Z", null, "balanced")).toEqual({ ok: true, resourceId: "ayesha" });
+  });
+});
+
+describe("rooms and equipment", () => {
+  // 14 Dec, 10 AM in Karachi is 05:00 UTC.
+  const at = (hour: number, minute = 0) => new Date(Date.UTC(2026, 11, 14, hour - 5, minute));
+  const use = (from: Date, to: Date, needed = 1) => ({ start: from, end: to, needed });
+  const room = (over: Partial<RoomNeed> = {}): RoomNeed => ({ name: "Room", quantity: 1, needed: 1, uses: [], ...over });
+  const open = (input: AvailabilityInput) => times(computeAvailability(input)[0]);
+
+  it("closes the times when everything is in use, whoever is free", () => {
+    const input = base({ resources: [{ id: "ayesha" }, { id: "bilal" }], rooms: [room({ uses: [use(at(12), at(13))] })] });
+    const list = open(input);
+    expect(list).toContain("11:00 AM"); // ends as the other visit starts
+    for (const t of ["11:30 AM", "12:00 PM", "12:30 PM"]) expect(list).not.toContain(t);
+    expect(list).toContain("1:00 PM");
+    expect(pickResourceForSlot(input, at(12).toISOString())).toEqual({ ok: false });
+    expect(open({ ...input, rooms: [room({ quantity: 2, uses: [use(at(12), at(13))] })] })).toContain("12:00 PM");
+  });
+
+  it("counts how many each visit takes, and only what's in use at once", () => {
+    const three = room({ quantity: 3, needed: 2 });
+    const free = (uses: RoomNeed["uses"]) => roomFree({ ...three, uses }, at(12).getTime(), at(13).getTime());
+    expect(free([use(at(11), at(14))])).toBe(true);
+    expect(free([use(at(11), at(14), 2)])).toBe(false);
+    // One after the other: never more than one at a time.
+    expect(free([use(at(11), at(12, 30)), use(at(12, 30), at(14))])).toBe(true);
+    // Overlapping for a quarter of an hour in the middle.
+    expect(free([use(at(11), at(12, 30)), use(at(12, 15), at(12, 45))])).toBe(false);
+    // Before and after don't matter.
+    expect(free([use(at(10), at(12), 3), use(at(13), at(14), 3)])).toBe(true);
+    // More than there are: never.
+    expect(roomFree(room({ quantity: 1, needed: 2 }), at(12).getTime(), at(13).getTime())).toBe(false);
+  });
+
+  it("needs all of them, breaks included", () => {
+    const input = base({
+      service: { ...base().service, bufferBeforeMinutes: 30, bufferAfterMinutes: 30 },
+      rooms: [room({ uses: [use(at(15), at(16))] }), room({ name: "Laser", uses: [use(at(11), at(12))] })],
+    });
+    const list = open(input);
+    for (const t of ["10:00 AM", "10:30 AM", "12:00 PM", "2:00 PM", "3:00 PM", "4:00 PM"]) expect(list).not.toContain(t);
+    for (const t of ["12:30 PM", "1:30 PM", "4:30 PM"]) expect(list).toContain(t);
+  });
+
+  it("lets people join a class that has its room, but no second class in it", () => {
+    const seat = { staffId: "ayesha", serviceId: "svc", start: at(12), end: at(13) };
+    const input = base({
+      service: { ...base().service, capacity: 3 },
+      resources: [{ id: "ayesha" }, { id: "bilal" }],
+      bookings: [seat],
+      rooms: [room({ uses: [use(at(12), at(13))] })],
+    });
+    const slot = computeAvailability(input)[0].slots.find((s) => s.start === at(12).toISOString());
+    expect(slot).toMatchObject({ resourceIds: ["ayesha"], seatsLeft: 2 });
+    // Full: shown as full where that's asked for, and closed for the other person too.
+    const full = { ...input, bookings: [seat, seat, seat], showFull: true };
+    expect(computeAvailability(full)[0].slots.find((s) => s.start === at(12).toISOString())?.seatsLeft).toBe(0);
+  });
+
+  it("says so when support checks a time", () => {
+    const input = base({ rooms: [room({ name: "Laser", uses: [use(at(12), at(13))] })] });
+    const { available, checks } = explainSlot(input, at(12));
+    expect(available).toBe(false);
+    expect(checks.filter((c) => c.state === "fail").map((c) => c.id)).toEqual(["room_0", "result"]);
+    expect(explainSlot(input, at(14)).checks.find((c) => c.id === "room_0")).toMatchObject({ label: "Room or equipment: Laser", state: "pass" });
   });
 });

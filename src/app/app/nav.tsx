@@ -12,6 +12,7 @@ import {
   CalendarCheck,
   CalendarDays,
   Clock,
+  DoorOpen,
   Home,
   Hourglass,
   LifeBuoy,
@@ -45,6 +46,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
       { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/app/settings/hours", label: "Availability", icon: Clock },
       { href: "/app/team", label: "Team", icon: UsersRound },
+      { href: "/app/rooms", label: "Rooms", icon: DoorOpen },
     ],
   },
   {

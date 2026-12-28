@@ -569,6 +569,37 @@ export const serviceStaff = pgTable(
   (t) => [primaryKey({ columns: [t.serviceId, t.staffId] })],
 );
 
+/** A room, chair or machine that visits share (Team). A time is open only while enough of them are free. */
+export const rooms = pgTable(
+  "rooms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** How many there are. */
+    quantity: integer("quantity").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("rooms_business_idx").on(t.businessId)],
+);
+
+/** What a service takes up while a visit lasts. */
+export const serviceRooms = pgTable(
+  "service_rooms",
+  {
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    needed: integer("needed").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.serviceId, t.roomId] }), index("service_rooms_room_idx").on(t.roomId)],
+);
+
 /* ---------- Clients and bookings ---------- */
 
 export const clients = pgTable(

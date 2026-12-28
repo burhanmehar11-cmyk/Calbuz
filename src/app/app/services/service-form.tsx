@@ -6,6 +6,7 @@ import Link from "next/link";
 import { saveService } from "../actions";
 import { FormError } from "@/components/form-error";
 import { keepFields } from "@/components/keep-fields";
+import { NeedPills } from "@/components/need-pills";
 import { SubmitButton } from "@/components/submit-button";
 import type { BookingQuestion, Business, ServiceExtra } from "@/db/schema";
 import { extraInputs } from "@/lib/extras";
@@ -50,6 +51,8 @@ export interface ServiceFormValues {
   redirectWithDetails: boolean;
   color: string;
   staffIds: string[];
+  /** Rooms and equipment a visit takes up. */
+  needs: { roomId: string; needed: number }[];
   questions: BookingQuestion[];
   extras: ServiceExtra[];
   /** Days after a completed visit to send the follow-up; null = off. */
@@ -69,6 +72,7 @@ export function ServiceForm({
   initial,
   plan,
   staff,
+  rooms,
   currency,
   clinicQueue = false,
   ai = false,
@@ -76,6 +80,7 @@ export function ServiceForm({
   initial: ServiceFormValues;
   plan: Business["plan"];
   staff: { id: string; name: string }[];
+  rooms: { id: string; name: string; quantity: number }[];
   currency: string;
   /** The clinic queue is on: offer the WhatsApp follow-up interval. */
   clinicQueue?: boolean;
@@ -442,6 +447,20 @@ export function ServiceForm({
             </fieldset>
           ) : !hasTeam({ plan }) ? (
             <Link className="block text-sm font-semibold text-brand" href={upgradeUrl("team")}>Assign staff with Team →</Link>
+          ) : null}
+
+          {hasTeam({ plan }) ? (
+            <fieldset>
+              <legend className="label">Rooms and equipment</legend>
+              {rooms.length ? (
+                <>
+                  <p className="hint">Choose what a visit needs. Clients see only times when enough of it is free.</p>
+                  <NeedPills items={rooms.map((r) => ({ id: r.id, name: r.name, max: r.quantity, needed: initial.needs.find((n) => n.roomId === r.id)?.needed }))} />
+                </>
+              ) : (
+                <p className="hint">Share one room or machine between services? <Link className="font-semibold text-brand" href="/app/rooms">Add it once</Link>, and it won’t be booked twice.</p>
+              )}
+            </fieldset>
           ) : null}
 
           <fieldset>

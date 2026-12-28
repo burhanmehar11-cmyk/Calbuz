@@ -27,7 +27,7 @@ import { randomUUID } from "node:crypto";
 import { discountedPrice, durationChoices, rotateAfter, weeklyStarts } from "@/lib/booking-options";
 import { extrasMinutes, extrasOf, extrasPrice, pickExtras } from "@/lib/extras";
 import { MAX_MONEY } from "@/lib/money";
-import { hasClass, pickResourceForSlot } from "@/lib/availability";
+import { hasClass, pickResourceForSlot, roomFree } from "@/lib/availability";
 import { blockedMessage, clientChange, policyOf } from "@/lib/booking-policy";
 import { randomToken } from "@/lib/password";
 import { dateKeyInZone } from "@/lib/time";
@@ -388,6 +388,9 @@ export async function createFrontDeskBooking(args: {
           : "Someone just took that time. Please choose another.",
       );
     }
+    // A class that's already on has its room.
+    const taken = hasClass(sameDay, free, start) ? undefined : sameDay.rooms?.find((room) => !roomFree(room, start.getTime(), end.getTime()));
+    if (taken) throw new BookingError("slot_taken", `${taken.name} is in use then. Please choose another time.`);
 
     const client = await upsertClient(tx, business.id, args.client);
     const [booking] = await tx
@@ -598,7 +601,9 @@ export async function bookPollTime(args: {
   return db.transaction(async (tx) => {
     await lockBusiness(tx, business.id);
     const input = await loadAvailabilityInput(tx, business, service, dateKeyInZone(start, business.timezone), 1, new Date(), null, { calendarBusy: false });
-    const pick = pickResourceForSlot(input, start.toISOString());
+    let pick = pickResourceForSlot(input, start.toISOString());
+    // The owner knows about the room. It mustn't change who is free.
+    if (!pick.ok) pick = pickResourceForSlot({ ...input, rooms: [] }, start.toISOString());
     // One meeting, so one host for everyone: whoever is free then, else the first person.
     const staffId = pick.ok ? pick.resourceId : (input.resources[0]?.id ?? null);
     const out: { voteId: string; booking: Booking }[] = [];

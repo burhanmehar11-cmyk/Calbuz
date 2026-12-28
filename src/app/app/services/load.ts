@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { serviceStaff, services, staff, type Service } from "@/db/schema";
 import { minorToInput } from "@/lib/money";
+import { needsOf } from "@/server/rooms";
 import type { ServiceFormValues } from "./service-form";
 
 export async function activeStaff(businessId: string) {
@@ -51,6 +52,7 @@ export async function serviceFormValues(
       redirectWithDetails: false,
       color: "#3B35E1",
       staffIds: [],
+      needs: [],
       questions: [],
       extras: [],
       followUpDays: 7,
@@ -60,7 +62,7 @@ export async function serviceFormValues(
     where: and(eq(services.id, id), eq(services.businessId, businessId)),
   });
   if (!s) return null;
-  const links = await db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, s.id));
+  const [links, needs] = await Promise.all([db.select().from(serviceStaff).where(eq(serviceStaff.serviceId, s.id)), needsOf(s.id)]);
   return {
     id: s.id,
     name: s.name,
@@ -94,6 +96,7 @@ export async function serviceFormValues(
     redirectWithDetails: s.redirectWithDetails,
     color: s.color,
     staffIds: links.map((l) => l.staffId),
+    needs,
     questions: s.questions ?? [],
     extras: s.extras,
     followUpDays: s.followUpDays,

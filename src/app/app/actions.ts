@@ -22,6 +22,7 @@ import {
   holidays,
   languageEnum,
   messageTemplates,
+  serviceRooms,
   serviceStaff,
   services,
   singleUseLinks,
@@ -32,6 +33,7 @@ import {
   type ServiceExtra,
 } from "@/db/schema";
 import { MAX_MONEY, parseMoneyToMinor } from "@/lib/money";
+import { readNeeds } from "@/lib/rooms";
 import { countryInfo, isCurrency, isTimeZone } from "@/lib/countries";
 import { examplePhone, normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
@@ -44,6 +46,7 @@ import { after } from "next/server";
 import { afterBookingCancelled, afterBookingSaved } from "@/server/booking-hooks";
 import { afterLineChange, kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
 import { issueTicket, recordQueueEvent, touchLineOf } from "@/server/queue";
+import { needsOf, ownRooms } from "@/server/rooms";
 import { uniqueStaffSlug } from "@/server/staff-slugs";
 import { checkWaitlistSafe, gotBooking } from "@/server/waitlist";
 
@@ -428,6 +431,8 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
     if (validStaff.length < 2) return { error: "Choose at least two people to host together." };
   }
   if (hasTeam(business)) Object.assign(values, { collective });
+  const { needs, wrong } = readNeeds(hasTeam(business) ? (await ownRooms(business.id)).map((r) => ({ ...r, max: r.quantity })) : [], fd);
+  if (wrong) return { error: `You have ${wrong.max} of “${wrong.name}”. Enter how many a visit needs, from 1 to ${wrong.max}.` };
 
   let serviceId: string;
   if (d.id) {
@@ -458,6 +463,8 @@ export async function saveService(_: ActionState, fd: FormData): Promise<ActionS
   if (validStaff.length > 0 && validStaff.length < ownStaff.length) {
     await db.insert(serviceStaff).values(validStaff.map((staffId) => ({ serviceId, staffId })));
   }
+  if (hasTeam(business)) await db.delete(serviceRooms).where(eq(serviceRooms.serviceId, serviceId));
+  if (needs.length) await db.insert(serviceRooms).values(needs.map((n) => ({ serviceId, roomId: n.id, needed: n.needed })));
   await recordEventSafe({
     key: d.id ? "service.updated" : "service.created",
     category: "customer",
@@ -523,6 +530,8 @@ export async function duplicateService(serviceId: string) {
   if (hasTeam(business) && staffRows.length > 0) {
     await db.insert(serviceStaff).values(staffRows.map((r) => ({ serviceId: copy.id, staffId: r.staffId })));
   }
+  const needs = hasTeam(business) ? await needsOf(original.id) : [];
+  if (needs.length) await db.insert(serviceRooms).values(needs.map((n) => ({ serviceId: copy.id, ...n })));
   redirect(`/app/services/${copy.id}`);
 }
 

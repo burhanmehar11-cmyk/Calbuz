@@ -1,4 +1,4 @@
-import { computeAvailability, countsAsBooking, openRangesFor, weekStartKey, type AvailabilityInput } from "./availability";
+import { computeAvailability, countsAsBooking, hasClass, openRangesFor, roomFree, weekStartKey, type AvailabilityInput } from "./availability";
 import { addDaysToKey, dateKeyInZone, diffDays, formatMinutes, minutesInZone, weekdayOfKey } from "./time";
 
 /**
@@ -159,6 +159,17 @@ export function explainSlot(input: AvailabilityInput, start: Date): SlotExplanat
     } else {
       add(`free_${resource.id ?? "business"}`, `${who}: free`, "pass", capacity > 1 ? `${capacity - seats} of ${capacity} seats left.` : "Open and free at this time.");
     }
+  }
+
+  const on = input.resources.some((r) => hasClass(input, r.id, start));
+  for (const [i, room] of (input.rooms ?? []).entries()) {
+    const free = on || roomFree(room, start.getTime() - service.bufferBeforeMinutes * MINUTE, start.getTime() + (service.durationMinutes + service.bufferAfterMinutes) * MINUTE);
+    add(
+      `room_${i}`,
+      `Room or equipment: ${room.name}`,
+      free ? "pass" : "fail",
+      on ? "A class is already on then, and it has its place." : `A visit needs ${room.needed} of ${room.quantity}. ${free ? "Enough are free." : "Other visits are using too many, breaks included."}`,
+    );
   }
 
   add(

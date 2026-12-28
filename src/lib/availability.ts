@@ -15,6 +15,8 @@ import { addDaysToKey, dateKeyInZone, diffDays, weekdayOfKey, zonedToUtc } from 
  *  6. Group services: bookings of the same service at the same start share seats.
  *  7. A service's weekly limit closes the rest of a full week; a person's daily
  *     limit takes them out of a day once they have that many bookings.
+ *  8. Enough of the rooms and equipment the service needs must be free for the whole
+ *     buffered span. Joining a class that is already on takes up nothing more.
  */
 
 export interface WeeklyRange {
@@ -63,6 +65,17 @@ export interface BusyBlock {
   end: Date;
 }
 
+/** A room, chair or machine this service needs, which other visits may be using. */
+export interface RoomNeed {
+  name: string;
+  /** How many the business has. */
+  quantity: number;
+  /** How many a visit of this service takes. */
+  needed: number;
+  /** When some are in use, buffers included. Everyone in a class shares one use. */
+  uses: { start: Date; end: Date; needed: number }[];
+}
+
 export interface ServiceRules {
   id: string;
   durationMinutes: number;
@@ -92,6 +105,8 @@ export interface AvailabilityInput {
   bookings: ExistingBooking[];
   /** Busy times from connected calendars. */
   busy?: BusyBlock[];
+  /** Rooms and equipment the service needs. */
+  rooms?: RoomNeed[];
   /** Collective service: a time is open only when every resource is free, and all of them host it. */
   collective?: boolean;
   /** Starts of this service's bookings across the weeks shown, for the weekly limit. */
@@ -217,6 +232,15 @@ export function cutOut<T extends { start: Date; end: Date }>(blocks: T[], times:
   );
 }
 
+/** Are enough of these free all the way from start to end (in ms)? */
+export function roomFree(room: RoomNeed, start: number, end: number): boolean {
+  const uses = room.uses.map((u) => ({ from: u.start.getTime(), to: u.end.getTime(), needed: u.needed })).filter((u) => u.from < end && start < u.to);
+  // The most are in use when one of them starts, or when this visit does.
+  const inUseAt = (t: number) => uses.reduce((n, u) => (u.from <= t && t < u.to ? n + u.needed : n), 0);
+  const most = Math.max(0, ...uses.map((u) => inUseAt(Math.max(u.from, start))));
+  return most + room.needed <= room.quantity;
+}
+
 /** The Monday that starts the week holding a local date key. */
 export function weekStartKey(date: string): string {
   return addDaysToKey(date, -((weekdayOfKey(date) + 6) % 7));
@@ -313,6 +337,7 @@ export function computeAvailability(input: AvailabilityInput): DayAvailability[]
             }
           }
           if (blocked) continue;
+          if (seatsTaken === 0 && !(input.rooms ?? []).every((room) => roomFree(room, spanStart, spanEnd))) continue;
           const seatsLeft = capacity - seatsTaken;
           if (seatsLeft <= 0) {
             if (input.showFull) full.set(m, { start: start.toISOString(), minute: m, resourceIds: [], seatsLeft: 0 });

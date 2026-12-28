@@ -51,6 +51,8 @@ const LABELS: Record<string, string> = {
   "copies.accepted": "Colleague said yes to copies",
   "copies.stopped": "Colleague stopped copies",
   "messaging.copy_email": "Copy for a colleague",
+  "room.saved": "Room or equipment saved",
+  "room.removed": "Room or equipment removed",
   "booking.attendance_marked": "Attendance marked",
   "booking.payment_recorded": "Host recorded a payment",
   "booking.payment_started": "Client opened online checkout",

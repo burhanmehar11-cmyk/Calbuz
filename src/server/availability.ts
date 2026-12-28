@@ -18,6 +18,7 @@ import {
 import { weekStartKey, type AvailabilityInput, type ResourceInput } from "@/lib/availability";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 import { externalBusy } from "./integrations/sync";
+import { roomNeeds } from "./rooms";
 
 /**
  * Hosts who can create automatic meeting links: an active, writable Google Calendar
@@ -112,7 +113,7 @@ export async function loadAvailabilityInput(
   const collective = isCollective(business, service) && allPeople.length > 1;
   const people = onlyStaffId && !collective ? allPeople.filter((p) => p.id === onlyStaffId) : allPeople;
 
-  const [hours, overrides, closed, existing, busy, coHosted] = await Promise.all([
+  const [hours, overrides, closed, existing, busy, coHosted, needs] = await Promise.all([
     db.select().from(weeklyHours).where(eq(weeklyHours.businessId, business.id)),
     db
       .select()
@@ -179,7 +180,10 @@ export async function loadAvailabilityInput(
             ),
           )
       : Promise.resolve([]),
+    hasTeam(business) ? roomNeeds(db, service.id) : Promise.resolve([]),
   ]);
+  // Everyone in a class, or in a meeting from a poll, is in the same room.
+  const visits = needs.length ? [...new Map(existing.map((b) => [`${b.serviceId} ${b.staffId} ${b.start.getTime()}`, b])).values()] : [];
 
   let resources: ResourceInput[] =
     allPeople.length === 0
@@ -229,6 +233,15 @@ export async function loadAvailabilityInput(
     bookings: hasTeam(business)
       ? [...existing, ...coHosted.map((b) => ({ ...b, serviceId: "__co_host__" }))]
       : existing.map((b) => ({ ...b, staffId: null })),
+    rooms: needs.map(({ name, quantity, needed, takes }) => ({
+      name,
+      quantity,
+      needed,
+      uses: visits.flatMap((b) => {
+        const uses = takes.get(b.serviceId);
+        return uses ? [{ start: new Date(b.start.getTime() - b.bufferBeforeMinutes * 60_000), end: new Date(b.end.getTime() + b.bufferAfterMinutes * 60_000), needed: uses }] : [];
+      }),
+    })),
     collective,
     busy: hasTeam(business) ? busy : busy.filter((b) => !b.staffId),
     now,

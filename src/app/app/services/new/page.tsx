@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { aiReady } from "@/server/ai/client";
 import { requireBusiness } from "@/server/auth";
+import { ownRooms } from "@/server/rooms";
 import { ServiceForm } from "../service-form";
 import { activeStaff, serviceFormValues } from "../load";
 
@@ -13,7 +14,9 @@ export const metadata: Metadata = { title: "New service" };
 async function NewService({ searchParams }: { searchParams: PageProps<"/app/services/new">["searchParams"] }) {
   const { business } = await requireBusiness();
   const { welcome } = await searchParams;
-  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency), hasTeam(business) ? activeStaff(business.id) : []]);
+  const [initial, people, rooms] = await Promise.all([
+    serviceFormValues(business.id, business.currency), hasTeam(business) ? activeStaff(business.id) : [], hasTeam(business) ? ownRooms(business.id) : [],
+  ]);
   return (
     <>
       {welcome ? (
@@ -25,7 +28,7 @@ async function NewService({ searchParams }: { searchParams: PageProps<"/app/serv
           </p>
         </div>
       ) : null}
-      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />
+      <ServiceForm plan={displayPlan(business)} initial={initial!} staff={people.map((p) => ({ id: p.id, name: p.name }))} rooms={rooms} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />
     </>
   );
 }

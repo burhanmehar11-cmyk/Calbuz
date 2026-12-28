@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { aiReady } from "@/server/ai/client";
 import { requireBusiness } from "@/server/auth";
+import { ownRooms } from "@/server/rooms";
 import { ServiceForm } from "../service-form";
 import { activeStaff, serviceFormValues } from "../load";
 
@@ -16,10 +17,12 @@ async function EditService({ params }: { params: PageProps<"/app/services/[id]">
   const { business } = await requireBusiness();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [initial, people] = await Promise.all([serviceFormValues(business.id, business.currency, id), hasTeam(business) ? activeStaff(business.id) : []]);
+  const [initial, people, rooms] = await Promise.all([
+    serviceFormValues(business.id, business.currency, id), hasTeam(business) ? activeStaff(business.id) : [], hasTeam(business) ? ownRooms(business.id) : [],
+  ]);
   if (!initial) notFound();
   if (!canOffer(business, { ...initial, depositMinor: initial.deposit ? 1 : 0 })) return <PlanLock feature={initial.name} />;
-  return <ServiceForm plan={displayPlan(business)} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />;
+  return <ServiceForm plan={displayPlan(business)} initial={initial} staff={people.map((p) => ({ id: p.id, name: p.name }))} rooms={rooms} currency={business.currency} clinicQueue={business.clinicQueueEnabled} ai={aiReady()} />;
 }
 
 export default function EditServicePage(props: PageProps<"/app/services/[id]">) {
