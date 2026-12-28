@@ -34,6 +34,7 @@ The message has the shape of [Declarative Web Push](https://webkit.org/blog/1653
 ## Good to know
 
 - **iPhone and iPad:** notifications work only from the app on the home screen (iOS 16.4 or later). It has its own login, separate from Safari's. After "Don't Allow", iOS doesn't ask again. The page then explains where to turn them on.
+- **A lost phone:** the device list only shows devices with notifications on. For any other, "Log out everywhere else" in Settings → Phone app ends every login of that owner except the one in use.
 - **The app's identity is `/app`** (`id` in the manifest). Changing it would make existing installs a different app.
 - **Nothing about clients is stored on the device.** Without a connection the app shows `offline.html`, not old bookings.
 
