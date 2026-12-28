@@ -498,7 +498,7 @@ const got = (to, subject) => until(() => mails(to).filter((m) => m.subject?.star
     await owner.goto(`${BASE}/app/analytics?range=90`);
     check(await seen(owner.getByTestId("collected-gift").getByText("£50 of it by gift card")), "analytics says how much came from gift cards");
     const csv = await (await owner.request.get(`${BASE}/app/bookings/export?view=all`)).text();
-    check(/"?Gift card"?\r?\n/.test(csv.split("\n")[0] + "\n") && csv.includes("£50"), "the bookings file has a column for them");
+    check(csv.split("\r\n")[0].split(",").includes("Gift card") && csv.includes("£50"), "the bookings file has a column for them");
     const file = await (await owner.request.get(`${BASE}/app/settings/export`)).text();
     const all = JSON.parse(file).giftCards;
     check(all.some((g) => g.reference === "GIFT-1001" && g.changes.length > 5) && !file.includes(live.code) && !file.includes(live.token), "the data export has the cards, without codes and links");

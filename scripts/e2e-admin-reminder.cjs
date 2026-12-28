@@ -33,7 +33,7 @@ const lines = () => (fs.existsSync(OUTBOX) ? fs.readFileSync(OUTBOX, "utf8").spl
 
 (async () => {
   const stamp = Date.now().toString(36);
-  const phone = "+92300" + String(Date.now()).slice(-7);
+  const phone = "+92300" + String(Date.now()).slice(-7, -1) + "1";
   const [owner] = await sql`insert into users (email, name, tour_done_at) values (${`rem.${stamp}@example.com`}, 'Reminder Owner', now()) returning id`;
   const [biz] = await sql`
     insert into businesses (plan, owner_id, slug, name, timezone, country, currency)

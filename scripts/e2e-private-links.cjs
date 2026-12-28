@@ -14,6 +14,7 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const postgresModule = require("postgres");
@@ -209,6 +210,8 @@ const CLARITY = CLARITY_JS
     await booked(p);
     await p.getByTestId("reschedule").click();
     await p.waitForURL("**/reschedule");
+    // Tomorrow: late in the evening today has too few times left.
+    await pickDay(p, 1);
     await p.locator("button", { hasText: /^\d{1,2}:\d{2}/ }).nth(3).click();
     await p.getByRole("button", { name: "Continue" }).click();
     await p.getByRole("button", { name: "Confirm new time" }).click();

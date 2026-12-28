@@ -19,6 +19,7 @@
  */
 require("dotenv/config");
 const { chromium } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const postgresModule = require("postgres");
@@ -286,6 +287,8 @@ const serverLog = () => (SERVER_LOG ? fs.readFileSync(SERVER_LOG, "utf8") : "");
   await c.goto(`${BASE}/b/${z.manage}`);
   await c.getByTestId("reschedule").click();
   await c.waitForURL("**/reschedule");
+  // Tomorrow: late in the evening today has too few times left.
+  await pickDay(c, 1);
   await c.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2}/ }).nth(1).click();
   await c.getByRole("button", { name: "Continue" }).click();
   await c.getByRole("button", { name: "Confirm new time" }).click();

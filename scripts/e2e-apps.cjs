@@ -8,6 +8,7 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const postgresModule = require("postgres");
@@ -111,6 +112,8 @@ const lines = () => (fs.existsSync(MOCK_FILE) ? fs.readFileSync(MOCK_FILE, "utf8
 
   await c.getByTestId("reschedule").click();
   await c.waitForURL("**/reschedule");
+  // Tomorrow: late in the evening today has too few times left.
+  await pickDay(c, 1);
   await c.locator("button:not([disabled]):visible", { hasText: /^\d{1,2}:\d{2}/ }).nth(1).click();
   await c.getByRole("button", { name: "Continue" }).click();
   await c.getByRole("button", { name: "Confirm new time" }).click();
