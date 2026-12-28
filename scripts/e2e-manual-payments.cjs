@@ -12,6 +12,7 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -140,7 +141,7 @@ async function makeOwner(stamp, tag) {
     n++;
     await c.goto(`${BASE}/${slug}/${serviceSlug}`);
     // The current day can have just one slot left near midnight.
-    await c.locator('button[role="option"]:enabled').nth(1).click();
+    await pickDay(c, 1);
     const slotBtn = c.locator("button", { hasText: /^\d{1,2}:\d{2}/ }).nth(n);
     await slotBtn.waitFor();
     await slotBtn.click();

@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { chromium } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const base = process.env.BASE_URL;
 for (const value of [base, process.env.DATABASE_URL]) {
   assert(["127.0.0.1", "localhost"].includes(new URL(value).hostname), "Local tests only");
@@ -82,7 +83,7 @@ async function run() {
     await o.waitForURL(base + "/app/services");
     await c.goto(base + "/" + slug + "/lessons");
     assert(!(await c.content()).includes("LEARN20"));
-    await c.locator('button[role="option"]:enabled').nth(2).click();
+    await pickDay(c, 2);
     await c
       .locator("button", { hasText: /^\d{1,2}:\d{2}/ })
       .first()
@@ -145,7 +146,7 @@ async function run() {
     await o.waitForLoadState("networkidle");
     assert((await sql`select round_robin from businesses where id=${b.id}`)[0].round_robin);
     await c.goto(base + "/" + slug + "/lessons");
-    await c.locator('button[role="option"]:enabled').nth(3).click();
+    await pickDay(c, 3);
     await c
       .locator("button", { hasText: /^\d{1,2}:\d{2}/ })
       .first()

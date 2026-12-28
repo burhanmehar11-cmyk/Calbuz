@@ -17,6 +17,7 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -149,7 +150,7 @@ function httpsFront(host) {
     const mail = `client${n}.${stamp}@example.com`;
     await c.goto(`${origin}/${slug}/colour`);
     // Tomorrow, so there are enough times whatever the hour; each booking takes its own.
-    await c.locator('button[role="option"]:enabled').nth(1).click();
+    await pickDay(c, 1);
     const slot = c.locator("button", { hasText: /^\d{1,2}:\d{2}/ }).nth(n);
     await slot.waitFor();
     await slot.click();

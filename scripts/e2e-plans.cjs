@@ -5,6 +5,7 @@
  */
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const pickDay = require("./pick-day.cjs");
 const base = process.env.BASE_URL || "http://localhost:3000";
 for (const value of [base, process.env.DATABASE_URL]) {
   assert(["127.0.0.1", "localhost"].includes(new URL(value).hostname), "Local tests only");
@@ -15,7 +16,7 @@ const button = (page, name) => page.getByRole("button", { name });
 const visible = (page, text) => page.getByText(text).first().waitFor();
 
 async function choose(page, index) {
-  await page.locator('button[role="option"]:enabled').nth(1).click();
+  await pickDay(page, 1);
   await page.locator("button", { hasText: /^\d{1,2}:\d{2}/ }).nth(index).click();
   await button(page, "Continue").click();
 }
