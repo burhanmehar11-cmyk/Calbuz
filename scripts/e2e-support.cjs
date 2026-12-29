@@ -129,6 +129,11 @@ async function googleContext(browser, email) {
   await p.reload();
   check(await seen(p.getByRole("button", { name: "Notifications", exact: true })), "opening the bell marks it read");
 
+  // ---------- The public support page (our Support URL at Zoom and others) and the policies ----------
+  const facts = await (await fetch(BASE + "/support")).text();
+  check(["Support hours", "First response", "within one working day", "mailto:hello@calbuz.com", 'href="/help"', "Support form"].every((t) => facts.includes(t)), "the support page says when and how to reach us");
+  for (const path of ["/privacy", "/terms", "/refunds"]) check((await (await fetch(BASE + path)).text()).includes("mailto:hello@calbuz.com"), `${path} has a contact address`);
+
   // ---------- Support: customer side ----------
   await p.getByRole("link", { name: "Help & support" }).click();
   await p.waitForURL("**/app/support");

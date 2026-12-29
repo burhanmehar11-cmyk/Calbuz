@@ -1,10 +1,6 @@
 import { LEGAL } from "@/lib/legal";
 
-/** How to reach us, used on both legal pages. */
+/** How to reach us, used on the policies and the support page. */
 export function Contact() {
-  return LEGAL.contactEmail ? (
-    <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>
-  ) : (
-    <>the contact details on <a href={LEGAL.site}>{LEGAL.site.replace("https://", "")}</a></>
-  );
+  return <a className="wrap-anywhere" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>;
 }

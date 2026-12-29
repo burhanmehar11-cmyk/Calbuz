@@ -14,6 +14,6 @@ export const LEGAL = {
   legalAddress: process.env.LEGAL_ADDRESS?.trim() || null,
   /** Days in which a paid plan can be refunded in full. */
   refundDays: 14,
-  /** Set SUPPORT_EMAIL where CalBuz is hosted; the pages show it as the contact address. */
-  contactEmail: process.env.SUPPORT_EMAIL?.trim() || null,
+  /** The contact address on the support page and the policies; SUPPORT_EMAIL sets another one. */
+  contactEmail: process.env.SUPPORT_EMAIL?.trim() || "hello@calbuz.com",
 };
