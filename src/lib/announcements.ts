@@ -82,7 +82,7 @@ export const ANNOUNCEMENTS: Announcement[] = [
       {
         title: "Your brand, not ours.",
         body: "On Pro and Team, your booking pages and client emails now show only your brand. On Team, your dashboard can too: your logo, name and colour in place of ours.",
-        button: { label: "Set up white label", path: "/app/settings/white-label" },
+        button: { label: "Add your brand", path: "/app/settings/white-label" },
       },
       {
         title: "One more you may have missed.",

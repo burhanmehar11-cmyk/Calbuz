@@ -33,6 +33,58 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "white-label-scheduling-software",
+    title: "White label scheduling software: what should carry your brand?",
+    seoTitle: "White label scheduling software explained",
+    description: "Every place a booking tool can show its own name, from the booking page to the dashboard your staff use, and how to check each one.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "“White label” sounds like one thing you switch on. In practice a booking tool can show its name in a dozen places, and most people check only the first. Here is where to look, and in which order it matters.",
+    sections: [
+      {
+        heading: "Start with what clients see",
+        paragraphs: [
+          "Book an appointment with yourself, on your phone, with an email address you don’t use for work. Read every screen and every message like a new client would, and write down each name and logo that isn’t yours.",
+        ],
+        table: { columns: ["Where", "What to check"], rows: [
+          ["Booking page", "Logo, colours, and a badge at the bottom"],
+          ["Address", "Your own domain, or the tool’s"],
+          ["Link preview", "The picture shown when you share the link in a chat"],
+          ["Emails", "The sender’s name and address, and the last line"],
+          ["Calendar event", "The title, the notes and the organiser"],
+        ] },
+      },
+      {
+        heading: "Then look at the address emails come from",
+        paragraphs: [
+          "A message can have your logo and still come from somebody else’s address. Clients notice it when they look for your confirmation in their inbox. Sending from your own domain takes a few DNS records, and it’s worth the ten minutes.",
+        ],
+      },
+      {
+        heading: "Your staff have a view too",
+        paragraphs: [
+          "The dashboard is open at the front desk all day, often on a screen that clients can see. A new receptionist learns “our booking system” faster when it has the same name and colour as the sign outside.",
+          "It also helps when you run more than one brand. With a different logo and colour on each, nobody adds a booking to the wrong salon.",
+        ],
+      },
+      {
+        heading: "Know what will stay",
+        paragraphs: [
+          "Few tools hide themselves completely, and some places shouldn’t. You want to know who sends your bill, who answers when you ask for help and where you log in. Ask for a list of what stays before you pay for “100% white label”.",
+        ],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, booking pages, link previews, client emails and calendar files carry only your brand, and you can add your own booking domain. On Team, client emails can come from your own address.",
+          "Team also puts your brand in the dashboard. Open Settings → White label and tick “Show my brand in the dashboard instead of CalBuz’s”. Your logo, name and colour then replace ours in the menu, on buttons, in the browser tab and on your staff’s schedule. The login page, the phone app’s icon, billing, help and emails to you still say CalBuz.",
+        ],
+      },
+    ],
+    links: [["Your brand in the dashboard", "/features/white-label-dashboard"], ["White label for clients", "/features/white-label"], ["Pricing", "/pricing"]],
+  },
+  {
     slug: "appointment-waiting-list",
     title: "How to run an appointment waiting list that fills cancellations",
     seoTitle: "How to run an appointment waiting list",

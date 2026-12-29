@@ -46,10 +46,11 @@ import { PROFILES } from "@/lib/brand-profiles";
 import { brandGraph } from "@/lib/brand-schema";
 import { pageMetadata } from "@/lib/seo";
 import { liveFeatures, livePlans } from "@/server/site-content";
-import { AtSign, BadgeCheck, CirclePlus, DoorOpen, EyeOff, FileText, Gift, Hourglass, Layers, LayoutTemplate, MailPlus, MessageSquareText, Percent, Route, Smartphone, Star, Users } from "lucide-react";
+import { AtSign, BadgeCheck, CirclePlus, DoorOpen, EyeOff, FileText, Gift, Hourglass, Layers, LayoutDashboard, LayoutTemplate, MailPlus, MessageSquareText, Percent, Route, Smartphone, Star, Users } from "lucide-react";
 
 /** For the features that have no brand's logo to show. */
 const FEATURE_ICONS: Record<string, typeof Globe> = {
+  "white-label-dashboard": LayoutDashboard,
   "waiting-list": Hourglass,
   "gift-cards": Gift,
   reviews: Star,
@@ -219,6 +220,7 @@ const FOOTER = [
       ["Client reviews", "/features/reviews"],
       ["Phone app", "/features/phone-app"],
       ["White label", "/features/white-label"],
+      ["Your brand in the dashboard", "/features/white-label-dashboard"],
       ["API documentation", "/developers"],
       ["WhatsApp reminders", "/features/whatsapp-reminders"],
       ["Time zones", "#timezones"],
@@ -577,7 +579,7 @@ export default function Home() {
             <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="eyebrow text-brand">New in CalBuz</p>
-                <h2 className="section-title text-ink">A waiting list, gift cards, reviews, eight languages and more</h2>
+                <h2 className="section-title text-ink">Your brand in the dashboard, a waiting list, gift cards, reviews and more</h2>
               </div>
               <Link href="/features" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
                 All features <ArrowRight size={16} />

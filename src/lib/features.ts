@@ -34,6 +34,33 @@ export type Feature = {
 /** In the order they're shown. The homepage shows the first nine as cards and links to the rest. */
 export const features: Feature[] = [
   {
+    slug: "white-label-dashboard",
+    name: "Your brand in the dashboard",
+    title: "White label scheduling dashboard with your own logo",
+    description: "Put your logo, name and colour in place of CalBuz’s in the dashboard you and your staff open every day. On the CalBuz Team plan.",
+    plan: "Team",
+    intro: "Your clients already see your brand. On Team, the people behind the desk do too: your logo is in the menu, and your colour is on the buttons.",
+    benefits: [
+      ["Your logo in the menu", "Your logo and name stand where CalBuz’s were, on a computer and on a phone. No logo yet? Your initials show."],
+      ["Your colour", "Buttons, links and charts take the colour of your booking page, in light and in dark mode."],
+      ["Your name in the browser tab", "The tab says “Calendar · Your Studio” with your icon, so it’s easy to find among twenty others."],
+      ["For your staff and each brand", "Staff see it over their own schedule. With several brands, turn it on in each one, and you always know which you’re in."],
+    ],
+    steps: [
+      "Add your logo under Settings → Business and your colour under Settings → Booking page.",
+      "Open Settings → White label.",
+      "Tick “Show my brand in the dashboard instead of CalBuz’s” and press Save.",
+    ],
+    faq: [
+      ["Is CalBuz’s name gone completely?", "Not completely. The login page, the phone app’s icon, billing, help and emails to you still say CalBuz, because they come from us. A few settings mention it too, such as your calbuz.com link."],
+      ["Do my clients see the dashboard?", "No. What they see, your booking page, emails and calendar files, already carries only your brand on Pro and Team."],
+      ["Can I resell CalBuz under my own name?", "No. This is for the business’s own dashboard and its staff."],
+      ["What happens if I leave Team?", "CalBuz’s logo and colour come back. Your setting is kept for when you return."],
+    ],
+    post: "white-label-scheduling-software",
+    image: "/blog/white-label-scheduling-software.png",
+  },
+  {
     slug: "waiting-list",
     name: "Waiting list",
     title: "Waiting list software that fills cancelled appointments",

@@ -264,6 +264,19 @@ const covers = {
     s += `<path d="M300 545 H970" stroke="${NAVY}" stroke-width="10" stroke-linecap="round"/>`;
     return s;
   })(),
+  "white-label-scheduling-software": (() => {
+    // A dashboard with the business's own star and colour in its menu.
+    const star = (x, y, k, f) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 -32 l10 21 23 3 -17 16 4 23 -20 -11 -20 11 4 -23 -17 -16 23 -3 z" fill="${f}"/>`;
+    let s = sh(`<rect x="270" y="135" width="660" height="430" rx="32" fill="#fff"/>`);
+    s += `<path d="M270 167 a32 32 0 0 1 32 -32 h168 v430 h-168 a32 32 0 0 1 -32 -32 z" fill="${INDIGO}"/>`;
+    s += `<circle cx="318" cy="190" r="26" fill="${AMBER}"/>` + star(318, 192, 0.55, NAVY) + `<rect x="356" y="180" width="88" height="20" rx="10" fill="#fff"/>`;
+    [0, 1, 2, 3, 4].forEach((i) => { s += i === 1 ? `<rect x="288" y="${248 + i * 56}" width="164" height="42" rx="21" fill="#fff" fill-opacity="0.25"/>` : ""; s += `<circle cx="314" cy="${269 + i * 56}" r="10" fill="#fff" fill-opacity="0.85"/><rect x="336" y="${261 + i * 56}" width="${[80, 96, 70, 90, 62][i]}" height="16" rx="8" fill="#fff" fill-opacity="0.85"/>`; });
+    s += `<rect x="506" y="178" width="150" height="26" rx="13" fill="${NAVY}"/><rect x="770" y="168" width="124" height="46" rx="23" fill="${AMBER}"/>`;
+    [[506, SALMON], [642, GREEN], [778, AMBER]].forEach(([x, f]) => { s += `<rect x="${x}" y="244" width="116" height="92" rx="18" fill="${BG}"/><circle cx="${x + 30}" cy="274" r="13" fill="${f}"/><rect x="${x + 18}" y="302" width="70" height="14" rx="7" fill="${NAVY}" fill-opacity="0.5"/>`; });
+    [0, 1, 2].forEach((i) => { s += `<rect x="506" y="${368 + i * 58}" width="388" height="42" rx="14" fill="${NAVY}" fill-opacity="0.08"/><rect x="506" y="${368 + i * 58}" width="10" height="42" rx="5" fill="${INDIGO}"/><rect x="536" y="${381 + i * 58}" width="${[190, 150, 215][i]}" height="16" rx="8" fill="${NAVY}" fill-opacity="0.6"/>`; });
+    s += sh(`<circle cx="262" cy="180" r="74" fill="${AMBER}"/>`) + star(262, 184, 1.45, NAVY);
+    return s;
+  })(),
   "salon-staff-commission": (() => {
     // Three people with what each one's visits come to.
     let s = sh(`<rect x="380" y="130" width="520" height="430" rx="34" fill="#fff"/>`);
