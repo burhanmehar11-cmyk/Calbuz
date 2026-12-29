@@ -137,7 +137,7 @@ const calls = () =>
     await page.getByLabel("Service").selectOption(serviceId);
     await page.getByLabel("Date").fill(start.slice(0, 10));
     await page.getByLabel("Time").fill(start.slice(11, 16));
-    await page.getByRole("button", { name: /Add booking|Save|Book/ }).first().click();
+    await page.getByRole("main").getByRole("button", { name: /Add booking|Save|Book/ }).first().click();
     const row = () => sql`select b.* from bookings b join clients c on c.id = b.client_id where b.business_id = ${biz.id} and c.name = ${name}`.then((r) => r[0]);
     return until(async () => {
       const b = await row();

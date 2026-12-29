@@ -16,10 +16,12 @@ import {
   DoorOpen,
   FileText,
   Gift,
+  HeartHandshake,
   Home,
   Hourglass,
   LifeBuoy,
   Link2,
+  Receipt,
   Route,
   LockKeyhole,
   MoreHorizontal,
@@ -27,12 +29,10 @@ import {
   SlidersHorizontal,
   Star,
   Ticket,
-  TrendingUp,
   Users,
   UsersRound,
   Percent,
   Vote,
-  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -44,31 +44,32 @@ const startsWith = (href: string) => (p: string) => p === href || p.startsWith(`
 
 type Group = { id: NavGroup; label: string; icon: LucideIcon; items: Item[] };
 
-/** Used every day, so always in sight: the same four as the phone's bar. */
+/** Always in sight. The first four are also the phone's bar. */
 const DAILY: Item[] = [
   { href: "/app", label: "Today", icon: Home, match: (p) => p === "/app" },
   { href: "/app/bookings", label: "Bookings", icon: CalendarCheck },
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/app/services", label: "Scheduling", icon: Link2 },
+  { href: "/app/settings/hours", label: "Availability", icon: Clock },
+  { href: "/app/clients", label: "Clients", icon: Users },
+  { href: "/app/team", label: "Team", icon: UsersRound },
 ];
+const BAR = DAILY.slice(0, 4);
 
-/** The rest, in categories that open and close. */
+/** What not everyone uses, in categories that open and close. */
 const GROUPS: Group[] = [
   {
-    id: "setup", label: "Booking setup", icon: SlidersHorizontal,
+    id: "tools", label: "Booking tools", icon: SlidersHorizontal,
     items: [
-      { href: "/app/settings/hours", label: "Availability", icon: Clock },
-      { href: "/app/team", label: "Team", icon: UsersRound },
-      { href: "/app/rooms", label: "Rooms", icon: DoorOpen },
       { href: "/app/polls", label: "Meeting polls", icon: Vote },
       { href: "/app/routing", label: "Routing forms", icon: Route },
+      { href: "/app/rooms", label: "Rooms", icon: DoorOpen },
       { href: "/app/queue", label: "Clinic queue", icon: Ticket },
     ],
   },
   {
-    id: "clients", label: "Clients", icon: Users,
+    id: "care", label: "Client care", icon: HeartHandshake,
     items: [
-      { href: "/app/clients", label: "All clients", icon: Users },
       { href: "/app/waitlist", label: "Waiting list", icon: Hourglass, pro: true },
       { href: "/app/reviews", label: "Reviews", icon: Star, pro: true },
       { href: "/app/members", label: "Members", icon: BadgeCheck, pro: true },
@@ -76,21 +77,19 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    id: "money", label: "Money", icon: Wallet,
+    id: "sales", label: "Sales", icon: Receipt,
     items: [
       { href: "/app/invoices", label: "Invoices", icon: FileText, pro: true },
       { href: "/app/gift-cards", label: "Gift cards", icon: Gift, pro: true },
       { href: "/app/commission", label: "Commission", icon: Percent },
     ],
   },
-  {
-    id: "grow", label: "Grow", icon: TrendingUp,
-    items: [
-      { href: "/app/analytics", label: "Analytics", icon: BarChart3, pro: true },
-      { href: "/app/integrations", label: "Integrations", icon: Blocks },
-      { href: "/app/automations", label: "Automations", icon: Bot },
-    ],
-  },
+];
+
+const GROW: Item[] = [
+  { href: "/app/analytics", label: "Analytics", icon: BarChart3, pro: true },
+  { href: "/app/integrations", label: "Integrations", icon: Blocks },
+  { href: "/app/automations", label: "Automations", icon: Bot },
 ];
 
 export const HELP_ITEM: Item = { href: "/app/support", label: "Help & support", icon: LifeBuoy };
@@ -171,6 +170,7 @@ export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true,
           );
         })}
       </div>
+      <ul className="mt-3 space-y-0.5 border-t border-line pt-3">{links(GROW)}</ul>
     </nav>
   );
 }
@@ -222,7 +222,7 @@ export function MobileBar({ clinicQueue = false, pro = true }: { clinicQueue?: b
 
 export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }: { pathname?: string; clinicQueue?: boolean; pro?: boolean }) {
   const [more, setMore] = useState(false);
-  const sections = [...GROUPS, { id: "account", label: "Account", items: [SETTINGS_ITEM, HELP_ITEM] }]
+  const sections = [{ id: "daily", label: "", items: DAILY.slice(BAR.length) }, ...GROUPS, { id: "rest", label: "Business", items: [...GROW, SETTINGS_ITEM, HELP_ITEM] }]
     .map((g) => ({ ...g, items: g.items.filter((item) => visible(item, clinicQueue)) }));
   const moreActive = sections.some((g) => g.items.some((i) => isActive(i, pathname)));
 
@@ -246,8 +246,8 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
             </div>
             <div className="space-y-4">
               {sections.map((g) => (
-                <section key={g.id} aria-label={g.label}>
-                  <h2 className="mb-2 px-1 text-sm font-bold text-muted">{g.label}</h2>
+                <section key={g.id} aria-label={g.label || undefined}>
+                  {g.label ? <h2 className="mb-2 px-1 text-sm font-bold text-muted">{g.label}</h2> : null}
                   <ul className="grid grid-cols-3 gap-2">
                   {g.items.map((item) => {
                     const Icon = item.icon;
@@ -278,7 +278,7 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
         className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         <ul className="grid grid-cols-5">
-          {DAILY.map((item) => {
+          {BAR.map((item) => {
             const Icon = item.icon;
             const active = isActive(item, pathname);
             return (

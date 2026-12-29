@@ -314,7 +314,7 @@ const link = (m, part) => (m.text.match(/https?:\/\/\S+/g) || []).find((u) => u.
     await t.locator("#staffId").selectOption({ label: "Ana" });
     await t.getByLabel("Date").fill(at(4, hour).toISOString().slice(0, 10));
     await t.getByLabel("Time").fill(`${String(hour).padStart(2, "0")}:00`);
-    await t.getByRole("button", { name: /Add booking|Save|Book/ }).first().click();
+    await t.getByRole("main").getByRole("button", { name: /Add booking|Save|Book/ }).first().click();
     return until(async () => (await sql`select b.id from bookings b join clients c on c.id = b.client_id where b.business_id = ${team.id} and c.name = ${who}`).length);
   };
   await desk("Kay", "Walk-in", 9);

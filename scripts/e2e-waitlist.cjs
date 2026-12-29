@@ -361,7 +361,7 @@ const link = (m, part) => (m.text.match(/https?:\/\/\S+/g) || []).find((u) => u.
   check((await t.getByLabel("Date").inputValue()) === D, "on the first day they asked for");
   await t.getByLabel("Date").fill(day(9));
   await t.getByLabel("Time").fill("10:00");
-  await t.getByRole("button", { name: /Add booking|Save|Book/ }).first().click();
+  await t.getByRole("main").getByRole("button", { name: /Add booking|Save|Book/ }).first().click();
   check(!!(await until(async () => (await team.entry("Hal")).status === "booked")), "booking them in on any day takes them off the list");
 
   /* ---------- Free ---------- */

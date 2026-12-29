@@ -152,7 +152,7 @@ const got = (to, subject) => until(() => mails(to).filter((m) => m.subject?.star
 
     const owner = await signedIn(pro.owner);
     await owner.goto(`${BASE}/app`);
-    await openMenu(owner, "Money");
+    await openMenu(owner, "Sales");
     await owner.getByRole("link", { name: "Gift cards" }).first().click();
     await owner.waitForURL("**/app/gift-cards");
     const settings = owner.getByTestId("gift-settings");

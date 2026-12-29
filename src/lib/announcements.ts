@@ -86,7 +86,7 @@ export const ANNOUNCEMENTS: Announcement[] = [
       },
       {
         title: "A shorter menu.",
-        body: "The dashboard’s menu now has four categories: Booking setup, Clients, Money and Grow. Press one to open it, and we remember which ones you leave open.",
+        body: "The pages you use every day stay in sight. The rest is in three categories: Booking tools, Client care and Sales. Press one to open it, and we remember which ones you leave open.",
         button: { label: "Open your dashboard", path: "/app" },
       },
       {

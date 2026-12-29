@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import { navCookie, openGroups } from "./sidebar";
 
 it("remembers which categories of the menu were left open", () => {
-  expect(navCookie(["money", "setup"])).toMatch(/^calbuz_nav=setup\.money;/);
-  expect(openGroups("setup.money")).toEqual(["setup", "money"]);
+  expect(navCookie(["sales", "tools"])).toMatch(/^calbuz_nav=tools\.sales;/);
+  expect(openGroups("tools.sales")).toEqual(["tools", "sales"]);
   expect(openGroups("")).toEqual([]);
   expect(openGroups(undefined)).toEqual([]);
-  expect(openGroups("nothing.<script>.grow")).toEqual(["grow"]);
+  expect(openGroups("nothing.<script>.care")).toEqual(["care"]);
 });

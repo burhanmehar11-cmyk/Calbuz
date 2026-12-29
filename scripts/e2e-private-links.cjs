@@ -14,7 +14,6 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
-const openMenu = require("./open-menu.cjs");
 const pickDay = require("./pick-day.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -466,8 +465,7 @@ const CLARITY = CLARITY_JS
     await settle();
     await settle();
     const n = o.hits.length;
-    await openMenu(o.page, "Clients");
-    await o.page.getByRole("link", { name: "All clients" }).first().click();
+    await o.page.getByRole("link", { name: "Clients" }).first().click();
     await o.page.waitForURL("**/app/clients");
     await o.page.locator(`a[href="mailto:${joMail}"]`).click();
     await settle();
