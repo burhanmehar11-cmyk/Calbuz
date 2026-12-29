@@ -221,7 +221,7 @@ async function leftovers(page, lang) {
   await other.getByTestId("reschedule").click();
   await other.waitForURL("**/reschedule");
   await pickDay(other, 1).catch(() => {});
-  const times = other.locator("button:not([disabled])").filter({ hasText: /^\d{1,2}:\d{2}/ });
+  const times = other.locator("button:not([disabled])").filter({ hasText: /^\W?\d{1,2}:\d{2}/ });
   if (!(await seen(times, 3000))) await other.locator('button[role="option"]:enabled').nth(1).click();
   await times.first().click();
   await other.getByRole("button", { name: p("ar", "Continue") }).click();
