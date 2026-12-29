@@ -126,6 +126,26 @@ export interface BookedExtra {
   quantity: number;
 }
 
+/** What a visit earns the person who does it: a part of its price in thousandths of a percent, an amount in minor units, or nothing. */
+export interface CommissionRate {
+  kind: "percent" | "fixed" | "none";
+  value: number;
+}
+
+/** What a team member earns (Team). The rules are in src/lib/commission.ts. */
+export interface CommissionTerms {
+  rate: CommissionRate;
+  /** Services with a rate of their own. */
+  services: { id: string; rate: CommissionRate }[];
+}
+
+export interface CommissionSettings {
+  /** A visit counts once nothing is left to pay. */
+  paidOnly: boolean;
+  /** People see what they earn in their own schedule. */
+  shown: boolean;
+}
+
 /** The tax on a business's prices. The rules are in src/lib/tax.ts. */
 export interface TaxSettings {
   /** Prices have it in them. False: it's added when someone books. */
@@ -407,6 +427,8 @@ export const businesses = pgTable("businesses", {
   tax: jsonb("tax").$type<TaxSettings>(),
   /** Pro: invoices for bookings; null = never set up. */
   invoicing: jsonb("invoicing").$type<InvoiceSettings>(),
+  /** Team: how commission is counted; null = never changed. */
+  commission: jsonb("commission").$type<CommissionSettings>(),
   /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   /** Pro: an AI assistant on the booking page that answers questions and finds a time. */
@@ -504,6 +526,25 @@ export const staff = pgTable(
     slug: text("slug"),
   },
   (t) => [index("staff_business_idx").on(t.businessId), uniqueIndex("staff_business_slug_idx").on(t.businessId, t.slug)],
+);
+
+/** What team members earn from their visits (Team), each from a day on: the latest one that has started counts. */
+export const commissions = pgTable(
+  "commissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staff.id, { onDelete: "cascade" }),
+    /** In the business's time zone. */
+    fromDay: date("from_day").notNull(),
+    terms: jsonb("terms").$type<CommissionTerms>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("commissions_staff_day_idx").on(t.staffId, t.fromDay), index("commissions_business_idx").on(t.businessId)],
 );
 
 /** Weekly opening hours. staffId null = business-wide hours. */
