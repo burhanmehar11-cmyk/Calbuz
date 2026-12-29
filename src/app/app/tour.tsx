@@ -7,9 +7,9 @@ import { finishTour } from "./shell-actions";
 
 type Step = { target?: string; title: string; body: string };
 
-const STEPS = (name: string): Step[] => [
+const STEPS = (name: string, place: string): Step[] => [
   {
-    title: name ? `Welcome to CalBuz, ${name}!` : "Welcome to CalBuz!",
+    title: name ? `Welcome to ${place}, ${name}!` : `Welcome to ${place}!`,
     body: "Here's a one-minute look around, so you know where everything lives. You can skip it and take it again any time from the ? menu.",
   },
   { target: "nav:/app/services", title: "Scheduling", body: "Your services and booking links. Set the price, length and who does it. Each one gets its own link." },
@@ -20,7 +20,7 @@ const STEPS = (name: string): Step[] => [
   { target: "booking-page", title: "Your booking page", body: "This is what clients see. Share its link on WhatsApp, Instagram or your website." },
   { target: "nav:/app/integrations", title: "Integrations", body: "Connect Google or Outlook Calendar, Zoom, and how clients pay you." },
   { target: "notifications", title: "Notifications", body: "New bookings, cancellations, payments and replies from our team show up here." },
-  { target: "nav:/app/support", title: "Help is close by", body: "Questions? Help & support has instant answers, and a real person answers if you message the CalBuz team." },
+  { target: "nav:/app/support", title: "Help is close by", body: "Questions? Help & support has instant answers, and a real person answers if you message our team." },
 ];
 
 type Box = { top: number; left: number; width: number; height: number };
@@ -35,11 +35,11 @@ function find(target?: string): HTMLElement | null {
 }
 
 /** Shown once to new accounts, starting on the Today page; not modal, so the dashboard stays usable behind it. */
-export function DashboardTour({ name }: { name: string }) {
-  return usePathname() === "/app" ? <Tour name={name} /> : null;
+export function DashboardTour({ name, place }: { name: string; place: string }) {
+  return usePathname() === "/app" ? <Tour name={name} place={place} /> : null;
 }
 
-function Tour({ name }: { name: string }) {
+function Tour({ name, place }: { name: string; place: string }) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
@@ -48,9 +48,9 @@ function Tour({ name }: { name: string }) {
 
   // Only the steps whose spot is on screen at this size (the phone layout has no sidebar).
   useEffect(() => {
-    const t = window.setTimeout(() => setSteps(STEPS(name).filter((s) => !s.target || find(s.target))), 300);
+    const t = window.setTimeout(() => setSteps(STEPS(name, place).filter((s) => !s.target || find(s.target))), 300);
     return () => window.clearTimeout(t);
-  }, [name]);
+  }, [name, place]);
 
   const step = steps[i];
   const measure = useCallback(() => {

@@ -204,7 +204,7 @@ export function BookingCard({
                 ) : null}
                 .
               </p>
-              <p className="mt-0.5 text-xs text-muted">Check your account before you confirm. CalBuz doesn’t see the money.</p>
+              <p className="mt-0.5 text-xs text-muted">Check your account before you confirm. We don’t see the money.</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {item.claim.hasProof ? (
                   <a href={`/app/payments/proof/${item.claim.id}`} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">

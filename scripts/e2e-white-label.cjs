@@ -346,6 +346,70 @@ function httpsFront(host) {
   const old = await client.request.get(`${BASE}/b/${mine.token}?pay=paid`, { maxRedirects: 0 });
   check(old.headers().location === `https://${domain}/b/${mine.token}?pay=paid` || (await old.text()).includes(`https://${domain}/b/${mine.token}?pay=paid`), "a CalBuz booking link goes on to the domain");
 
+  /* ---------- Team: the business's brand in the dashboard too ---------- */
+  const shell = async (pg) => ({
+    tab: await until(async () => (await pg.title()).endsWith(NAME) && (await pg.title())),
+    icon: await pg.evaluate(() => document.querySelector('link[rel="icon"]')?.getAttribute("href")),
+    brand: await pg.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim().toLowerCase()),
+    logos: await pg.locator('[aria-label="CalBuz"]').count(),
+  });
+  await o.goto(`${BASE}/app/settings/white-label`);
+  check((await seen(o.getByRole("link", { name: "On Team" }).first())) && !(await o.getByTestId("dashboard-card").count()), "Pro: the brand in the dashboard is offered on Team");
+  await sql`update businesses set plan = 'business' where id = ${biz.id}`;
+  await o.reload();
+  await o.getByTestId("dashboard-card").waitFor();
+  check((await seen(o.locator('aside [aria-label="CalBuz"]'))) && (await o.title()) === "White label · CalBuz" && !(await o.getByTestId("own-logo").count()), "Team: CalBuz's logo until the owner changes it");
+  await o.getByLabel(/Show my brand in the dashboard/).check();
+  await o.getByTestId("dashboard-card").getByRole("button", { name: "Save" }).click();
+  check(await seen(o.getByText("Saved. Your dashboard has your brand now.")), "the brand in the dashboard is turned on");
+  check(await seen(o.locator("aside").getByTestId("own-logo").filter({ hasText: NAME })), "the menu shows the business's name at once");
+  await o.screenshot({ path: `${SHOTS}/05-dashboard-setting.png`, fullPage: true });
+  await sql`update users set tour_done_at = now() where email = ${biz.mail}`;
+  for (const [page, tab] of [["", "Today"], ["/bookings", "Bookings"], ["/settings/white-label", "White label"]]) {
+    await o.goto(`${BASE}/app${page}`);
+    await o.locator("aside").getByTestId("own-logo").waitFor();
+    const s = await shell(o);
+    check(s.tab === `${tab} · ${NAME}` && s.icon?.startsWith(`/api/brand/${biz.slug}/icon`) && s.brand === "#0e7490" && s.logos === 0, `/app${page} is the business's: tab, icon, colour and logo ${JSON.stringify(s)}`);
+  }
+  await o.goto(`${BASE}/app`);
+  await o.locator("aside").getByTestId("own-logo").waitFor();
+  await o.screenshot({ path: `${SHOTS}/06-dashboard.png` });
+  await o.evaluate(() => document.documentElement.classList.add("dark"));
+  await sleep(500); // colours fade over
+  await o.screenshot({ path: `${SHOTS}/07-dashboard-dark.png` });
+  await o.evaluate(() => document.documentElement.classList.remove("dark"));
+  await sleep(500);
+  await o.setViewportSize({ width: 390, height: 844 });
+  await o.screenshot({ path: `${SHOTS}/08-dashboard-phone.png` });
+  check(await o.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the long name fits on a phone");
+  await o.setViewportSize({ width: 1280, height: 900 });
+  await o.goto(`${BASE}/login`);
+  await o.waitForURL((u) => u.pathname === "/app");
+  check(!o.url().includes("hello=") && !(await o.evaluate(() => document.documentElement.hasAttribute("data-splash"))), "no CalBuz animation on the way in");
+
+  // Someone on the team, in the schedule they open with their own login.
+  const [helper] = await sql`insert into users (email, name) values (${`helper.${stamp}@example.com`}, 'Hana Helper') returning id`;
+  const helperToken = crypto.randomBytes(32).toString("base64url");
+  await sql`insert into sessions (id, user_id, expires_at, auth_method) values (${crypto.createHash("sha256").update(helperToken).digest("hex")}, ${helper.id}, now() + interval '1 day', 'password')`;
+  await sql`update staff set portal_token_hash = ${`member:${helper.id}`} where business_id = ${biz.id}`;
+  const team2 = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: "UTC" });
+  await team2.addCookies([{ name: "calbuz_session", value: helperToken, url: BASE, httpOnly: true, sameSite: "Lax" }]);
+  const h = await team2.newPage();
+  watch(h, "staff");
+  await h.goto(`${BASE}/m/staff`);
+  check(await seen(h.getByTestId("own-logo").filter({ hasText: NAME })), "staff see the business's logo over their schedule");
+  const s = await shell(h);
+  check(s.tab === `Staff schedule · ${NAME}` && s.brand === "#0e7490" && s.logos === 0, `and its name in the tab ${JSON.stringify(s)}`);
+  await h.screenshot({ path: `${SHOTS}/09-staff.png` });
+
+  await o.goto(`${BASE}/app/settings/white-label`);
+  await o.getByLabel(/Show my brand in the dashboard/).uncheck();
+  await o.getByTestId("dashboard-card").getByRole("button", { name: "Save" }).click();
+  check((await seen(o.getByText("Saved. Your dashboard shows CalBuz again."))) && (await seen(o.locator('aside [aria-label="CalBuz"]'))), "turned off, CalBuz's logo is back");
+  await sql`update businesses set dashboard_brand = true, plan = 'starter' where id = ${biz.id}`;
+  await o.goto(`${BASE}/app/bookings`);
+  check((await seen(o.locator('aside [aria-label="CalBuz"]'))) && !(await o.getByTestId("own-logo").count()) && !(await o.getByTestId("own-colours").count()), "without Team it waits");
+
   /* ---------- The domain stops working: links go back, the owner hears ---------- */
   mock({ type: "domain_live", domain, live: "0" });
   await cron();

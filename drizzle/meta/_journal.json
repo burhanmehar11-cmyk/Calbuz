@@ -330,6 +330,13 @@
       "when": 1798541857012,
       "tag": "0046_page_languages",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798545656277,
+      "tag": "0047_dashboard_brand",
+      "breakpoints": true
     }
   ]
 }

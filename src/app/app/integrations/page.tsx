@@ -140,7 +140,7 @@ async function Apps({ searchParams }: { searchParams: PageProps<"/app/integratio
         {
           name: "Slack, Teams or Google Chat",
           brands: ["slack", "microsoft-teams", "google-chat"],
-          body: "Post a message to a channel for every new, moved or cancelled booking, with a link to it in CalBuz.",
+          body: "Post a message to a channel for every new, moved or cancelled booking, with a link to it.",
           icon: MessagesSquare,
           tint: "bg-[#f4ede8] text-[#4a154b]",
           status: keyedStatus("team_chat"),
@@ -586,7 +586,7 @@ function StripeControls({ conn }: { conn: Awaited<ReturnType<typeof connectionsF
 export default function IntegrationsPage(props: PageProps<"/app/integrations">) {
   return (
     <>
-      <PageHeader title="Integrations" subtitle="Connect CalBuz to the tools you already use." />
+      <PageHeader title="Integrations" subtitle="Connect the tools you already use." />
       <Suspense fallback={<PageSkeleton />}>
         <Apps searchParams={props.searchParams} />
       </Suspense>

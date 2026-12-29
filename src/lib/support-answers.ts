@@ -243,6 +243,12 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         keywords: "whitelabel white-label badge branding logo powered by own domain custom domain",
       },
       {
+        q: "Can the dashboard show my logo instead of CalBuz's?",
+        a: "Yes, on Team. Open Settings → White label and turn on Your brand in the dashboard. Your logo, name and colour replace ours in the menu, on buttons and in the browser tab, and on your staff's schedule. The login page, the phone app's icon, billing, help and emails to you still say CalBuz.",
+        link: { label: "White label", href: "/app/settings/white-label" },
+        keywords: "whitelabel white-label brand logo colour color dashboard remove calbuz staff",
+      },
+      {
         q: "How do I upgrade, cancel or get a refund?",
         a: "Settings → Plan & billing to upgrade. New accounts get Pro free for their first month, and you return to Free automatically unless you subscribe. To cancel, use Manage billing on the same page: you keep your plan until the end of the period. Every payment can be refunded in full within 14 days.",
         link: { label: "Plan & billing", href: "/app/settings/billing" },

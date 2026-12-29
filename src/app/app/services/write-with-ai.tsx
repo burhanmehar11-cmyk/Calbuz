@@ -44,7 +44,7 @@ export function WriteWithAi({
       setResult(
         await writeService({
           name: field("name"), kind: field("kind"), minutes: Number(field("durationMinutes")), price: field("price"), where: place, description, notes,
-        }).catch(() => ({ error: "We couldn't reach CalBuz. Check your connection and try again." })),
+        }).catch(() => ({ error: "We couldn't connect. Check your connection and try again." })),
       );
     });
   };

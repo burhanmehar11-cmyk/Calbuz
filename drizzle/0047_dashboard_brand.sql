@@ -1,0 +1,1 @@
+ALTER TABLE "businesses" ADD COLUMN "dashboard_brand" boolean DEFAULT false NOT NULL;

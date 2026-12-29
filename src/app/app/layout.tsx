@@ -1,11 +1,14 @@
 import { hasPro, hasTeam, onTrial } from "@/lib/access";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ExternalLink, Sparkles } from "lucide-react";
 import { CalbuzExtras } from "@/components/calbuz-extras";
+import { OwnColours, OwnLogo } from "@/components/dashboard-brand";
 import { Logo } from "@/components/logo";
 import { sha256 } from "@/lib/password";
-import { getCurrentSession, requireBusiness } from "@/server/auth";
+import { getCurrentSession, openedBusiness, requireBusiness } from "@/server/auth";
+import { dashboardMetadata } from "@/server/client-metadata";
 import { bookingPageUrl } from "@/server/messages";
 import { PLAN_NAME } from "@/server/billing/paddle";
 import { MobileBar, MobileBarView, SettingsLink, SettingsLinkView, SidebarNav, SidebarNavView } from "./nav";
@@ -16,6 +19,21 @@ import { KeepUp } from "./phone/keep-up";
 import { listNotifications } from "@/server/notifications";
 import { listBrands } from "@/server/brands";
 import { unreadByBrand } from "@/server/push";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const signedIn = await getCurrentSession();
+  return dashboardMetadata(signedIn && (await openedBusiness(signedIn.user.id)));
+}
+
+/** CalBuz's logo, or on Team the business's own. */
+async function DashboardLogo({ size }: { size?: number }) {
+  const { business } = await requireBusiness();
+  return business.dashboardBrand ? <OwnLogo business={business} size={size} /> : <Logo size={size} />;
+}
+
+async function Colours() {
+  return <OwnColours business={(await requireBusiness()).business} />;
+}
 
 async function TopBarRight({ compact = false }: { compact?: boolean }) {
   const { user, business } = await requireBusiness();
@@ -61,8 +79,8 @@ async function ThisDevice() {
 }
 
 async function Tour() {
-  const { user } = await requireBusiness();
-  return user.tourDoneAt ? null : <DashboardTour name={user.name.split(/\s+/)[0] ?? ""} />;
+  const { user, business } = await requireBusiness();
+  return user.tourDoneAt ? null : <DashboardTour name={user.name.split(/\s+/)[0] ?? ""} place={business.dashboardBrand ? business.name : "CalBuz"} />;
 }
 
 async function OwnerCreateMenu() {
@@ -109,9 +127,11 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
     // data-clarity-mask: hides everything here in the moment before CalbuzExtras stops a Clarity recording.
     <div className="min-h-screen bg-canvas md:flex" data-clarity-mask="True">
       <CalbuzExtras details />
+      <Suspense fallback={null}><Colours /></Suspense>
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-surface px-4 pb-4 pt-5 md:flex">
         <Link href="/app" className="mb-5 px-2">
-          <Logo />
+          {/* Empty until we know whose logo it is, so CalBuz's never shows first. */}
+          <Suspense fallback={<span className="block h-7" />}><DashboardLogo /></Suspense>
         </Link>
         <div className="mb-5" data-tour="create">
           <Suspense fallback={<div className="h-11" />}><OwnerCreateMenu /></Suspense>
@@ -140,8 +160,8 @@ export default function OwnerLayout({ children }: LayoutProps<"/app">) {
         </header>
         {/* phone header */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur md:hidden">
-          <Link href="/app">
-            <Logo size={24} />
+          <Link href="/app" className="mr-3 min-w-0">
+            <Suspense fallback={<span className="block h-6" />}><DashboardLogo size={24} /></Suspense>
           </Link>
           <Suspense fallback={barFallback}>
             <TopBarRight compact />

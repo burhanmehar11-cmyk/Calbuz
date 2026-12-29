@@ -11,6 +11,7 @@ import { and, asc, eq, gt, isNotNull, notExists } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, sessions, users } from "@/db/schema";
 import { randomToken, sha256 } from "@/lib/password";
+import { portalMember } from "./team-portal";
 
 export const SESSION_COOKIE = "calbuz_session";
 /** Which of the owner's brands (workspaces) the app shows. */
@@ -59,7 +60,7 @@ export async function createSession(
     expires: expiresAt,
   });
   // Plays the logo animation once on the next page. Readable by the page script; holds nothing secret.
-  store.set(SPLASH_COOKIE, opts.isNew ? "new" : "in", { path: "/", sameSite: "lax", maxAge: 60, secure: process.env.NODE_ENV === "production" });
+  if (!(await ownDashboard(userId))) store.set(SPLASH_COOKIE, opts.isNew ? "new" : "in", { path: "/", sameSite: "lax", maxAge: 60, secure: process.env.NODE_ENV === "production" });
   return sha256(token);
 }
 
@@ -100,17 +101,28 @@ export async function requireUser() {
   return user;
 }
 
-/** The signed-in owner and their business. Sends new owners to onboarding. */
-export const requireBusiness = cache(async () => {
-  const user = await requireUser();
-  // An owner with several brands works in the one they picked last (WORKSPACE_COOKIE), else the first.
+/** The brand an owner works in: the one they picked last (WORKSPACE_COOKIE), else the first. Null for someone without a business. */
+export const openedBusiness = cache(async (userId: string) => {
   const picked = (await cookies()).get(WORKSPACE_COOKIE)?.value;
   const owned = await db.query.businesses.findMany({
-    where: eq(businesses.ownerId, user.id),
+    where: eq(businesses.ownerId, userId),
     orderBy: [asc(businesses.createdAt), asc(businesses.id)],
   });
   const business = owned.find((b) => b.id === picked) ?? owned[0];
+  return business ? effectiveBusiness(business) : null;
+});
+
+/** Whether this login opens a dashboard or staff schedule with the business's own brand: no CalBuz animation then. */
+export async function ownDashboard(userId: string) {
+  const business = (await openedBusiness(userId)) ?? (await portalMember(userId))?.business;
+  return !!business && effectiveBusiness(business).dashboardBrand;
+}
+
+/** The signed-in owner and their business. Sends new owners to onboarding. */
+export const requireBusiness = cache(async () => {
+  const user = await requireUser();
+  const business = await openedBusiness(user.id);
   if (!business) redirect("/onboarding");
   if (business.suspendedAt) redirect("/login?error=suspended");
-  return { user, business: effectiveBusiness(business) };
+  return { user, business };
 });

@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/db";
 import { businesses } from "@/db/schema";
-import { hasPro } from "@/lib/access";
+import { hasPro, hasTeam } from "@/lib/access";
 import { recordEventSafe } from "@/server/activity";
 import { requireBusiness } from "@/server/auth";
 import { checkDomain, ownsDomain, tellTeam } from "@/server/domains";
@@ -42,6 +42,17 @@ export async function saveDomain(_: DomainState, fd: FormData): Promise<DomainSt
   if (!live) await tellTeam(business, host, "connect", user.email);
   refresh();
   return { ok: live ? LIVE : "Verified: the domain is yours. We're connecting it now and will email you when it's live. Until then, links keep using your CalBuz address." };
+}
+
+/** Team: the business's logo, name and colour in place of CalBuz's in its own dashboard. */
+export async function saveDashboardBrand(_: DomainState, fd: FormData): Promise<DomainState> {
+  const { user, business } = await requireBusiness();
+  if (!hasTeam(business)) return { error: "Your brand in the dashboard requires Team." };
+  const on = fd.get("on") === "on";
+  await db.update(businesses).set({ dashboardBrand: on }).where(eq(businesses.id, business.id));
+  await recordEventSafe({ key: "dashboard.brand", category: "staff", businessId: business.id, actor: { type: "user", id: user.id }, channel: "web", result: "ok", metadata: { on } });
+  refresh();
+  return { ok: on ? "Saved. Your dashboard has your brand now." : "Saved. Your dashboard shows CalBuz again." };
 }
 
 export async function checkDomainNow(): Promise<DomainState> {

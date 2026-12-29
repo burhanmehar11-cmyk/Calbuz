@@ -431,6 +431,8 @@ export const businesses = pgTable("businesses", {
   commission: jsonb("commission").$type<CommissionSettings>(),
   /** The languages of its clients' pages and emails, the main one first; null = English. More than one needs Pro. */
   pageLanguages: jsonb("page_languages").$type<string[]>(),
+  /** Team: its logo, name and colour in place of CalBuz's in its own dashboard. */
+  dashboardBrand: boolean("dashboard_brand").notNull().default(false),
   /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   /** Pro: an AI assistant on the booking page that answers questions and finds a time. */

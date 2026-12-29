@@ -76,6 +76,7 @@ const LABELS: Record<string, string> = {
   "languages.changed": "Languages of the booking page changed",
   "commission.saved": "Commission of a team member set or changed",
   "commission.settings": "Commission settings changed",
+  "dashboard.brand": "Own brand in the dashboard turned on or off",
   "booking.attendance_marked": "Attendance marked",
   "booking.done_by": "Changed who did a visit",
   "booking.payment_recorded": "Host recorded a payment",

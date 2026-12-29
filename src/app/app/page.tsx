@@ -11,7 +11,7 @@ import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { bookingTotal } from "@/lib/booking-price";
 import { formatMoney } from "@/lib/money";
 import { addDaysToKey, dateKeyInZone, formatDateKey, isDateKey } from "@/lib/time";
-import { requireBusiness } from "@/server/auth";
+import { getCurrentSession, openedBusiness, requireBusiness } from "@/server/auth";
 import { bookingPageUrl, bookingVars, loadTemplates, messageLink } from "@/server/messages";
 import { agendaBetween, bookingCounts, dayBounds, noShowCounts, pendingApprovals, teamOf } from "@/server/owner";
 import { sealingConfigured } from "@/server/integrations/seal";
@@ -20,7 +20,12 @@ import { countDevices } from "@/server/push";
 import { BookingCard } from "./booking-card";
 import { PhoneCard } from "./phone/phone-card";
 
-export const metadata: Metadata = { title: "Today" };
+/** The dashboard layout's title template doesn't reach the page beside it, so the business's name goes in here. */
+export async function generateMetadata(): Promise<Metadata> {
+  const signedIn = await getCurrentSession();
+  const business = signedIn && (await openedBusiness(signedIn.user.id));
+  return { title: business?.dashboardBrand ? { absolute: `Today · ${business.name}` } : "Today" };
+}
 
 async function GettingStarted({ userId, businessId, hasWhatsapp, totalBookings, paidBookings }: {
   userId: string;

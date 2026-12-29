@@ -35,7 +35,7 @@ async function Copies() {
         <h2 className="font-bold">Send a colleague a copy</h2>
         <p className="mb-5 mt-1 max-w-2xl text-sm text-muted">
           A partner, a receptionist or a bookkeeper can get the same emails as you: new bookings, changes, cancellations and payments. They
-          don’t need a CalBuz account. We ask them first, and copies start when they say yes. The emails hold your clients’ contact details and
+          don’t need an account. We ask them first, and copies start when they say yes. The emails hold your clients’ contact details and
           answers, so add only people who may see those.
         </p>
         {list.length >= MAX_COPIES ? (

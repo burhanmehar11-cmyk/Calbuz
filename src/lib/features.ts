@@ -334,13 +334,14 @@ export const features: Feature[] = [
     title: "White label booking software: your brand, none of ours",
     description: "Booking pages, emails, link previews and calendar files with your name and logo, and no CalBuz branding. Add your own booking domain. On CalBuz Pro.",
     plan: "Pro",
-    planNote: "Sending from your own email address is on Team",
+    planNote: "Your own email address and your brand in the dashboard are on Team",
     intro: "Clients should remember your business, not your booking tool. On Pro, our name comes off what they see: your pages, the preview of your link, their emails and their calendar.",
     benefits: [
       ["Pages with only your brand", "No CalBuz badge. Your logo, colours and fonts are on the page, and your name and icon are in the browser tab and on the home screen."],
       ["Link previews that sell you", "Share your link on WhatsApp, on Facebook or in a message, and the preview shows your name, logo and colour."],
       ["Your own booking address", "Clients book at an address like book.yourbusiness.com. Links in their emails and calendar use it too."],
       ["Emails and calendar files", "Confirmations, reminders and the event clients add to their calendar carry your name, with no mention of CalBuz."],
+      ["Your brand in the dashboard (Team)", "Your logo, name and colour replace ours where you and your staff work: in the menu, on buttons and in the browser tab."],
     ],
     steps: [
       "On Pro, the badge is gone straight away. Add your logo under Settings → Business and your colours under Settings → Booking page.",
@@ -351,6 +352,7 @@ export const features: Feature[] = [
     faq: [
       ["Is white label part of the free month?", "Yes. The one difference is a small line at the end of emails, which says they were sent by CalBuz. It goes when you subscribe to Pro or Team."],
       ["Which address do emails come from?", "On Pro they show your business’s name and are sent from a shared calbuz.com address. On Team you can send them from your own, like hello@yourbusiness.com."],
+      ["Can my staff see my brand too?", "Yes, on Team. Turn on Your brand in the dashboard under Settings → White label. The login page, the phone app’s icon, billing, help and emails to you still say CalBuz."],
       ["What if I don’t add a domain?", "Your pages carry only your brand, and their address starts with calbuz.com."],
       ["Can each of my brands have its own domain?", "Yes. On Team, every brand has its own name, logo, colours and booking domain."],
       ["What happens if I go back to Free?", "A small CalBuz badge returns to your booking page. Your own domain sends clients to your CalBuz page, so links you’ve shared still work."],

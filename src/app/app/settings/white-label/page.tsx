@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, CircleDashed, Globe, Image as ImageIcon, Mail, MonitorSmartphone, Send, type LucideIcon } from "lucide-react";
+import { CalendarDays, CheckCircle2, CircleDashed, Globe, Image as ImageIcon, LayoutDashboard, Mail, MonitorSmartphone, Send, type LucideIcon } from "lucide-react";
 import { PageSkeleton } from "@/components/page-header";
 import { PlanLock } from "@/components/plan-lock";
 import type { Business } from "@/db/schema";
-import { hasPro, hasTeam, onTrial } from "@/lib/access";
+import { hasPro, hasTeam, onTrial, upgradeUrl } from "@/lib/access";
 import { liveDomain } from "@/lib/white-label";
 import { requireBusiness } from "@/server/auth";
 import { brandImagePath } from "@/server/client-metadata";
 import { domainTarget } from "@/server/domains";
 import { bookingPageUrl } from "@/server/messages";
 import { removeDomain } from "./actions";
+import { DashboardForm } from "./dashboard-form";
 import { CheckDomainButton, DomainForm } from "./forms";
 
 export const metadata: Metadata = { title: "White label" };
@@ -38,6 +39,10 @@ function items(b: Business): Item[] {
     {
       icon: Send, title: "Your own sending address", on: !!sender, href: "/app/settings/email", action: sender ? undefined : hasTeam(b) ? "Set up" : "On Team",
       text: sender ? `Emails come from ${sender}.` : "Emails show your name, sent from a shared calbuz.com address. On Team, they come from your own address.",
+    },
+    {
+      icon: LayoutDashboard, title: "Your dashboard", on: b.dashboardBrand, href: hasTeam(b) ? "#dashboard" : upgradeUrl("team"), action: b.dashboardBrand ? undefined : hasTeam(b) ? "Set up" : "On Team",
+      text: b.dashboardBrand ? "You and your staff see your logo, name and colour." : "On Team, you and your staff can see your logo, name and colour here instead of CalBuz’s.",
     },
   ];
 }
@@ -121,6 +126,20 @@ function DomainCard({ b }: { b: Business }) {
   );
 }
 
+function DashboardCard({ b }: { b: Business }) {
+  return (
+    <section className="card scroll-mt-24 p-5" id="dashboard" data-testid="dashboard-card">
+      <h2 className="font-bold">Your brand in the dashboard</h2>
+      <p className="mb-4 max-w-2xl text-sm text-muted">
+        Your logo, name and colour replace CalBuz&rsquo;s in the menu, on buttons and in the browser tab, for you and for staff who open their
+        schedule. The login page, the phone app&rsquo;s icon, billing, help and emails to you still say CalBuz.
+        {b.logoId ? null : <> You haven&rsquo;t added a logo, so your initials show. <Link href="/app/settings" className="font-semibold text-brand">Add a logo</Link></>}
+      </p>
+      <DashboardForm on={b.dashboardBrand} />
+    </section>
+  );
+}
+
 async function WhiteLabel() {
   const { business: b } = await requireBusiness();
   if (!hasPro(b))
@@ -146,6 +165,7 @@ async function WhiteLabel() {
         <p className="text-sm text-muted">White label is on for {b.name}. This is what it covers.</p>
         <Checklist list={items(b)} />
       </section>
+      {hasTeam(b) ? <DashboardCard b={b} /> : null}
       <Preview b={b} />
       <DomainCard b={b} />
     </div>

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { CalbuzExtras } from "@/components/calbuz-extras";
+import { OwnColours, OwnLogo } from "@/components/dashboard-brand";
 import { redirect } from "next/navigation";
 import { and, asc, eq, isNull, gt, lt, ne, or, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
@@ -10,10 +12,16 @@ import { termsOn, termsText, type DatedTerms } from "@/lib/commission";
 import { periodDays } from "@/lib/invoices";
 import { formatMoney } from "@/lib/money";
 import { dateKeyInZone, formatDate, formatTime } from "@/lib/time";
+import { dashboardMetadata } from "@/server/client-metadata";
 import { commissionReport, ratesOf } from "@/server/commission";
+import { portalMember } from "@/server/team-portal";
 import { CommissionLines, SHOWN } from "@/app/app/commission/lines";
 
-export const metadata = { title: "Staff schedules", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const user = await getCurrentUser();
+  const own = dashboardMetadata((user && (await portalMember(user.id))?.business) ?? null);
+  return { ...own, title: own.title ? { absolute: `Staff schedule · ${(await portalMember(user!.id))!.business.name}` } : "Staff schedules", robots: { index: false } };
+}
 
 async function claim(fd: FormData) {
   "use server";
@@ -37,13 +45,7 @@ async function claim(fd: FormData) {
 async function Agenda({ searchParams }: PageProps<"/m/staff">) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/m/staff");
-  const [member] = await db
-    .select({ person: staff, name: businesses.name, timezone: businesses.timezone, business: businesses })
-    .from(staff)
-    .innerJoin(businesses, eq(businesses.id, staff.businessId))
-    .where(
-      and(eq(staff.portalTokenHash, "member:" + user.id), eq(staff.active, true), and(eq(businesses.plan, "business"), isNull(businesses.suspendedAt))),
-    );
+  const member = await portalMember(user.id);
   if (!member)
     return (
       <form action={claim} className="card mx-auto max-w-md space-y-4 p-6">
@@ -56,7 +58,8 @@ async function Agenda({ searchParams }: PageProps<"/m/staff">) {
         <button className="btn-primary">Join schedule</button>
       </form>
     );
-  const { person, name, timezone, business } = member;
+  const { person, business } = member;
+  const { name, timezone } = business;
   const list = await db
     .select({ start: bookings.startAt, service: services.name, client: clients.name, host: staff.name })
     .from(bookings)
@@ -80,8 +83,9 @@ async function Agenda({ searchParams }: PageProps<"/m/staff">) {
     .orderBy(asc(bookings.startAt));
   return (
     <>
+      {business.dashboardBrand ? <div className="mb-5"><OwnColours business={business} /><OwnLogo business={business} /></div> : null}
       <section className="card space-y-4 p-6">
-        <h1 className="text-xl font-bold">{name} · Next seven days</h1>
+        <h1 className="text-xl font-bold">{business.dashboardBrand ? null : `${name} · `}Next seven days</h1>
         <p className="text-sm text-muted">
           {person.name} · {timezone}
         </p>

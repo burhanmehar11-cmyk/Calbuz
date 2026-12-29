@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { Metadata } from "next";
 import type { Business } from "@/db/schema";
+import { dashboardTab } from "@/lib/dashboard-brand";
 import { siteUrl } from "@/lib/seo";
 import { whiteLabel } from "@/lib/white-label";
 import { clientUrl, bookingPageUrl } from "./messages";
@@ -61,6 +62,9 @@ export function clientMetadata(b: Business, page: ClientPage): Metadata {
     twitter: { card: "summary_large_image", title: own, description, images: [picture] },
   };
 }
+
+/** Metadata for the dashboard and staff schedules: the business's own browser tab when it chose that (Team). */
+export const dashboardMetadata = (b: Business | null): Metadata => (b?.dashboardBrand ? dashboardTab(b.name, brandImagePath(b, "icon")) : {});
 
 /** A page that isn't there: still in the business's look when the business itself is. */
 export async function missingPage(slug: string): Promise<Metadata> {

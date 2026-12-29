@@ -67,7 +67,7 @@ export function ConnectionRow({
           </a>
         </p>
       ) : conn.lastError ? (
-        <p className="mt-1 text-muted">Last try failed ({conn.lastError}). CalBuz tries again on its own.</p>
+        <p className="mt-1 text-muted">Last try failed ({conn.lastError}). It tries again on its own.</p>
       ) : null}
       {calendar ? (
         <form action={action} className="mt-2 space-y-2">

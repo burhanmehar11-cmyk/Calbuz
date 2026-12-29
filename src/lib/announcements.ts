@@ -80,8 +80,13 @@ export const ANNOUNCEMENTS: Announcement[] = [
         button: { label: "Set a rate", path: "/app/commission" },
       },
       {
-        title: "Two more you may have missed.",
-        body: "On Pro and Team, your booking pages and client emails now show only your brand. And on every plan you can ask clients nine kinds of questions when they book.",
+        title: "Your brand, not ours.",
+        body: "On Pro and Team, your booking pages and client emails now show only your brand. On Team, your dashboard can too: your logo, name and colour in place of ours.",
+        button: { label: "Set up white label", path: "/app/settings/white-label" },
+      },
+      {
+        title: "One more you may have missed.",
+        body: "On every plan you can ask clients nine kinds of questions when they book.",
         button: { label: "See all features", path: "/features" },
       },
     ],

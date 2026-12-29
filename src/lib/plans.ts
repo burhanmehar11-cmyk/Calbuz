@@ -80,6 +80,7 @@ export const PLANS: PlanInfo[] = [
       "Everything in Pro",
       "Up to 5 brands under one login",
       "Send emails from your own address",
+      "Your logo and colour in the dashboard",
       "Members API for your membership system",
       "Up to 5 staff, more on request",
       "Staff, each with their own services",
