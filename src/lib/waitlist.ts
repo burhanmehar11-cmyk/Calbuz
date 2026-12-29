@@ -1,12 +1,13 @@
-import { dateKeyInZone, formatDate, formatDateKey, formatTime, minutesInZone } from "./time";
+import { dateKeyInZone, minutesInZone } from "./time";
+import { en, msg, type T } from "./i18n";
 
 /** The waiting list, minus the database: what someone asked for, and which open times suit them. Pure. */
 
 export const DAY_PARTS = [
-  { id: "any", label: "Any time", hint: null, from: 0, to: 24 * 60 },
-  { id: "morning", label: "Morning", hint: "before 12 PM", from: 0, to: 12 * 60 },
-  { id: "afternoon", label: "Afternoon", hint: "12 to 5 PM", from: 12 * 60, to: 17 * 60 },
-  { id: "evening", label: "Evening", hint: "after 5 PM", from: 17 * 60, to: 24 * 60 },
+  { id: "any", label: msg("Any time"), hint: null, from: 0, to: 24 * 60 },
+  { id: "morning", label: msg("Morning"), hint: msg("before 12 PM"), from: 0, to: 12 * 60 },
+  { id: "afternoon", label: msg("Afternoon"), hint: msg("12 to 5 PM"), from: 12 * 60, to: 17 * 60 },
+  { id: "evening", label: msg("Evening"), hint: msg("after 5 PM"), from: 17 * 60, to: 24 * 60 },
 ] as const;
 export type DayPart = (typeof DAY_PARTS)[number]["id"];
 export const DAY_PART_IDS = DAY_PARTS.map((p) => p.id) as [DayPart, ...DayPart[]];
@@ -68,11 +69,11 @@ export const mayTell = (told: Told[], now: Date) =>
 export const stillToldOf = (told: Told[], now: Date) =>
   told.filter((t) => Date.parse(t.start) > now.getTime() || Date.parse(t.at) > now.getTime() - 24 * HOUR);
 
-const PART_WORDS: Record<DayPart, string> = { any: "any time", morning: "in the morning", afternoon: "in the afternoon", evening: "in the evening" };
+const PART_WORDS: Record<DayPart, string> = { any: msg("any time"), morning: msg("in the morning"), afternoon: msg("in the afternoon"), evening: msg("in the evening") };
 
 /** "Tue, 5 Jan, 6:00 PM", or "Tue, 5 Jan to Sat, 9 Jan, in the morning". */
-export function wishLabel(w: Wish): string {
-  if (w.startAt) return `${formatDate(w.startAt, w.timezone)}, ${formatTime(w.startAt, w.timezone)}`;
-  const days = w.fromDate === w.toDate ? formatDateKey(w.fromDate) : `${formatDateKey(w.fromDate)} to ${formatDateKey(w.toDate)}`;
-  return `${days}, ${PART_WORDS[w.partOfDay] ?? PART_WORDS.any}`;
+export function wishLabel(w: Wish, t: T = en): string {
+  if (w.startAt) return `${t.date(w.startAt, w.timezone)}, ${t.time(w.startAt, w.timezone)}`;
+  const days = w.fromDate === w.toDate ? t.dateKey(w.fromDate) : t("{first} to {last}", { first: t.dateKey(w.fromDate), last: t.dateKey(w.toDate) });
+  return `${days}, ${t(PART_WORDS[w.partOfDay] ?? PART_WORDS.any)}`;
 }

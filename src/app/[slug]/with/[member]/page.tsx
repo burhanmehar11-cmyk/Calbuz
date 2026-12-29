@@ -12,6 +12,7 @@ import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-hea
 import { PoweredBy } from "@/components/powered-by";
 import { BookingThemeFooter } from "@/components/booking-footer";
 import { clientMetadata, missingPage } from "@/server/client-metadata";
+import { mainLanguage, pageLanguage, pageWords } from "@/server/page-language";
 import { getActiveServices, getBusinessBySlug } from "@/server/public";
 
 async function findMember(slug: string, member: string) {
@@ -28,9 +29,10 @@ export async function generateMetadata({ params }: PageProps<"/[slug]/with/[memb
   const found = await findMember(slug, member);
   if (!found) return missingPage(slug);
   const { business, person } = found;
+  const t = pageWords(mainLanguage(business));
   return clientMetadata(business, {
-    title: `Book ${person.name} at ${business.name}`,
-    description: `Pick a service and a time with ${person.name}.`,
+    title: t("Book {person} at {name}", { person: person.name, name: business.name }),
+    description: t("Pick a service and a time with {person}.", { person: person.name }),
     path: `/${business.slug}/with/${person.slug}`,
   });
 }
@@ -41,6 +43,7 @@ async function MemberPage({ params }: { params: PageProps<"/[slug]/with/[member]
   const found = await findMember(slug, member);
   if (!found) notFound();
   const { business, person } = found;
+  const t = await pageLanguage(business);
   const all = (await getActiveServices(business)).filter((s) => !s.collective);
   const links = all.length
     ? await db.select().from(serviceStaff).where(inArray(serviceStaff.serviceId, all.map((s) => s.id)))
@@ -52,22 +55,22 @@ async function MemberPage({ params }: { params: PageProps<"/[slug]/with/[member]
   });
   return (
     <main className="mx-auto max-w-lg px-4 py-8">
-      <Brand business={business} tags>
+      <Brand business={business} t={t} tags>
         <div className="mb-5 flex items-center justify-between gap-3">
           <BusinessHeader business={business} compact />
           <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0">
-            <ArrowLeft size={16} /> All services
+            <ArrowLeft className="rtl:rotate-180" size={16} /> {t("All services")}
           </Link>
         </div>
         <div className="card flex items-center gap-3 p-4" data-testid="member-header">
           <BusinessAvatar name={person.name} size={48} />
           <div>
-            <h1 className="text-lg font-bold">Book with {person.name}</h1>
-            <p className="text-sm text-muted">Pick a service. Your time is booked with {person.name}.</p>
+            <h1 className="text-lg font-bold">{t("Book with {name}", { name: person.name })}</h1>
+            <p className="text-sm text-muted">{t("Pick a service. Your time is booked with {name}.", { name: person.name })}</p>
           </div>
         </div>
         {services.length === 0 ? (
-          <p className="card mt-4 p-5 text-muted">{person.name} has no services open for booking right now.</p>
+          <p className="card mt-4 p-5 text-muted">{t("{name} has no services open for booking right now.", { name: person.name })}</p>
         ) : (
           <ul className="mt-4 space-y-3" data-testid="member-services">
             {services.map((s) => (
@@ -81,9 +84,9 @@ async function MemberPage({ params }: { params: PageProps<"/[slug]/with/[member]
                     <span className="block font-bold">{s.name}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted">
                       <span className="inline-flex items-center gap-1">
-                        <Clock size={14} /> {s.durationMinutes} min
+                        <Clock size={14} /> {t("{n} min", { n: s.durationMinutes })}
                       </span>
-                      <span className="font-semibold text-ink">{priceLabel(s.priceMinor, business.currency, taxFor(business, s))}</span>
+                      <span className="font-semibold text-ink">{priceLabel(s.priceMinor, business.currency, taxFor(business, s), t)}</span>
                     </span>
                   </span>
                   <ChevronRight className="shrink-0 text-muted" size={20} />

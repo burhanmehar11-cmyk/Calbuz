@@ -1,6 +1,7 @@
 import type { BookedExtra, Business, Service, ServiceExtra } from "@/db/schema";
 import { hasPro } from "./access";
-import { formatMoney, MAX_MONEY, minorToInput, parseMoneyToMinor } from "./money";
+import { MAX_MONEY, minorToInput, parseMoneyToMinor } from "./money";
+import { en, type T } from "./i18n";
 
 /**
  * Extras (add-ons, Pro): what a client can add to a service when they book, each with its own price and time.
@@ -112,5 +113,5 @@ export const extraName = (x: Pick<BookedExtra, "name" | "quantity">) => (x.quant
 export const extrasText = (list: Pick<BookedExtra, "name" | "quantity">[]) => list.map(extraName).join(", ");
 
 /** "+$10 · 15 min", "Free". */
-export const extraCost = (x: Pick<ServiceExtra, "priceMinor" | "minutes">, currency: string) =>
-  [x.priceMinor ? `+${formatMoney(x.priceMinor, currency)}` : "Free", x.minutes ? `${x.minutes} min` : null].filter(Boolean).join(" · ");
+export const extraCost = (x: Pick<ServiceExtra, "priceMinor" | "minutes">, currency: string, t: T = en) =>
+  [x.priceMinor ? `+${t.money(x.priceMinor, currency)}` : t("Free"), x.minutes ? t("{n} min", { n: x.minutes }) : null].filter(Boolean).join(" · ");

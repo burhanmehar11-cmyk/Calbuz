@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/lang";
 import { useActionState, useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { openPage, thenOpenPage } from "@/components/booking-tags";
@@ -8,6 +9,7 @@ import type { RoutingQuestion } from "@/lib/routing";
 import { submitRouting } from "./actions";
 
 export function RoutingFormView({ businessSlug, formSlug, questions }: { businessSlug: string; formSlug: string; questions: RoutingQuestion[] }) {
+  const t = useT();
   const [state, action, pending] = useActionState(submitRouting.bind(null, businessSlug, formSlug), undefined);
   const to = state?.to;
   useEffect(() => {
@@ -17,7 +19,7 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
   if (state?.message)
     return (
       <div className="card p-6" role="status" data-testid="routing-message">
-        <p className="whitespace-pre-line text-[15px] text-ink">{state.message}</p>
+        <p className="whitespace-pre-line text-[15px] text-ink">{t.known(state.message)}</p>
       </div>
     );
   return (
@@ -27,7 +29,7 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
         const label = (
           <label className="label" htmlFor={id}>
             {q.label}
-            {q.required ? null : <span className="font-normal text-muted"> (optional)</span>}
+            {q.required ? null : <span className="font-normal text-muted"> {t("(optional)")}</span>}
           </label>
         );
         if (q.type === "choice")
@@ -35,7 +37,7 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
             <fieldset key={q.id}>
               <legend className="label">
                 {q.label}
-                {q.required ? null : <span className="font-normal text-muted"> (optional)</span>}
+                {q.required ? null : <span className="font-normal text-muted"> {t("(optional)")}</span>}
               </legend>
               <div className="grid gap-2">
                 {q.options.map((o) => (
@@ -72,7 +74,7 @@ export function RoutingFormView({ businessSlug, formSlug, questions }: { busines
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
       {state?.error ? <FormError message={state.error} /> : null}
       <button className="btn-primary w-full" disabled={busy}>
-        {busy ? "One moment…" : "Continue"} <ArrowRight size={18} />
+        {busy ? t("One moment…") : t("Continue")} <ArrowRight className="rtl:rotate-180" size={18} />
       </button>
     </form>
   );

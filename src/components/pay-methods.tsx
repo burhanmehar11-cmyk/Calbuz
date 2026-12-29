@@ -1,7 +1,10 @@
+"use client";
+
 import { ExternalLink } from "lucide-react";
 import type { PaymentMethod } from "@/db/schema";
 import { copyValue, displayValue, isMethodKind, KIND_INFO, payUrl } from "@/lib/payment-methods";
 import { CopyButton } from "./copy-button";
+import { useT } from "./lang";
 
 /** A business's own links and accounts, for someone who pays it directly. */
 export function PayMethods({ methods, amountMinor, currency, reference, email }: {
@@ -12,6 +15,7 @@ export function PayMethods({ methods, amountMinor, currency, reference, email }:
   reference: string;
   email?: string | null;
 }) {
+  const t = useT();
   return (
     <ul className="mt-4 space-y-2.5">
       {methods.map((m) => {
@@ -24,17 +28,17 @@ export function PayMethods({ methods, amountMinor, currency, reference, email }:
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">
                   {m.label}
-                  {m.label !== KIND_INFO[kind].name && kind === "bank" ? <span className="font-normal text-muted"> · Bank transfer</span> : null}
+                  {m.label !== KIND_INFO[kind].name && kind === "bank" ? <span className="font-normal text-muted"> · {t("Bank transfer")}</span> : null}
                 </p>
                 {href ? null : <p className="break-words font-mono text-[15px]">{displayValue(kind, m.value)}</p>}
-                {m.accountName ? <p className="text-sm text-muted">Account name: {m.accountName}</p> : null}
+                {m.accountName ? <p className="text-sm text-muted">{t("Account name: {name}", { name: m.accountName })}</p> : null}
               </div>
               {href ? (
                 <a href={href} target="_blank" rel="noopener noreferrer" className="btn-primary btn-sm shrink-0">
-                  Pay <ExternalLink size={14} />
+                  {t("Pay")} <ExternalLink size={14} />
                 </a>
               ) : copy ? (
-                <CopyButton text={copy} label="Copy" what={`${m.label} number`} className="btn-secondary btn-sm shrink-0" />
+                <CopyButton text={copy} label={t("Copy")} what={t("{method} number", { method: m.label })} className="btn-secondary btn-sm shrink-0" />
               ) : null}
             </div>
           </li>

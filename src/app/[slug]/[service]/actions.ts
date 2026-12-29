@@ -19,6 +19,7 @@ import { parseGuestEmails } from "@/lib/guests";
 import { afterBookingSaved } from "@/server/booking-hooks";
 import { notifyBooking } from "@/server/notifications";
 import { kickDispatch, scheduleForConfirmed } from "@/server/message-jobs";
+import { offeredLanguage } from "@/server/page-language";
 import { cardToSpend } from "@/server/gift-money";
 import { getBusinessBySlug, resolveBookingTarget } from "@/server/public";
 
@@ -39,6 +40,7 @@ const schema = z.object({
   start: z.iso.datetime(),
   staffId: z.string().optional(),
   inviteeTimezone: z.string().optional(),
+  language: z.string().max(10).optional(),
   name: z.string().trim().min(2, "Please enter your name.").max(80).optional(),
   phone: z.string().trim().optional(),
   email: z.union([z.literal(""), z.email("Please check your email address.")]).optional(),
@@ -97,6 +99,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
       client: { name: data.name ?? "", phone, email },
       answers: Object.keys(answers).length ? answers : undefined,
       inviteeTimezone: data.inviteeTimezone && isTimeZone(data.inviteeTimezone) ? data.inviteeTimezone : null,
+      language: data.language ? offeredLanguage(business, data.language) : null,
       singleUseLinkId: link?.id ?? null,
       whatsappOptIn: business.clinicQueueEnabled && fd.get("whatsappOptIn") === "on",
       durationMinutes: data.pack ? undefined : data.durationMinutes,

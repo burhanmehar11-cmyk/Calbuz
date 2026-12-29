@@ -8,8 +8,8 @@ import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { hasPro } from "@/lib/access";
 import { monthsLabel, otherAmounts } from "@/lib/gift-cards";
-import { formatMoney } from "@/lib/money";
 import { clientMetadata, missingPage } from "@/server/client-metadata";
+import { mainLanguage, pageLanguage, pageWords } from "@/server/page-language";
 import { getBusinessBySlug } from "@/server/public";
 import { GiftOrderForm } from "./order-form";
 
@@ -24,9 +24,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const found = await load(params);
   if (!found) return missingPage((await params).slug);
   const { business } = found;
+  const t = pageWords(mainLanguage(business));
   return clientMetadata(business, {
-    title: `Gift cards for ${business.name}`,
-    description: `Give someone a gift card for ${business.name}. Choose an amount, add a few words, and they pick their own time.`,
+    title: t("Gift cards for {name}", { name: business.name }),
+    description: t("Give someone a gift card for {name}. Choose an amount, add a few words, and they pick their own time.", { name: business.name }),
     path: `/${business.slug}/buy/gift-card`,
   });
 }
@@ -36,18 +37,20 @@ async function BuyGiftCard({ params }: { params: Params }) {
   const found = await load(params);
   if (!found) notFound();
   const { business, offer } = found;
-  const money = (minor: number) => ({ minor, label: formatMoney(minor, business.currency) });
+  const t = await pageLanguage(business);
+  const money = (minor: number) => ({ minor, label: t.money(minor, business.currency) });
   const { min, max } = otherAmounts(offer);
   return (
-    <Brand business={business} tags>
+    <Brand business={business} t={t} tags>
       <div className="flex items-center justify-between gap-3">
         <BusinessHeader business={business} compact />
-        <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0"><ArrowLeft size={16} aria-hidden /> Services</Link>
+        <Link href={`/${business.slug}`} className="btn-ghost btn-sm shrink-0"><ArrowLeft className="rtl:rotate-180" size={16} aria-hidden /> {t("Services")}</Link>
       </div>
-      <h1 className="mt-6 text-2xl font-bold tracking-[-0.02em] skin-title">Give a gift card</h1>
+      <h1 className="mt-6 text-2xl font-bold tracking-[-0.02em] skin-title">{t("Give a gift card")}</h1>
       <p className="mt-2 text-[15px] text-muted">
-        They choose what it’s for and when they come. The card has a code to use when they book online, or to show at a visit
-        {offer.months ? `, and works for ${monthsLabel(offer.months)}` : ""}.
+        {offer.months
+          ? t("They choose what it’s for and when they come. The card has a code to use when they book online, or to show at a visit, and works for {time}.", { time: monthsLabel(offer.months, t) })
+          : t("They choose what it’s for and when they come. The card has a code to use when they book online, or to show at a visit.")}
       </p>
       {offer.note ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted wrap-anywhere">{offer.note}</p> : null}
       <GiftOrderForm

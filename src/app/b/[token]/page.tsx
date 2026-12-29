@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { meetingLabel } from "@/lib/meetings";
-import { hostLabel } from "@/lib/hosts";
 import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -11,9 +10,9 @@ import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import { bookingTotal, isDeposit as depositOf } from "@/lib/booking-price";
 import { extraName, extrasPrice } from "@/lib/extras";
 import { clientMayInvoice, clientMayRedo, invoiceable } from "@/lib/invoices";
-import { formatMoney } from "@/lib/money";
 import { taxOnTop, taxText } from "@/lib/tax";
-import { formatDate, formatTime, formatLongDate, lengthLabel, zoneLabel } from "@/lib/time";
+import { rich } from "@/lib/i18n/rich";
+import { zoneLabel } from "@/lib/time";
 import { BookingPage } from "@/app/[slug]/[service]/booking-page";
 import { resolveBookingTarget } from "@/server/public";
 import { bookings } from "@/db/schema";
@@ -42,11 +41,12 @@ import { invoiceUrl, liveInvoice } from "@/server/invoices";
 import { reviewOf } from "@/server/reviews";
 import { AfterBookingRedirect } from "@/components/after-booking-redirect";
 import { liveDomain } from "@/lib/white-label";
+import { mainLanguage, pageLanguage, pageWords } from "@/server/page-language";
 import { clientMetadata } from "@/server/client-metadata";
 
 export async function generateMetadata({ params }: PageProps<"/b/[token]">): Promise<Metadata> {
   const data = await getBookingByToken((await params).token);
-  const page = { title: "Your booking", robots: { index: false } };
+  const page = { title: data ? pageWords(mainLanguage(data.business))("Your booking") : "Your booking", robots: { index: false } };
   return data ? clientMetadata(data.business, page) : page;
 }
 
@@ -62,10 +62,11 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     const query = new URLSearchParams(Object.entries(await searchParams).filter((e): e is [string, string] => typeof e[1] === "string"));
     redirect(`https://${domain}/b/${token}${query.size ? `?${query}` : ""}`);
   }
+  const t = await pageLanguage(business, { own: booking.language });
   const root = booking.packageSize ? booking : booking.packageRootId ? (await getBookingById(booking.packageRootId))?.booking : null;
   if (next === "1" && root) {
     const target = await resolveBookingTarget({ pack: root.manageToken });
-    if (target) return <BookingPage target={target} packageToken={root.manageToken} />;
+    if (target) return <BookingPage target={target} packageToken={root.manageToken} own={root.language} />;
   }
   const series = booking.seriesId ? await db.query.bookings.findMany({
     where: and(eq(bookings.seriesId, booking.seriesId), eq(bookings.businessId, business.id), eq(bookings.clientId, booking.clientId)),
@@ -94,12 +95,12 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   const rules = policyOf(business);
   const canMove = clientChange("reschedule", rules, booking);
   const canCancel = clientChange("cancel", rules, booking);
-  const policy = policyForClients(business);
+  const policy = policyForClients(business, t);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const isDeposit = depositOf(booking, service);
   const extras = booking.extras ?? [];
   const total = bookingTotal(booking, service);
-  const money = (minor: number) => formatMoney(minor, business.currency);
+  const money = (minor: number) => t.money(minor, business.currency);
   const back = cancelled ? await returnedByCancelling(booking, business.timezone) : null;
   const invoice = await liveInvoice(booking.id);
   const invoiceWay: InvoiceWay | null =
@@ -110,19 +111,19 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
   /** Still to pay once the deposit is there, or on Free, where only gift cards count as paid. */
   const later = booking.totalMinor !== null && !booking.packageRootId && (booking.paymentStatus === "deposit_paid" || (booking.paymentStatus === "none" && booking.giftMinor > 0)) ? total - booking.amountPaidMinor : 0;
   const payment = cancelled && ["due", "pay_at_visit", "none"].includes(booking.paymentStatus) ? null
-    : booking.paymentStatus === "none" ? (booking.giftMinor ? (later > 0 ? `${money(later)} left to pay` : "Paid") : null)
-    : booking.paymentStatus === "paid" ? "Paid"
-    : booking.paymentStatus === "pay_at_visit" ? `${money(outstanding)} at your visit`
-    : booking.paymentStatus === "deposit_paid" ? "Deposit paid"
-    : `${money(outstanding)} ${isDeposit ? "deposit due" : "due"}`;
+    : booking.paymentStatus === "none" ? (booking.giftMinor ? (later > 0 ? t("{amount} left to pay", { amount: money(later) }) : t("Paid")) : null)
+    : booking.paymentStatus === "paid" ? t("Paid")
+    : booking.paymentStatus === "pay_at_visit" ? t("{amount} at your visit", { amount: money(outstanding) })
+    : booking.paymentStatus === "deposit_paid" ? t("Deposit paid")
+    : isDeposit ? t("{amount} deposit due", { amount: money(outstanding) }) : t("{amount} due", { amount: money(outstanding) });
   const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60_000);
   const payWith = cancelled ? [] : await payOptions(business, booking);
   const direct = await manualPayState(business, booking);
   const payFlash: Record<string, { tone: string; text: string }> = {
-    paid: { tone: "border-success/40 bg-success/10", text: "Payment received. Thank you!" },
-    pending: { tone: "border-accent/50 bg-accent/10", text: "Your payment is being confirmed. This page shows it as paid once it arrives." },
-    failed: { tone: "border-alert/40 bg-alert/5", text: "The payment didn’t go through, and no money was taken. You can try again." },
-    unavailable: { tone: "border-alert/40 bg-alert/5", text: "Online payment isn’t available for this booking right now." },
+    paid: { tone: "border-success/40 bg-success/10", text: t("Payment received. Thank you!") },
+    pending: { tone: "border-accent/50 bg-accent/10", text: t("Your payment is being confirmed. This page shows it as paid once it arrives.") },
+    failed: { tone: "border-alert/40 bg-alert/5", text: t("The payment didn’t go through, and no money was taken. You can try again.") },
+    unavailable: { tone: "border-alert/40 bg-alert/5", text: t("Online payment isn’t available for this booking right now.") },
   };
   const flash = typeof pay === "string" ? payFlash[pay] : undefined;
 
@@ -146,7 +147,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
     : null;
 
   return (
-    <Brand business={business}>
+    <Brand business={business} t={t}>
       <BusinessHeader business={business} compact />
       <div className="mt-6 text-center">
         {cancelled ? (
@@ -158,17 +159,20 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         )}
         <h1 className="mt-3 text-2xl font-bold">
           {cancelled
-            ? "This booking is cancelled"
+            ? t("This booking is cancelled")
             : pending
-              ? "Request sent!"
+              ? t("Request sent!")
               : isNew
-                ? `You’re booked for ${formatLongDate(booking.startAt, tz)} at ${formatTime(booking.startAt, tz)} (${zoneLabel(booking.startAt, tz)}).`
-                : "Your booking"}
+                ? t("You’re booked for {date} at {time} ({zone}).", { date: t.longDate(booking.startAt, tz), time: t.time(booking.startAt, tz), zone: zoneLabel(booking.startAt, tz) })
+                : t("Your booking")}
         </h1>
         {pending ? (
           <p className="mt-2 text-muted">
-            {business.name} will confirm your time
-            {business.contactMode === "email" ? " by email" : business.contactMode === "whatsapp" ? ", usually on WhatsApp" : ""}.
+            {business.contactMode === "email"
+              ? t("{name} will confirm your time by email.", { name: business.name })
+              : business.contactMode === "whatsapp"
+                ? t("{name} will confirm your time, usually on WhatsApp.", { name: business.name })
+                : t("{name} will confirm your time.", { name: business.name })}
           </p>
         ) : null}
         {redirectTo ? <AfterBookingRedirect url={redirectTo} business={business.name} /> : null}
@@ -189,25 +193,25 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
       ) : null}
 
       {series.length > 0 && <section className="card mt-6 space-y-3 p-5">
-        <h2 className="font-bold">Your weekly appointments</h2>
-        <p className="text-sm text-muted">Open a visit to manage it separately. Keep these links private.</p>
+        <h2 className="font-bold">{t("Your weekly appointments")}</h2>
+        <p className="text-sm text-muted">{t("Open a visit to manage it separately. Keep these links private.")}</p>
         {series.map((s) => <Link key={s.manageToken} href={`/b/${s.manageToken}`} className="block text-sm font-semibold text-brand">
-          {formatDate(s.startAt,tz)} · {formatTime(s.startAt,tz)} {s.status === "cancelled" ? "· Cancelled" : s.status === "pending_approval" ? "· Requested" : ""} {s.manageToken === token ? "· This visit" : "→"}
+          {t.date(s.startAt,tz)} · {t.time(s.startAt,tz)} {s.status === "cancelled" ? `· ${t("Cancelled")}` : s.status === "pending_approval" ? `· ${t("Requested")}` : ""} {s.manageToken === token ? `· ${t("This visit")}` : t.dir === "rtl" ? "←" : "→"}
         </Link>)}
       </section>}
       {root && pack && (
         <section className="card mt-6 space-y-3 p-5">
-          <h2 className="font-bold">Your package · {pack.remaining} of {root.packageSize} sessions left</h2>
-          <p className="text-sm text-muted">Save this private link to manage all sessions. Cancelling before a session starts returns the credit.</p>
+          <h2 className="font-bold">{t("Your package · {left} of {size} sessions left", { left: pack.remaining, size: root.packageSize! })}</h2>
+          <p className="text-sm text-muted">{t("Save this private link to manage all sessions. Cancelling before a session starts returns the credit.")}</p>
           {pack.sessions.map((s) => (
             <Link key={s.manageToken} href={`/b/${s.manageToken}`} className="block text-sm font-semibold text-brand">
-              {formatDate(s.startAt, tz)} · {formatTime(s.startAt, tz)} {s.status === "pending_approval" ? "(requested)" : ""} {s.manageToken === token ? "· This session" : "→"}
+              {t.date(s.startAt, tz)} · {t.time(s.startAt, tz)} {s.status === "pending_approval" ? t("(requested)") : ""} {s.manageToken === token ? `· ${t("This session")}` : t.dir === "rtl" ? "←" : "→"}
             </Link>
           ))}
           {pack.canBook ? (
-            <Link className="btn-primary" href={`/b/${root.manageToken}?next=1`}>Book next session</Link>
+            <Link className="btn-primary" href={`/b/${root.manageToken}?next=1`}>{t("Book next session")}</Link>
           ) : pack.remaining > 0 && (!cancelled || pack.paid) ? (
-            <p className="text-sm font-semibold">{pack.paid ? "Waiting for your first booking to be approved." : "Remaining sessions unlock when full payment is confirmed."}</p>
+            <p className="text-sm font-semibold">{pack.paid ? t("Waiting for your first booking to be approved.") : t("Remaining sessions unlock when full payment is confirmed.")}</p>
           ) : null}
         </section>
       )}
@@ -216,14 +220,15 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         <LiveQueue
           token={booking.manageToken}
           initial={queue}
-          dateLabel={booking.queueDate ? formatDate(booking.startAt, business.timezone) : null}
+          dateLabel={booking.queueDate ? t.date(booking.startAt, business.timezone) : null}
         />
       ) : null}
 
       {moved && !cancelled ? (
         <p role="status" data-testid="moved-flash" className="mt-6 rounded-[12px] border border-success/40 bg-success/10 p-3 text-sm font-semibold">
-          Your booking has moved to {formatLongDate(booking.startAt, tz)} at {formatTime(booking.startAt, tz)}.
-          {booking.status === "pending_approval" ? ` ${business.name} will confirm it.` : " We’ve emailed you the new details."}
+          {t("Your booking has moved to {date} at {time}.", { date: t.longDate(booking.startAt, tz), time: t.time(booking.startAt, tz) })}
+          {" "}
+          {booking.status === "pending_approval" ? t("{name} will confirm it.", { name: business.name }) : t("We’ve emailed you the new details.")}
         </p>
       ) : null}
 
@@ -236,79 +241,79 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
       <div className="card mt-6 p-5">
         <dl className="space-y-3 text-[15px]">
           <div className="flex justify-between gap-4">
-            <dt className="text-muted">Service</dt>
-            <dd className="text-right font-semibold">
+            <dt className="text-muted">{t("Service")}</dt>
+            <dd className="text-end font-semibold">
               {service.name}
               {extras.map((x) => <span key={x.id} className="block text-sm font-normal" data-testid="booked-extra">+ {extraName(x)}</span>)}
             </dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-muted">When</dt>
-            <dd className="text-right font-semibold">
-              {formatDate(booking.startAt, tz)}, {formatTime(booking.startAt, tz)}
+            <dt className="text-muted">{t("When")}</dt>
+            <dd className="text-end font-semibold">
+              {t.date(booking.startAt, tz)}, {t.time(booking.startAt, tz)}
               <span className="block text-xs font-normal text-muted">
                 <span className="font-mono">{zoneLabel(booking.startAt, tz)}</span>
-                {otherZone ? ` · ${formatTime(booking.startAt, business.timezone)} for ${business.name}` : ""}
+                {otherZone ? ` · ${t("{time} for {name}", { time: t.time(booking.startAt, business.timezone), name: business.name })}` : ""}
               </span>
             </dd>
           </div>
           {minutes !== service.durationMinutes && minutes > 0 ? (
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Length</dt>
-              <dd className="text-right font-semibold">{lengthLabel(minutes)}</dd>
+              <dt className="text-muted">{t("Length")}</dt>
+              <dd className="text-end font-semibold">{t.duration(minutes)}</dd>
             </div>
           ) : null}
           {staff ? (
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">With</dt>
-              <dd className="text-right font-semibold">{hostLabel(data.hosts.map((h) => h.name))}</dd>
+              <dt className="text-muted">{t("With")}</dt>
+              <dd className="text-end font-semibold">{t.list(data.hosts.map((h) => h.name))}</dd>
             </div>
           ) : null}
           <div className="flex justify-between gap-4">
-            <dt className="text-muted">Booking</dt>
-            <dd className="text-right font-semibold">#{booking.code}</dd>
+            <dt className="text-muted">{t("Booking")}</dt>
+            <dd className="text-end font-semibold">#{booking.code}</dd>
           </div>
           {booking.totalMinor !== null && (booking.giftMinor > 0 || taxOnTop(booking.tax) || (booking.paymentStatus !== "none" && (isDeposit || extrasPrice(extras) > 0))) ? (
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Total</dt>
-              <dd className="text-right font-semibold" data-testid="booking-total">
+              <dt className="text-muted">{t("Total")}</dt>
+              <dd className="text-end font-semibold" data-testid="booking-total">
                 {money(total)}
-                {booking.taxMinor > 0 ? <span className="block text-sm font-normal text-muted" data-testid="booking-tax">including {taxText(booking.tax, business.currency)}</span> : null}
+                {booking.taxMinor > 0 ? <span className="block text-sm font-normal text-muted" data-testid="booking-tax">{t("including {tax}", { tax: taxText(booking.tax, business.currency, 1, t) })}</span> : null}
               </dd>
             </div>
           ) : null}
           {booking.giftMinor > 0 ? (
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Gift card</dt>
-              <dd className="text-right font-semibold" data-testid="booking-gift">−{money(booking.giftMinor)}</dd>
+              <dt className="text-muted">{t("Gift card")}</dt>
+              <dd className="text-end font-semibold" data-testid="booking-gift">−{money(booking.giftMinor)}</dd>
             </div>
           ) : null}
           {payment ? (
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Payment</dt>
-              <dd className="text-right font-semibold" data-testid="booking-payment">
+              <dt className="text-muted">{t("Payment")}</dt>
+              <dd className="text-end font-semibold" data-testid="booking-payment">
                 {payment}
-                {booking.paymentStatus === "deposit_paid" && later > 0 && !cancelled ? <span className="block text-sm font-normal text-muted">{money(later)} left to pay</span> : null}
+                {booking.paymentStatus === "deposit_paid" && later > 0 && !cancelled ? <span className="block text-sm font-normal text-muted">{t("{amount} left to pay", { amount: money(later) })}</span> : null}
               </dd>
             </div>
           ) : null}
         </dl>
         {back ? (
           <p className="mt-4 rounded-[10px] bg-success/10 p-3 text-sm" data-testid="gift-back">
-            <strong>{money(back.amountMinor)}</strong> is back on the gift card. {back.usable ? "You can use it for another time." : `That card can’t be used any more, so please ask ${business.name} about the money.`}
+            {rich(t, "{amount} is back on the gift card.", { amount: <strong>{money(back.amountMinor)}</strong> })} {back.usable ? t("You can use it for another time.") : t("That card can’t be used any more, so please ask {name} about the money.", { name: business.name })}
           </p>
         ) : null}
         {payWith.length ? (
           <div className="mt-4 space-y-2 border-t border-line pt-4" data-testid="pay-online">
             <p className="text-sm font-semibold">
-              {isDeposit ? "Pay the deposit to hold this time" : "Pay now to hold this time"}: {formatMoney(outstanding, business.currency)}
+              {isDeposit ? t("Pay the deposit to hold this time") : t("Pay now to hold this time")}: {t.money(outstanding, business.currency)}
             </p>
             {payWith.includes("stripe") ? (
               <form action="/api/payments/checkout" method="post">
                 <input type="hidden" name="token" value={booking.manageToken} />
                 <input type="hidden" name="provider" value="stripe" />
                 <button type="submit" className="btn-primary w-full">
-                  <CreditCard size={18} /> Pay {formatMoney(outstanding, business.currency)} by card
+                  <CreditCard size={18} /> {t("Pay {amount} by card", { amount: t.money(outstanding, business.currency) })}
                 </button>
               </form>
             ) : null}
@@ -317,17 +322,17 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                 <input type="hidden" name="token" value={booking.manageToken} />
                 <input type="hidden" name="provider" value="paypal" />
                 <button type="submit" className="btn w-full bg-[#ffc439] font-bold text-[#003087] hover:bg-[#f2b72f]">
-                  Pay with PayPal
+                  {t("Pay with PayPal")}
                 </button>
               </form>
             ) : null}
-            <p className="text-xs text-muted">Secure checkout by {payWith.map((p) => (p === "stripe" ? "Stripe" : "PayPal")).join(" or ")}. Your card details go straight to them.</p>
+            <p className="text-xs text-muted">{t("Secure checkout by {name}. Your card details go straight to them.", { name: payWith.map((p) => (p === "stripe" ? "Stripe" : "PayPal")).join(t(" or ")) })}</p>
           </div>
         ) : booking.paymentStatus === "due" && !cancelled && !direct.methods.length ? (
           <p className="mt-4 rounded-[10px] bg-accent/15 p-3 text-sm">
             {business.paymentInstructions
-              ? `To hold this time, pay ${isDeposit ? "the deposit" : "now"}: ${business.paymentInstructions}`
-              : `${business.name} will send you payment details to hold this time.`}
+              ? `${isDeposit ? t("To hold this time, pay the deposit") : t("To hold this time, pay now")}: ${business.paymentInstructions}`
+              : t("{name} will send you payment details to hold this time.", { name: business.name })}
           </p>
         ) : null}
       </div>
@@ -336,10 +341,9 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         <div className="card mt-6 flex gap-3 p-5" data-testid="claim-waiting">
           <Hourglass className="mt-0.5 shrink-0 text-accent" size={22} />
           <div>
-            <p className="font-semibold">{business.name} is checking your payment</p>
+            <p className="font-semibold">{t("{name} is checking your payment", { name: business.name })}</p>
             <p className="mt-1 text-sm text-muted">
-              You said you paid {formatMoney(direct.latest.amountMinor, direct.latest.currency)} by {direct.latest.methodLabel}. This page
-              shows it as paid once they confirm.
+              {t("You said you paid {amount} by {method}. This page shows it as paid once they confirm.", { amount: t.money(direct.latest.amountMinor, direct.latest.currency), method: direct.latest.methodLabel })}
             </p>
           </div>
         </div>
@@ -349,18 +353,18 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         <section className="card mt-6 p-5" data-testid="pay-direct">
           {direct.latest?.status === "rejected" ? (
             <p role="alert" className="mb-4 rounded-[10px] border border-alert/40 bg-alert/5 p-3 text-sm" data-testid="claim-rejected">
-              {business.name} couldn’t find your payment by {direct.latest.methodLabel}. Please check the details below and try again,
-              or message them.
+              {t("{name} couldn’t find your payment by {method}. Please check the details below and try again, or message them.", { name: business.name, method: direct.latest.methodLabel })}
             </p>
           ) : null}
-          <h2 className="font-bold">{payWith.length ? "Or pay directly" : `Pay ${business.name} directly`}</h2>
+          <h2 className="font-bold">{payWith.length ? t("Or pay directly") : t("Pay {name} directly", { name: business.name })}</h2>
           <p className="mt-1 text-sm text-muted">
-            Send {formatMoney(outstanding, business.currency)} {isDeposit ? "(the deposit) " : ""}to hold this time, then tap “I’ve paid”.
-            Add booking #{booking.code} as the note if your app asks.
+            {isDeposit
+              ? t("Send {amount} (the deposit) to hold this time, then tap “I’ve paid”. Add booking #{code} as the note if your app asks.", { amount: money(outstanding), code: booking.code })
+              : t("Send {amount} to hold this time, then tap “I’ve paid”. Add booking #{code} as the note if your app asks.", { amount: money(outstanding), code: booking.code })}
           </p>
           <PayMethods methods={direct.methods} amountMinor={outstanding} currency={business.currency} reference={String(booking.code)} email={client.email} />
           {direct.claimsUsed ? (
-            <p className="mt-4 text-sm">Please message {business.name} about your payment.</p>
+            <p className="mt-4 text-sm">{t("Please message {name} about your payment.", { name: business.name })}</p>
           ) : (
             <ClaimForm token={booking.manageToken} methods={direct.methods.map((m) => ({ id: m.id, label: m.label }))} business={business.name} />
           )}
@@ -382,17 +386,17 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
         <div className="mt-6 space-y-3">
           {booking.meetingUrl && !past ? (
             <a href={booking.meetingUrl} target="_blank" rel="noopener noreferrer" className="btn-primary w-full" data-testid="join-meeting">
-              <Video size={18} /> Join on {meetingLabel(booking.meetingProvider)}
+              <Video size={18} /> {t("Join on {name}", { name: meetingLabel(booking.meetingProvider) })}
             </a>
           ) : null}
           {messageBusiness ? (
             <a href={messageBusiness} target="_blank" rel="noopener noreferrer" className="btn-whatsapp w-full">
-              <WhatsAppIcon /> Message {business.name} on WhatsApp
+              <WhatsAppIcon /> {t("Message {name} on WhatsApp", { name: business.name })}
             </a>
           ) : null}
           {!past ? (
             <a href={`/b/${booking.manageToken}/invite.ics`} className="btn-secondary w-full">
-              <CalendarPlus size={18} /> Add to calendar
+              <CalendarPlus size={18} /> {t("Add to calendar")}
             </a>
           ) : null}
           {business.address ? (
@@ -402,40 +406,40 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
               rel="noopener noreferrer"
               className="btn-secondary w-full"
             >
-              <MapPin size={18} /> Get directions
+              <MapPin size={18} /> {t("Get directions")}
             </a>
           ) : null}
           {!past ? (
             <div className="space-y-2 pt-4">
               {canMove.ok ? (
                 <Link href={`/b/${booking.manageToken}/reschedule`} className="btn-secondary w-full" data-testid="reschedule">
-                  <CalendarClock size={18} /> Change time
+                  <CalendarClock size={18} /> {t("Change time")}
                 </Link>
               ) : null}
               {canCancel.ok && (!pack || (booking.startAt > new Date() && booking.attendance === "unknown")) ? (
                 <CancelButton
                   token={booking.manageToken}
                   note={business.policyText?.trim() || null}
-                  gift={givesBack(booking) ? `${money(booking.giftMinor)} goes back on the gift card.` : null}
+                  gift={givesBack(booking) ? t("{amount} goes back on the gift card.", { amount: money(booking.giftMinor) }) : null}
                 />
               ) : null}
               {!canMove.ok || !canCancel.ok ? (
                 <p className="rounded-[12px] bg-canvas p-3 text-center text-sm text-muted" data-testid="change-blocked">
                   {!canMove.ok && !canCancel.ok && canMove.reason === canCancel.reason
-                    ? blockedMessage("reschedule", canMove, rules, business.name).replace("change the time", "change or cancel")
-                    : [!canMove.ok ? blockedMessage("reschedule", canMove, rules, business.name) : null, !canCancel.ok ? blockedMessage("cancel", canCancel, rules, business.name) : null]
+                    ? blockedMessage("both", canMove, rules, business.name, t)
+                    : [!canMove.ok ? blockedMessage("reschedule", canMove, rules, business.name, t) : null, !canCancel.ok ? blockedMessage("cancel", canCancel, rules, business.name, t) : null]
                         .filter(Boolean)
                         .join(" ")}
                 </p>
               ) : null}
               {!canMove.ok && rescheduleLink ? (
                 <a href={rescheduleLink} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm w-full">
-                  Ask {business.name} on WhatsApp
+                  {t("Ask {name} on WhatsApp", { name: business.name })}
                 </a>
               ) : null}
               {policy ? (
                 <details className="rounded-[12px] border border-line bg-surface p-3 text-sm" data-testid="policy">
-                  <summary className="cursor-pointer font-semibold">Cancellation and change policy</summary>
+                  <summary className="cursor-pointer font-semibold">{t("Cancellation and change policy")}</summary>
                   <ul className="mt-2 space-y-0.5 text-muted">
                     {policy.lines.map((l) => (
                       <li key={l}>{l}</li>
@@ -450,7 +454,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
       ) : (
         // Not a Link: the public page has tags. See booking-tags.tsx.
         <a href={`/${business.slug}`} className="btn-primary mt-6 w-full">
-          Book another time
+          {t("Book another time")}
         </a>
       )}
     </Brand>

@@ -10,17 +10,18 @@ import { BookingThemeFooter } from "@/components/booking-footer";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { blockedMessage, clientChange, policyForClients, policyOf } from "@/lib/booking-policy";
 import { allTimeZones } from "@/lib/countries";
+import { msg } from "@/lib/i18n";
 import { examplePhone } from "@/lib/phone";
-import { dateKeyInZone, formatDate, formatTime } from "@/lib/time";
+import { dateKeyInZone } from "@/lib/time";
 import { isCollective, loadAvailabilityInput, staffForService } from "@/server/availability";
-import { hostLabel } from "@/lib/hosts";
 import { getBookingByToken } from "@/server/bookings";
+import { mainLanguage, pageLanguage, pageWords } from "@/server/page-language";
 import { clientMetadata } from "@/server/client-metadata";
 import { BookingFlow } from "@/app/[slug]/[service]/booking-flow";
 
 export async function generateMetadata({ params }: PageProps<"/b/[token]/reschedule">): Promise<Metadata> {
   const data = await getBookingByToken((await params).token);
-  const page = { title: "Change your time", robots: { index: false } };
+  const page = { title: data ? pageWords(mainLanguage(data.business))("Change your time") : "Change your time", robots: { index: false } };
   return data ? clientMetadata(data.business, page) : page;
 }
 
@@ -30,6 +31,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
   const data = await getBookingByToken(token);
   if (!data) notFound();
   const { booking, business, service, staff } = data;
+  const t = await pageLanguage(business, { own: booking.language });
   const now = new Date();
   const rules = policyOf(business);
   const check = clientChange("reschedule", rules, booking, now);
@@ -39,18 +41,18 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
     <div className="mb-5 flex items-center justify-between gap-3">
       <BusinessHeader business={business} compact />
       <Link href={`/b/${token}`} className="btn-ghost btn-sm shrink-0">
-        <ArrowLeft size={16} /> Your booking
+        <ArrowLeft className="rtl:rotate-180" size={16} /> {t("Your booking")}
       </Link>
     </div>
   );
 
   if (!check.ok) {
     return (
-      <Brand business={business}>
+      <Brand business={business} t={t}>
         {header}
         <section className="card p-5" data-testid="reschedule-blocked">
-          <h1 className="text-xl font-bold">This booking can’t be moved online</h1>
-          <p className="mt-2 text-muted">{blockedMessage("reschedule", check, rules, business.name)}</p>
+          <h1 className="text-xl font-bold">{t("This booking can’t be moved online")}</h1>
+          <p className="mt-2 text-muted">{blockedMessage("reschedule", check, rules, business.name, t)}</p>
         </section>
       </Brand>
     );
@@ -66,12 +68,16 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
   });
 
   return (
-    <Brand business={business}>
+    <Brand business={business} t={t}>
       {header}
-      <h1 className="text-2xl font-bold tracking-[-0.01em]">Change your time</h1>
+      <h1 className="text-2xl font-bold tracking-[-0.01em]">{t("Change your time")}</h1>
       <p className="mt-1 text-[15px] text-muted" data-testid="current-time">
-        {service.name}
-        {staff ? ` with ${hostLabel(data.hosts.map((h) => h.name))}` : ""}, now {formatDate(booking.startAt, tz)} at {formatTime(booking.startAt, tz)}
+        {t(staff ? msg("{service} with {names}, now {date} at {time}") : msg("{service}, now {date} at {time}"), {
+          service: service.name,
+          names: t.list(data.hosts.map((h) => h.name)),
+          date: t.date(booking.startAt, tz),
+          time: t.time(booking.startAt, tz),
+        })}
       </p>
       <div className="mt-6">
         <BookingFlow
@@ -95,7 +101,7 @@ async function Reschedule({ params }: { params: PageProps<"/b/[token]/reschedule
           }}
           staff={together ? [] : people.map((p) => ({ id: p.id, name: p.name }))}
           initialDays={toPublicDays(computeAvailability(input))}
-          policy={policyForClients(business)}
+          policy={policyForClients(business, t)}
           reschedule={{ token, currentStart: booking.startAt.toISOString(), staffId: together ? null : sameStaff }}
           recurring={false}
           discount={false}

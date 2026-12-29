@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { msg } from "@/lib/i18n";
+import { rich } from "@/lib/i18n/rich";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,18 +11,20 @@ import { CopyButton } from "@/components/copy-button";
 import { GiftCardFace } from "@/components/gift-card-face";
 import { PayMethods } from "@/components/pay-methods";
 import { PrintButton } from "@/components/print-button";
-import { giftRef, giftState } from "@/lib/gift-cards";
-import { formatMoney } from "@/lib/money";
-import { dateKeyInZone, formatDay } from "@/lib/time";
+import { giftRef, giftState, payWords } from "@/lib/gift-cards";
+import { dateKeyInZone } from "@/lib/time";
 import { clientMetadata } from "@/server/client-metadata";
-import { giftCardByToken, payWords } from "@/server/gift-cards";
+import { giftCardByToken } from "@/server/gift-cards";
+import { mainLanguage, pageLanguage, pageWords } from "@/server/page-language";
 import { listMethods } from "@/server/payments/manual";
 import { PaidForm, UseCardLink } from "./parts";
 
 export async function generateMetadata({ params }: PageProps<"/g/[token]">): Promise<Metadata> {
   const data = await giftCardByToken((await params).token);
   const robots = { index: false };
-  return data ? clientMetadata(data.business, { title: "Gift card", description: `A gift card for ${data.business.name}.`, robots }) : { title: "Gift card", robots };
+  if (!data) return { title: "Gift card", robots };
+  const t = pageWords(mainLanguage(data.business));
+  return clientMetadata(data.business, { title: t("Gift card"), description: t("A gift card for {name}.", { name: data.business.name }), robots });
 }
 
 /**
@@ -33,41 +37,44 @@ async function GiftCardPage({ params }: PageProps<"/g/[token]">) {
   const data = await giftCardByToken(token);
   if (!data) notFound();
   const { card, business } = data;
-  const money = (minor: number) => formatMoney(minor, card.currency);
+  const t = await pageLanguage(business, { own: card.language });
+  const money = (minor: number) => t.money(minor, card.currency);
   const state = giftState(card, dateKeyInZone(new Date(), business.timezone));
 
   if (state === "ordered") {
     const methods = card.saidPaidAt ? [] : await listMethods(business.id);
     const amount = money(card.amountMinor);
     return (
-      <Brand business={business}>
+      <Brand business={business} t={t}>
         <BusinessHeader business={business} compact />
-        <h1 className="mt-6 mb-5 text-2xl font-bold tracking-[-0.02em] skin-title">{card.saidPaidAt ? "Thank you!" : "Thanks, your order is in"}</h1>
+        <h1 className="mt-6 mb-5 text-2xl font-bold tracking-[-0.02em] skin-title">{card.saidPaidAt ? t("Thank you!") : t("Thanks, your order is in")}</h1>
         <GiftCardFace business={business.name} amount={amount} name={card.recipientName} faded />
         <p className="mt-4 text-[15px] text-muted wrap-anywhere">
-          Order <span className="font-semibold whitespace-nowrap text-ink" data-testid="gift-ref">{giftRef(card)}</span>
-          {card.recipientEmail ? ` for ${card.recipientEmail}` : ""}
+          {rich(t, card.recipientEmail ? msg("Order {number} for {email}") : msg("Order {number}"), {
+            number: <span className="font-semibold whitespace-nowrap text-ink" data-testid="gift-ref">{giftRef(card)}</span>,
+            email: card.recipientEmail,
+          })}
         </p>
         {card.saidPaidAt ? (
           <div role="status" className="card mt-6 flex gap-3 p-5" data-testid="gift-waiting">
             <Hourglass className="mt-0.5 shrink-0 text-accent" size={22} aria-hidden />
             <div>
-              <p className="font-semibold">{business.name} is checking your payment</p>
-              <p className="mt-1 text-[15px] text-muted">We’ll email you at <span className="wrap-anywhere">{card.buyerEmail}</span> as soon as the card works.</p>
+              <p className="font-semibold">{t("{name} is checking your payment", { name: business.name })}</p>
+              <p className="mt-1 text-[15px] text-muted">{rich(t, "We’ll email you at {email} as soon as the card works.", { email: <span className="wrap-anywhere">{card.buyerEmail}</span> })}</p>
             </div>
           </div>
         ) : (
           <section className="card mt-6 p-5" data-testid="gift-pay">
-            <h2 className="font-bold">Pay {business.name} {amount}</h2>
+            <h2 className="font-bold">{t("Pay {name} {amount}", { name: business.name, amount })}</h2>
             {methods.length ? (
               <PayMethods methods={methods} amountMinor={card.amountMinor} currency={card.currency} reference={giftRef(card)} email={card.buyerEmail} />
             ) : (
-              <p className="mt-1.5 whitespace-pre-line text-[15px] wrap-anywhere">{payWords(business)}</p>
+              <p className="mt-1.5 whitespace-pre-line text-[15px] wrap-anywhere">{payWords(business, t)}</p>
             )}
             <p className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
-              Add this to your payment, so they know it’s from you:
+              {t("Add this to your payment, so they know it’s from you:")}
               <span className="font-mono font-semibold whitespace-nowrap">{giftRef(card)}</span>
-              <CopyButton text={giftRef(card)} label="Copy" what="the reference" className="btn-ghost btn-sm" />
+              <CopyButton text={giftRef(card)} label={t("Copy")} what={t("the reference")} className="btn-ghost btn-sm" />
             </p>
             <PaidForm token={token} business={business.name} />
           </section>
@@ -78,16 +85,16 @@ async function GiftCardPage({ params }: PageProps<"/g/[token]">) {
 
   const works = state === "active";
   return (
-    <Brand business={business}>
+    <Brand business={business} t={t}>
       <BusinessHeader business={business} compact />
       <h1 className="mt-6 mb-5 text-2xl font-bold tracking-[-0.02em] skin-title">
-        {works ? (card.buyerName && card.recipientName ? `A gift from ${card.buyerName}` : "Your gift card") : "This gift card"}
+        {works ? (card.buyerName && card.recipientName ? t("A gift from {name}", { name: card.buyerName }) : t("Your gift card")) : t("This gift card")}
       </h1>
       {state === "void" ? null : (
         <GiftCardFace
           business={business.name}
           amount={money(card.balanceMinor)}
-          note={card.balanceMinor !== card.amountMinor ? `left of ${money(card.amountMinor)}` : undefined}
+          note={card.balanceMinor !== card.amountMinor ? t("left of {amount}", { amount: money(card.amountMinor) }) : undefined}
           name={card.recipientName}
           code={works ? card.code : null}
           faded={!works}
@@ -97,28 +104,28 @@ async function GiftCardPage({ params }: PageProps<"/g/[token]">) {
         <>
           {card.message ? <p className="mt-5 whitespace-pre-line text-lg wrap-anywhere" data-testid="gift-message">“{card.message}”</p> : null}
           <p className="mt-5 text-[15px] text-muted" data-testid="gift-how">
-            Enter the code when you book online, or show it when you visit. {card.endsOn ? <>Use it by <span className="font-semibold text-ink">{formatDay(card.endsOn)}</span>.</> : null}
+            {t("Enter the code when you book online, or show it when you visit.")} {card.endsOn ? <>{rich(t, "Use it by {date}.", { date: <span className="font-semibold text-ink">{t.day(card.endsOn)}</span> })}</> : null}
           </p>
           {business.giftCards?.note ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted wrap-anywhere">{business.giftCards.note}</p> : null}
           <div className="mt-6 flex flex-wrap gap-3 print:hidden">
             <UseCardLink slug={business.slug} code={card.code} />
-            <CopyButton text={card.code} label="Copy the code" className="btn-secondary" />
+            <CopyButton text={card.code} label={t("Copy the code")} className="btn-secondary" />
             <PrintButton />
           </div>
-          <p className="mt-4 text-sm text-muted print:hidden">Keep the code to yourself: whoever has it can use the card.</p>
+          <p className="mt-4 text-sm text-muted print:hidden">{t("Keep the code to yourself: whoever has it can use the card.")}</p>
         </>
       ) : (
         <div className="card mt-6 p-5" data-testid="gift-over">
           <p className="text-[15px]">
             {state === "used"
-              ? "There’s nothing left on this card. Enjoy your visits!"
+              ? t("There’s nothing left on this card. Enjoy your visits!")
               : state === "over"
-                ? `It could be used until ${formatDay(card.endsOn!)}. Please ask ${business.name} if you have questions.`
+                ? t("It could be used until {date}. Please ask {name} if you have questions.", { date: t.day(card.endsOn!), name: business.name })
                 : card.activatedAt
-                  ? `It can’t be used any more. Please ask ${business.name} if you have questions.`
-                  : "This order was closed because it wasn’t paid."}
+                  ? t("It can’t be used any more. Please ask {name} if you have questions.", { name: business.name })
+                  : t("This order was closed because it wasn’t paid.")}
           </p>
-          <a href={`/${business.slug}`} className="btn-secondary btn-sm mt-4">Visit {business.name}</a>
+          <a href={`/${business.slug}`} className="btn-secondary btn-sm mt-4">{t("Visit {name}", { name: business.name })}</a>
         </div>
       )}
     </Brand>

@@ -5,6 +5,7 @@ import type { Business } from "@/db/schema";
 import { siteUrl } from "@/lib/seo";
 import { whiteLabel } from "@/lib/white-label";
 import { clientUrl, bookingPageUrl } from "./messages";
+import { mainLanguage, pageWords } from "./page-language";
 import { getBusinessBySlug } from "./public";
 
 type BrandBits = Pick<Business, "slug" | "name" | "logoId" | "brandColor" | "brandHeadline">;
@@ -64,5 +65,5 @@ export function clientMetadata(b: Business, page: ClientPage): Metadata {
 /** A page that isn't there: still in the business's look when the business itself is. */
 export async function missingPage(slug: string): Promise<Metadata> {
   const business = await getBusinessBySlug(slug);
-  return business ? clientMetadata(business, { title: "Not found", robots: { index: false } }) : { title: "Not found" };
+  return business ? clientMetadata(business, { title: pageWords(mainLanguage(business))("Not found"), robots: { index: false } }) : { title: "Not found" };
 }

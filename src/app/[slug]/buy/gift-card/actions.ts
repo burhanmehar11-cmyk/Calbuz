@@ -5,6 +5,7 @@ import { z } from "zod";
 import { SCRIPTED } from "@/lib/after-booking";
 import { cleanGiftMessage, cleanGiftName, hasWebAddress, readGiftAmount } from "@/lib/gift-cards";
 import { orderGiftCard } from "@/server/gift-cards";
+import { offeredLanguage } from "@/server/page-language";
 import { getBusinessBySlug } from "@/server/public";
 import { visitorKey } from "@/server/visitor";
 
@@ -37,6 +38,7 @@ export async function orderCard(_: OrderState, fd: FormData): Promise<OrderState
     amountMinor, buyerName, buyerEmail, recipientName, message,
     // For themselves: they get the card as its buyer.
     recipientEmail: theirs && theirs !== buyerEmail ? theirs : null,
+    language: fd.has("language") ? offeredLanguage(business, text("language")) : null,
     visitor: await visitorKey(),
   });
   if ("error" in order) return { error: order.error };

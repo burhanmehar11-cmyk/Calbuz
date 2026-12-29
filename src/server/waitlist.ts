@@ -7,11 +7,14 @@ import { computeAvailability } from "@/lib/availability";
 import { durationChoices } from "@/lib/booking-options";
 import { extrasMinutes, extrasOf, extrasText, pickExtras } from "@/lib/extras";
 import { randomToken } from "@/lib/password";
-import { addDaysToKey, dateKeyInZone, diffDays, formatDate, formatTime } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone, diffDays, formatDate } from "@/lib/time";
+import type { ShellRow } from "@/lib/email-shell";
+import { msg, type T } from "@/lib/i18n";
 import { compare, mayTell, onTheirDays, suitable, wishLabel, type Told, type Wish } from "@/lib/waitlist";
 import { recordEventSafe } from "./activity";
 import { loadAvailabilityInput } from "./availability";
 import { clientLayout, sendMail } from "./email";
+import { emailWords } from "./email-language";
 import { forgetBusyTimes } from "./integrations/sync";
 import { clientUrl } from "./messages";
 import { notify } from "./notifications";
@@ -67,6 +70,8 @@ export type WaitlistRequest = Wish & {
   /** They saw the times that are open now and want to hear of others. */
   anyway: boolean;
   visitor: string;
+  /** The language of the page they asked on. */
+  language: string | null;
 };
 
 export type JoinResult = { ok: true; entry: WaitlistEntry; already: boolean } | { ok: false; error: string } | { ok: false; open: string[] };
@@ -116,6 +121,7 @@ export async function joinWaitlist(business: Business, service: Service, r: Wait
       startAt: r.startAt,
       token: randomToken(24),
       visitor: r.visitor,
+      language: r.language,
       // Seen on the page just now, not by email: they don't count toward the limit on emails.
       told: open.map((start) => ({ start, at: new Date(0).toISOString() })),
       createdAt: now,
@@ -416,62 +422,74 @@ export const waitlistRows = (businessId: string) =>
 
 const ownerReplyTo = async (business: Business) => (await db.query.users.findFirst({ where: eq(users.id, business.ownerId), columns: { email: true } }))?.email;
 const zoneName = (zone: string) => zone.replace(/_/g, " ");
-const when = (start: string, zone: string) => `${formatDate(new Date(start), zone)}, ${formatTime(new Date(start), zone)}`;
-const footerFor = (business: Business) => `You're getting this because you joined the waiting list of ${business.name}.`;
+const when = (start: string, zone: string, t: T) => `${t.date(new Date(start), zone)}, ${t.time(new Date(start), zone)}`;
+const footerFor = (business: Business, t: T) => t("You're getting this because you joined the waiting list of {name}.", { name: business.name });
+
+function wishRows({ entry, business, service, person }: WaitlistData, t: T): ShellRow[] {
+  const extras = wishedExtras(entry, service, business);
+  const rows: ShellRow[] = [[t("Service"), service.name]];
+  if (extras) rows.push([t("Extras"), extras]);
+  if (person) rows.push([t("With"), person]);
+  return rows;
+}
 
 async function sendJoinedEmail(data: WaitlistData) {
-  const { entry, business, service, person } = data;
-  const extras = wishedExtras(entry, service, business);
-  const rows: [string, string][] = [["Service", service.name]];
-  if (extras) rows.push(["Extras", extras]);
-  if (person) rows.push(["With", person]);
-  rows.push([entry.startAt ? "Class" : "Your days", `${wishLabel(entry)}\n(${zoneName(entry.timezone)} time)`]);
+  const { entry, business, service } = data;
+  const t = emailWords(business, entry.language);
   const { html, text } = clientLayout(business, {
-    heading: "You're on the waiting list",
-    badge: { label: "Waiting list", tone: "info" },
+    t,
+    heading: t("You're on the waiting list"),
+    badge: { label: t("Waiting list"), tone: "info" },
     paragraphs: [
       entry.startAt
-        ? "This class is full. We'll email you as soon as a place opens. Places go to whoever books first, so be quick when you hear from us."
-        : "We'll email you as soon as a time opens on your days. Times go to whoever books first, so be quick when you hear from us.",
+        ? t("This class is full. We'll email you as soon as a place opens. Places go to whoever books first, so be quick when you hear from us.")
+        : t("We'll email you as soon as a time opens on your days. Times go to whoever books first, so be quick when you hear from us."),
     ],
-    rows,
-    button: { label: "See or cancel your request", url: clientUrl(business, `/w/${entry.token}`) },
-    footer: footerFor(business),
+    rows: [...wishRows(data, t), [entry.startAt ? t("Class") : t("Your days"), `${wishLabel(entry, t)}\n(${t("{zone} time", { zone: zoneName(entry.timezone) })})`]],
+    button: { label: t("See or cancel your request"), url: clientUrl(business, `/w/${entry.token}`) },
+    footer: footerFor(business, t),
   });
-  await sendMail({ businessId: business.id, toClient: true, to: entry.email, replyTo: await ownerReplyTo(business), subject: `You're on the waiting list: ${service.name}`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to: entry.email, replyTo: await ownerReplyTo(business), subject: t("You're on the waiting list: {service}", { service: service.name }), html, text });
 }
 
 const MOST_LISTED = 6;
 
 async function sendOpenEmail(data: WaitlistData, starts: string[]) {
-  const { entry, business, service, person } = data;
+  const { entry, business, service } = data;
+  const t = emailWords(business, entry.language);
   const zone = entry.timezone;
   const page = clientUrl(business, `/w/${entry.token}`);
   const [one] = starts;
   const several = starts.length > 1;
-  const extras = wishedExtras(entry, service, business);
-  const rows: [string, string][] = [["Service", service.name]];
-  if (extras) rows.push(["Extras", extras]);
-  if (person) rows.push(["With", person]);
-  const listed = starts.slice(0, MOST_LISTED).map((s) => when(s, zone));
-  if (starts.length > MOST_LISTED) listed.push(`and ${starts.length - MOST_LISTED} more`);
-  rows.push([several ? "Open now" : "When", `${listed.join("\n")}\n(${zoneName(zone)} time)`]);
+  const listed = starts.slice(0, MOST_LISTED).map((s) => when(s, zone, t));
+  if (starts.length > MOST_LISTED) listed.push(t("and {n} more", { n: starts.length - MOST_LISTED }));
   const { html, text } = clientLayout(business, {
-    heading: entry.startAt ? "A place opened up" : several ? "New times opened up" : "A time opened up",
-    badge: { label: "Waiting list", tone: "good" },
-    paragraphs: [`Good news: ${business.name} has ${entry.startAt ? "a free place in the class" : several ? "new times on your days" : "a new time on your days"}.`],
-    rows,
-    button: several ? { label: "Choose a time", url: page } : { label: "Book this time", url: bookLink(data, one) },
-    note: "Others may have been told too, and it goes to whoever books first. Don't need it any more?",
-    noteLink: { label: "Leave the waiting list", url: page },
-    footer: footerFor(business),
+    t,
+    heading: entry.startAt ? t("A place opened up") : several ? t("New times opened up") : t("A time opened up"),
+    badge: { label: t("Waiting list"), tone: "good" },
+    paragraphs: [
+      t(
+        entry.startAt
+          ? msg("Good news: {name} has a free place in the class.")
+          : several
+            ? msg("Good news: {name} has new times on your days.")
+            : msg("Good news: {name} has a new time on your days."),
+        { name: business.name },
+      ),
+    ],
+    rows: [...wishRows(data, t), [several ? t("Open now") : t("When"), `${listed.join("\n")}\n(${t("{zone} time", { zone: zoneName(zone) })})`]],
+    button: several ? { label: t("Choose a time"), url: page } : { label: t("Book this time"), url: bookLink(data, one) },
+    note: t("Others may have been told too, and it goes to whoever books first. Don't need it any more?"),
+    noteLink: { label: t("Leave the waiting list"), url: page },
+    footer: footerFor(business, t),
   });
+  const at = { service: service.name, when: when(one, zone, t) };
   await sendMail({
     businessId: business.id,
     toClient: true,
     to: entry.email,
     replyTo: await ownerReplyTo(business),
-    subject: several ? `New times for ${service.name}` : `${entry.startAt ? "A place opened" : "A time opened"}: ${service.name}, ${when(one, zone)}`,
+    subject: several ? t("New times for {service}", at) : entry.startAt ? t("A place opened: {service}, {when}", at) : t("A time opened: {service}, {when}", at),
     html,
     text,
   });

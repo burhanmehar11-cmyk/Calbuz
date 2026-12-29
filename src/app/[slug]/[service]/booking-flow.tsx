@@ -1,5 +1,8 @@
 "use client";
 
+import { useT } from "@/components/lang";
+import { msg } from "@/lib/i18n";
+import { rich } from "@/lib/i18n/rich";
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BellRing, CalendarDays, CirclePlus, Clock, Gift, Globe, UserPlus, Users } from "lucide-react";
@@ -9,16 +12,15 @@ import { weeklyStarts } from "@/lib/booking-options";
 import { extraName, extrasMinutes, extrasParam, extrasPrice, extrasText, pickExtras, type Chosen } from "@/lib/extras";
 import { giftSplit } from "@/lib/gift-cards";
 import { forgetGift, rememberedGift } from "@/lib/gift-memory";
-import { formatMoney } from "@/lib/money";
 import { rateLabel, taxNames, taxOnTop, taxText, withTax } from "@/lib/tax";
-import { addDaysToKey, dateKeyInZone, formatDateKey, formatTime, lengthLabel, zoneLabel } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone, zoneLabel } from "@/lib/time";
 import { openPage, thenOpenPage, trackBooking } from "@/components/booking-tags";
 import { ExtrasPicker } from "@/components/extras-picker";
 import { FormError } from "@/components/form-error";
 import { SubmitButton } from "@/components/submit-button";
 import { TimeZoneSelect } from "@/components/time-zone-select";
 import { bookSlot, checkCoupon, checkGiftCard } from "./actions";
-import { MonthCalendar, monthEnd, monthOf, monthTitle, shiftMonth } from "./month-calendar";
+import { MonthCalendar, monthEnd, monthOf, shiftMonth } from "./month-calendar";
 import { QuestionField } from "./question-field";
 import { WaitlistForm } from "./waitlist-form";
 import { rescheduleBooking } from "@/app/b/[token]/actions";
@@ -94,12 +96,6 @@ const showTop = () =>
     if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
   });
 
-const longDateKey = (key: string) =>
-  new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
-
-const longDate = (instant: Date, timeZone: string) =>
-  new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone }).format(instant);
-
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 const hasSeats = (d: PublicDay) => d.slots.some((s) => s.seatsLeft > 0);
@@ -123,11 +119,12 @@ function regroup(days: PublicDay[], tz: string, businessTz: string): PublicDay[]
 }
 
 export function BookingFlow(props: Props) {
+  const t = useT();
   const { businessSlug, linkToken, packageToken, timezone: businessTz, currency, service, staff, contactMode } = props;
   const memberToken = props.member?.token ?? null;
   // Times show in the visitor's own zone once the browser tells us; the server renders the business zone.
   const [viewTz, setViewTz] = useState(businessTz);
-  const [hour12, setHour12] = useState(true);
+  const [hour12, setHour12] = useState(t.hour12);
   const moving = props.reschedule ?? null;
   const [staffId, setStaffId] = useState<string>(moving?.staffId ?? props.initialStaffId ?? "");
   const durations = !moving && props.durations && props.durations.length > 1 ? props.durations : null;
@@ -186,7 +183,7 @@ export function BookingFlow(props: Props) {
     try {
       setGiftFound({ code, ...(await checkGiftCard(businessSlug, code)) });
     } catch {
-      setGiftFound({ code, error: "We couldn’t check the card. Please try again." });
+      setGiftFound({ code, error: msg("We couldn’t check the card. Please try again.") });
     } finally {
       setCheckingGift(false);
     }
@@ -287,7 +284,7 @@ export function BookingFlow(props: Props) {
   const monthOpen = shownDays.filter((d) => d.slots.length > 0 && monthOf(d.date) === month);
   const activeDate = monthOpen.some((d) => d.date === selectedDate) ? selectedDate : firstOpen(monthOpen);
   const day = monthOpen.find((d) => d.date === activeDate);
-  const time = (iso: string) => formatTime(new Date(iso), viewTz, hour12);
+  const time = (iso: string) => t.time(new Date(iso), viewTz, hour12);
 
   // Fetch the rest of the month on show.
   useEffect(() => {
@@ -335,7 +332,7 @@ export function BookingFlow(props: Props) {
 
   const policyBox = props.policy ? (
     <div className="rounded-[12px] border border-line bg-surface p-4 text-sm" data-testid="policy-note">
-      <p className="font-semibold">Cancellations and changes</p>
+      <p className="font-semibold">{t("Cancellations and changes")}</p>
       <ul className="mt-1 space-y-0.5 text-muted">
         {props.policy.lines.map((l) => (
           <li key={l}>{l}</li>
@@ -345,6 +342,7 @@ export function BookingFlow(props: Props) {
     </div>
   ) : null;
 
+  const person = staff.find((s) => s.id === staffId)?.name;
   const wait = (start: string | null) => {
     setWaitFor(start);
     setStep("waitlist");
@@ -389,21 +387,21 @@ export function BookingFlow(props: Props) {
     const was = new Date(moving.currentStart);
     return (
       <div data-booking-flow className="scroll-mt-4">
-        <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
-          <ArrowLeft size={16} /> Change time
+        <button type="button" className="btn-ghost btn-sm -ms-3 mb-3" onClick={() => setStep("time")}>
+          <ArrowLeft className="rtl:rotate-180" size={16} /> {t("Change time")}
         </button>
         <div className="rounded-[12px] bg-tint p-4" data-testid="move-summary">
           <p className="font-bold">{service.name}</p>
           <p className="mt-1 text-sm text-muted line-through">
-            {formatDateKey(dateKeyInZone(was, viewTz))} at <span className="font-mono">{time(moving.currentStart)}</span>
+            {rich(t, "{date} at {time}", { date: t.dateKey(dateKeyInZone(was, viewTz)), time: <span className="font-mono">{time(moving.currentStart)}</span> })}
           </p>
           <p className="mt-1 flex items-center gap-2 text-[15px]">
             <CalendarDays size={16} className="text-brand" />
-            {formatDateKey(dateKeyInZone(start, viewTz))} at <span className="font-mono">{time(selectedStart)}</span>
+            <span>{rich(t, "{date} at {time}", { date: t.dateKey(dateKeyInZone(start, viewTz)), time: <span className="font-mono">{time(selectedStart)}</span> })}</span>
           </p>
           <p className="mt-1 text-sm text-muted">
             <span className="font-mono">{zoneLabel(start, viewTz)}</span>
-            {staffId ? ` · with ${staff.find((s) => s.id === staffId)?.name}` : ""}
+            {person ? ` · ${t("with {name}", { name: person })}` : ""}
           </p>
         </div>
         <form action={moveAction} className="mt-5 space-y-4">
@@ -413,12 +411,12 @@ export function BookingFlow(props: Props) {
           <input type="hidden" name="staffId" value={staffId} />
           <div>
             <label className="label" htmlFor="reason">
-              Reason for the change <span className="font-normal text-muted">(optional)</span>
+              {t("Reason for the change")} <span className="font-normal text-muted">{t("(optional)")}</span>
             </label>
             <textarea className="field min-h-20" id="reason" name="reason" maxLength={500} />
           </div>
           {policyBox}
-          <SubmitButton pendingText="Moving…">Confirm new time</SubmitButton>
+          <SubmitButton pendingText={t("Moving…")}>{t("Confirm new time")}</SubmitButton>
         </form>
       </div>
     );
@@ -429,10 +427,10 @@ export function BookingFlow(props: Props) {
     const dates = weeklyStarts(start, visits, businessTz);
     return (
       <div data-booking-flow className="scroll-mt-4">
-        <button type="button" className="btn-ghost btn-sm -ml-3 mb-3" onClick={() => setStep("time")}>
-          <ArrowLeft size={16} /> Change time
+        <button type="button" className="btn-ghost btn-sm -ms-3 mb-3" onClick={() => setStep("time")}>
+          <ArrowLeft className="rtl:rotate-180" size={16} /> {t("Change time")}
         </button>
-        <h2 className="mb-3 text-xl font-bold tracking-[-0.02em] skin-title">Enter your details</h2>
+        <h2 className="mb-3 text-xl font-bold tracking-[-0.02em] skin-title">{t("Enter your details")}</h2>
         <div className="rounded-[12px] bg-tint p-4" data-testid="booking-summary">
           <p className="font-bold">{service.name}</p>
           {extras.length ? <p className="mt-0.5 text-[15px] font-semibold" data-testid="summary-extras">+ {extrasText(extras)}</p> : null}
@@ -443,23 +441,23 @@ export function BookingFlow(props: Props) {
                 <span className="font-semibold tabular-nums">
                   {time(selectedStart)} – {time(new Date(start.getTime() + minutes * 60_000).toISOString())}
                 </span>
-                , {longDate(start, viewTz)}
+                , {t.longDate(start, viewTz)}
               </span>
             </li>
             <li className="flex items-start gap-2.5 text-muted">
               <Globe size={17} className="mt-0.5 shrink-0" aria-hidden />
               <span>{zoneLabel(start, viewTz)}</span>
             </li>
-            {staffId ? (
+            {person ? (
               <li className="flex items-start gap-2.5 text-muted">
                 <Users size={17} className="mt-0.5 shrink-0" aria-hidden />
-                <span>With {staff.find((s) => s.id === staffId)?.name}</span>
+                <span>{t("With {name}", { name: person })}</span>
               </li>
             ) : null}
           </ul>
           {offered.length ? (
             <button type="button" className="btn-secondary btn-sm mt-3" onClick={() => { setStep("time"); showTop(); }}>
-              <CirclePlus size={15} aria-hidden /> {extras.length ? "Change extras" : "Add extras"}
+              <CirclePlus size={15} aria-hidden /> {extras.length ? t("Change extras") : t("Add extras")}
             </button>
           ) : null}
         </div>
@@ -480,6 +478,7 @@ export function BookingFlow(props: Props) {
             </>
           )}
           <input type="hidden" name="inviteeTimezone" value={viewTz} />
+          <input type="hidden" name="language" value={t.lang} />
           <input type="hidden" name="start" value={selectedStart} />
           <input type="hidden" name="staffId" value={staffId} />
           <input type="hidden" name="durationMinutes" value={length} />
@@ -487,11 +486,11 @@ export function BookingFlow(props: Props) {
           {packageToken ? (
             <>
               <input type="hidden" name="pack" value={packageToken} />
-              <p className="rounded-xl bg-tint p-4 text-sm">This booking will use one session from your package. No additional payment is needed.</p>
+              <p className="rounded-xl bg-tint p-4 text-sm">{t("This booking will use one session from your package. No additional payment is needed.")}</p>
             </>
           ) : <>
           <div>
-            <label className="label" htmlFor="name">Your name</label>
+            <label className="label" htmlFor="name">{t("Your name")}</label>
             <input className="field" id="name" name="name" autoComplete="name" required defaultValue={props.prefill?.name} />
           </div>
           {contactMode === "email" ? (
@@ -510,7 +509,7 @@ export function BookingFlow(props: Props) {
             showGuests ? (
               <div>
                 <label className="label" htmlFor="guests">
-                  Guest emails <span className="font-normal text-muted">(optional)</span>
+                  {t("Guest emails")} <span className="font-normal text-muted">{t("(optional)")}</span>
                 </label>
                 <input
                   className="field"
@@ -522,11 +521,11 @@ export function BookingFlow(props: Props) {
                   autoFocus
                   placeholder="name@example.com, another@example.com"
                 />
-                <p className="hint">Up to 10 emails, separated by commas. They get the confirmation and calendar invite.</p>
+                <p className="hint">{t("Up to 10 emails, separated by commas. They get the confirmation and calendar invite.")}</p>
               </div>
             ) : (
               <button type="button" className="btn-secondary btn-sm" onClick={() => setShowGuests(true)}>
-                <UserPlus size={16} aria-hidden /> Add guests
+                <UserPlus size={16} aria-hidden /> {t("Add guests")}
               </button>
             )
           ) : null}
@@ -537,51 +536,50 @@ export function BookingFlow(props: Props) {
             <label className="flex items-start gap-3 rounded-[12px] border border-line bg-surface p-4">
               <input type="checkbox" name="whatsappOptIn" className="mt-1 size-5 accent-brand" />
               <span>
-                <span className="block font-semibold">Send me WhatsApp updates</span>
+                <span className="block font-semibold">{t("Send me WhatsApp updates")}</span>
                 <span className="text-sm text-muted">
-                  My ticket number, a heads-up when my turn is about 15 minutes away, and a follow-up reminder. Reply
-                  STOP any time.
+                  {t("My ticket number, a heads-up when my turn is about 15 minutes away, and a follow-up reminder. Reply STOP any time.")}
                 </span>
               </span>
             </label>
           ) : null}
           <div>
             <label className="label" htmlFor="notes">
-              Anything we should know? <span className="font-normal text-muted">(optional)</span>
+              {t("Anything we should know?")} <span className="font-normal text-muted">{t("(optional)")}</span>
             </label>
             <textarea className="field min-h-20" id="notes" name="notes" maxLength={500} />
           </div>
 
-          {props.reminder && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderConsent" className="size-5 accent-brand" /> Send a WhatsApp reminder for each visit. Reply STOP to opt out.</label>}
-          {props.recurring && <label className="label">Repeat weekly
+          {props.reminder && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderConsent" className="size-5 accent-brand" /> {t("Send a WhatsApp reminder for each visit. Reply STOP to opt out.")}</label>}
+          {props.recurring && <label className="label">{t("Repeat weekly")}
             <select className="field" name="count" value={visits} onChange={(e) => setVisits(Number(e.target.value))}>
-              {[1,2,3,4].map((n) => <option key={n} value={n}>{n === 1 ? "Just this visit" : `${n} visits · weekly`}</option>)}
+              {[1,2,3,4].map((n) => <option key={n} value={n}>{n === 1 ? t("Just this visit") : t.n(n, "{n} visit · weekly", "{n} visits · weekly")}</option>)}
             </select>
-            {visits > 1 && <span className="hint">Same time each week in {businessTz}. Each visit is billed separately. All dates must be available.</span>}
+            {visits > 1 && <span className="hint">{t("Same time each week in {zone}. Each visit is billed separately. All dates must be available.", { zone: businessTz })}</span>}
           </label>}
           {visits > 1 && (dates ? (
-            <ol className="rounded-xl bg-tint p-3 text-sm" aria-label="Your visit dates">
+            <ol className="rounded-xl bg-tint p-3 text-sm" aria-label={t("Your visit dates")}>
               {dates.map(date => (
-                <li key={date.toISOString()}>{formatDateKey(dateKeyInZone(date, viewTz))} · {time(date.toISOString())} {zoneLabel(date, viewTz)}</li>
+                <li key={date.toISOString()}>{t.dateKey(dateKeyInZone(date, viewTz))} · {time(date.toISOString())} {zoneLabel(date, viewTz)}</li>
               ))}
             </ol>
-          ) : <p role="alert" className="text-alert">The clock changes during this series. Choose another time or fewer visits.</p>)}
+          ) : <p role="alert" className="text-alert">{t("The clock changes during this series. Choose another time or fewer visits.")}</p>)}
           {props.discount && <div>
-            <label className="label" htmlFor="coupon">Discount code</label>
+            <label className="label" htmlFor="coupon">{t("Discount code")}</label>
             <div className="flex gap-2">
               <input className="field" id="coupon" name="coupon" maxLength={30} value={coupon} onChange={(e) => setCoupon(e.target.value.trim())} />
-              <button type="button" className="btn-secondary" disabled={!coupon} onClick={async () => setQuote({code: coupon, price: await checkCoupon(businessSlug,service.slug,linkToken,coupon)})}>Apply</button>
+              <button type="button" className="btn-secondary" disabled={!coupon} onClick={async () => setQuote({code: coupon, price: await checkCoupon(businessSlug,service.slug,linkToken,coupon)})}>{t("Apply")}</button>
             </div>
-            {discount === null && <p role="alert" className="text-alert">Invalid discount code</p>}
-            {discount && <p role="status" className="text-success">Discount applied</p>}
+            {discount === null && <p role="alert" className="text-alert">{t("Invalid discount code")}</p>}
+            {discount && <p role="status" className="text-success">{t("Discount applied")}</p>}
           </div>}
           {props.giftCards && visitPrice > 0 ? (giftCode === null ? (
             <button type="button" className="btn-secondary btn-sm" onClick={() => setGiftCode("")}>
-              <Gift size={16} aria-hidden /> Have a gift card?
+              <Gift size={16} aria-hidden /> {t("Have a gift card?")}
             </button>
           ) : (
             <div data-testid="gift-field">
-              <label className="label" htmlFor="gift">Gift card code</label>
+              <label className="label" htmlFor="gift">{t("Gift card code")}</label>
               <div className="flex gap-2">
                 <input
                   className="field min-w-0 font-mono uppercase placeholder:normal-case"
@@ -601,13 +599,13 @@ export function BookingFlow(props: Props) {
                   }}
                 />
                 <button type="button" className="btn-secondary" disabled={!giftCode.trim() || checkingGift} onClick={() => void checkGift(giftCode)}>
-                  {checkingGift ? "Checking…" : "Apply"}
+                  {checkingGift ? t("Checking…") : t("Apply")}
                 </button>
               </div>
-              {giftCard?.error ? <p role="alert" className="mt-1.5 text-sm text-alert">{giftCard.error}</p> : null}
+              {giftCard?.error ? <p role="alert" className="mt-1.5 text-sm text-alert">{t.known(giftCard.error)}</p> : null}
               {giftCard?.balance ? (
                 <p role="status" className="mt-1.5 text-sm text-success">
-                  The card pays {formatMoney(gift.credit, currency)}.{giftCard.balance > gift.credit ? ` ${formatMoney(giftCard.balance - gift.credit, currency)} stays on it.` : ""}
+                  {t("The card pays {amount}.", { amount: t.money(gift.credit, currency) })}{giftCard.balance > gift.credit ? ` ${t("{amount} stays on it.", { amount: t.money(giftCard.balance - gift.credit, currency) })}` : ""}
                 </p>
               ) : null}
               <input type="hidden" name="giftCredit" value={gift.credit} />
@@ -622,42 +620,42 @@ export function BookingFlow(props: Props) {
                     ...extras.map((x) => ({ id: x.id, name: extraName(x), amount: x.priceMinor * x.quantity })),
                     ...(taxAdded ? tax!.lines.map((l) => ({ id: `tax ${l.name}`, name: `${l.name} (${rateLabel(l.rate)})`, amount: l.minor })) : []),
                   ].map((l) => (
-                    <li key={l.id} className="flex justify-between gap-4"><span className="min-w-0">{l.name}</span><span className="tabular-nums">{l.amount ? formatMoney(l.amount, currency) : l.id.startsWith("tax ") ? formatMoney(0, currency) : "Free"}</span></li>
+                    <li key={l.id} className="flex justify-between gap-4"><span className="min-w-0">{l.name}</span><span className="tabular-nums">{l.amount ? t.money(l.amount, currency) : l.id.startsWith("tax ") ? t.money(0, currency) : t("Free")}</span></li>
                   ))}
                 </ul>
               ) : null}
               <div className="flex justify-between">
-                <span>{service.kind === "package" ? "Package total" : visits > 1 ? `Total for ${visits} visits` : extras.length || taxAdded ? "Total" : "Price"}</span>
+                <span>{service.kind === "package" ? t("Package total") : visits > 1 ? t.n(visits, "Total for {n} visit", "Total for {n} visits") : extras.length || taxAdded ? t("Total") : t("Price")}</span>
                 <span className="font-semibold" data-testid="price-total">
-                  {visitPrice === 0 ? (memberPrice === 0 ? "Free for members" : "Free") : formatMoney(visitPrice * visits, currency)}
+                  {visitPrice === 0 ? (memberPrice === 0 ? t("Free for members") : t("Free")) : t.money(visitPrice * visits, currency)}
                 </span>
               </div>
-              {tax?.included && tax.lines.some((l) => l.minor > 0) ? <p className="mt-0.5 text-right text-sm text-muted" data-testid="price-tax">Includes {taxText(tax, currency, visits)}</p> : null}
+              {tax?.included && tax.lines.some((l) => l.minor > 0) ? <p className="mt-0.5 text-end text-sm text-muted" data-testid="price-tax">{t("Includes {tax}", { tax: taxText(tax, currency, visits, t) })}</p> : null}
               {gift.credit > 0 ? (
                 <>
-                  <div className="mt-1 flex justify-between text-success"><span>Gift card</span><span className="tabular-nums" data-testid="price-gift">−{formatMoney(gift.credit, currency)}</span></div>
-                  <div className="mt-2 flex justify-between border-t border-line pt-2 font-semibold"><span>Left to pay</span><span className="tabular-nums" data-testid="price-left">{gift.toPay ? formatMoney(gift.toPay, currency) : "Nothing"}</span></div>
+                  <div className="mt-1 flex justify-between text-success"><span>{t("Gift card")}</span><span className="tabular-nums" data-testid="price-gift">−{t.money(gift.credit, currency)}</span></div>
+                  <div className="mt-2 flex justify-between border-t border-line pt-2 font-semibold"><span>{t("Left to pay")}</span><span className="tabular-nums" data-testid="price-left">{gift.toPay ? t.money(gift.toPay, currency) : t("Nothing")}</span></div>
                 </>
               ) : null}
               {gift.due > 0 ? (
                 <p className="mt-2 text-sm text-muted">
                   {gift.credit > 0
-                    ? `${formatMoney(gift.due, currency)} of it is a deposit that’s due now.`
-                    : `A ${formatMoney(dueNow, currency)} deposit is due ${visits > 1 ? "for each visit" : "for this booking"}.`} Payment details are on the next page.
+                    ? t("{amount} of it is a deposit that’s due now.", { amount: t.money(gift.due, currency) })
+                    : t(visits > 1 ? msg("A {amount} deposit is due for each visit.") : msg("A {amount} deposit is due for this booking."), { amount: t.money(dueNow, currency) })} {t("Payment details are on the next page.")}
                 </p>
               ) : props.allowPayAtVisit && gift.toPay > 0 ? (
-                <p className="mt-2 text-sm text-muted">{gift.credit > 0 ? "Pay the rest at your visit." : "Pay at your visit."}</p>
+                <p className="mt-2 text-sm text-muted">{gift.credit > 0 ? t("Pay the rest at your visit.") : t("Pay at your visit.")}</p>
               ) : null}
-              {gift.credit > 0 && service.requiresApproval ? <p className="mt-2 text-sm text-muted">If they can’t take your booking, the money goes back on the card.</p> : null}
+              {gift.credit > 0 && service.requiresApproval ? <p className="mt-2 text-sm text-muted">{t("If they can’t take your booking, the money goes back on the card.")}</p> : null}
             </div>
           ) : null}
 
           {policyBox}
-          {dates && <SubmitButton pendingText="Booking…" busy={booking || !!booked}>
-            {service.requiresApproval ? "Request booking" : "Confirm booking"}
+          {dates && <SubmitButton pendingText={t("Booking…")} busy={booking || !!booked}>
+            {service.requiresApproval ? t("Request booking") : t("Confirm booking")}
           </SubmitButton>}
           {service.requiresApproval ? (
-            <p className="text-center text-sm text-muted">The business confirms each request and lets you know.</p>
+            <p className="text-center text-sm text-muted">{t("The business confirms each request and lets you know.")}</p>
           ) : null}
         </form>
       </div>
@@ -672,7 +670,7 @@ export function BookingFlow(props: Props) {
       {durations ? (
         <div className="mb-5" data-testid="duration-picker">
           <p className="label flex items-center gap-1.5">
-            <Clock size={16} /> How long
+            <Clock size={16} /> {t("How long")}
           </p>
           <div className="flex flex-wrap gap-2">
             {durations.map((m) => (
@@ -687,7 +685,7 @@ export function BookingFlow(props: Props) {
                 className={pill(length === m)}
                 aria-pressed={length === m}
               >
-                {m < 60 || m % 60 ? `${m} min` : `${m / 60} hour${m === 60 ? "" : "s"}`}
+                {m < 60 || m % 60 ? t("{n} min", { n: m }) : t.n(m / 60, "{n} hour", "{n} hours")}
               </button>
             ))}
           </div>
@@ -696,12 +694,12 @@ export function BookingFlow(props: Props) {
       {offered.length ? (
         <div className="mb-5" data-testid="extras-picker">
           <p className="label flex items-center gap-1.5">
-            <CirclePlus size={16} /> Extras <span className="font-normal text-muted">(optional)</span>
+            <CirclePlus size={16} /> {t("Extras")} <span className="font-normal text-muted">{t("(optional)")}</span>
           </p>
           <ExtrasPicker extras={offered} chosen={chosen} currency={currency} onChange={changeExtras} />
           {extras.length ? (
             <p className="mt-2 text-sm font-semibold" role="status" data-testid="extras-total">
-              {[visitPrice ? `Total ${formatMoney(visitPrice, currency)}${taxAdded ? ` with ${taxNames(tax!)}` : ""}` : null, lengthLabel(minutes)].filter(Boolean).join(" · ")}
+              {[!visitPrice ? null : taxAdded ? t("Total {amount} with {tax}", { amount: t.money(visitPrice, currency), tax: taxNames(tax!) }) : t("Total {amount}", { amount: t.money(visitPrice, currency) }), t.duration(minutes)].filter(Boolean).join(" · ")}
             </p>
           ) : null}
         </div>
@@ -709,10 +707,10 @@ export function BookingFlow(props: Props) {
       {staff.length > 1 ? (
         <div className="mb-5">
           <p className="label flex items-center gap-1.5">
-            <Users size={16} /> With
+            <Users size={16} /> {t("With")}
           </p>
           <div className="flex flex-wrap gap-2">
-            {[{ id: "", name: "Anyone available" }, ...staff].map((s) => (
+            {[{ id: "", name: t("Anyone available") }, ...staff].map((s) => (
               <button
                 key={s.id || "any"}
                 type="button"
@@ -730,10 +728,10 @@ export function BookingFlow(props: Props) {
         </div>
       ) : null}
 
-      <h2 className="mb-4 text-xl font-bold tracking-[-0.02em] skin-title">{moving ? "Pick a new time" : "Select a date & time"}</h2>
+      <h2 className="mb-4 text-xl font-bold tracking-[-0.02em] skin-title">{moving ? t("Pick a new time") : t("Select a date & time")}</h2>
       {props.startsLater && (
-        <Link href={`/${businessSlug}/${service.slug}`} className="btn-ghost btn-sm -ml-3 mb-2">
-          <ArrowLeft size={16} /> See dates from today
+        <Link href={`/${businessSlug}/${service.slug}`} className="btn-ghost btn-sm -ms-3 mb-2">
+          <ArrowLeft className="rtl:rotate-180" size={16} /> {t("See dates from today")}
         </Link>
       )}
 
@@ -765,19 +763,19 @@ export function BookingFlow(props: Props) {
             }}
           />
           <div className="mt-6">
-            <label htmlFor="viewTz" className="label">Time zone</label>
+            <label htmlFor="viewTz" className="label">{t("Time zone")}</label>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                <Globe size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
+                <Globe size={16} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" aria-hidden />
                 <TimeZoneSelect
                   zones={props.zones}
                   id="viewTz"
                   value={viewTz}
                   onChange={setViewTz}
-                  className="field py-2 pl-9 text-sm"
+                  className="field py-2 ps-9 text-sm"
                 />
               </div>
-              <div className="inline-flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Clock">
+              <div className="inline-flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label={t("Clock")}>
                 {[true, false].map((h) => (
                   <button
                     key={String(h)}
@@ -786,14 +784,14 @@ export function BookingFlow(props: Props) {
                     onClick={() => setHour12(h)}
                     className={`rounded-full px-3 py-1 text-xs font-semibold ${hour12 === h ? "bg-ink text-canvas" : "text-muted"}`}
                   >
-                    {h ? "am/pm" : "24h"}
+                    {h ? t("am/pm") : "24h"}
                   </button>
                 ))}
               </div>
             </div>
             {now ? (
               <p className="hint mt-1.5" data-testid="local-time">
-                It&rsquo;s <span className="font-semibold tabular-nums">{time(now.toISOString())}</span> there now.
+                {rich(t, "It’s {time} there now.", { time: <span className="font-semibold tabular-nums">{time(now.toISOString())}</span> })}
               </p>
             ) : null}
           </div>
@@ -803,18 +801,18 @@ export function BookingFlow(props: Props) {
           {state?.slotTaken && state.error ? <FormError message={state.error} /> : null}
           {day ? (
             <>
-              <p className="mb-3 text-[15px] font-semibold">{longDateKey(day.date)}</p>
-              <div className="space-y-2 @xl/flow:max-h-[27rem] @xl/flow:overflow-y-auto @xl/flow:pr-1">
+              <p className="mb-3 text-[15px] font-semibold">{t.weekday(day.date)}</p>
+              <div className="space-y-2 @xl/flow:max-h-[27rem] @xl/flow:overflow-y-auto @xl/flow:pe-1">
                 {day.slots.map((s) => {
                   const active = s.start === selectedStart;
                   const current = !!moving && new Date(s.start).getTime() === new Date(moving.currentStart).getTime();
-                  const note = current ? "Your time" : service.kind === "group" ? `${s.seatsLeft} left` : null;
+                  const note = current ? t("Your time") : service.kind === "group" ? t("{n} left", { n: s.seatsLeft }) : null;
                   if (s.seatsLeft <= 0) {
                     return (
-                      <div key={s.start} className="flex min-h-12 items-center justify-between gap-2 rounded-[12px] border border-line pl-4 pr-2 text-[15px] tabular-nums" data-testid="full-time">
-                        <span className="text-muted">{time(s.start)} <span className="ml-1 text-xs font-semibold">Full</span></span>
+                      <div key={s.start} className="flex min-h-12 items-center justify-between gap-2 rounded-[12px] border border-line ps-4 pe-2 text-[15px] tabular-nums" data-testid="full-time">
+                        <span className="text-muted">{time(s.start)} <span className="ms-1 text-xs font-semibold">{t("Full")}</span></span>
                         <button type="button" className="btn-ghost btn-sm text-brand" onClick={() => wait(s.start)}>
-                          <BellRing size={15} aria-hidden /> Tell me
+                          <BellRing size={15} aria-hidden /> {t("Tell me")}
                         </button>
                       </div>
                     );
@@ -824,7 +822,7 @@ export function BookingFlow(props: Props) {
                       key={s.start}
                       type="button"
                       disabled={current}
-                      title={current ? "Your current time" : undefined}
+                      title={current ? t("Your current time") : undefined}
                       onClick={() => setSelectedStart(s.start)}
                       aria-pressed={active}
                       className={`flex min-h-12 items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold tabular-nums transition-colors ${
@@ -850,7 +848,7 @@ export function BookingFlow(props: Props) {
                           showTop();
                         }}
                       >
-                        Continue
+                        {t("Continue")}
                       </button>
                     </div>
                   ) : (
@@ -859,16 +857,15 @@ export function BookingFlow(props: Props) {
                 })}
               </div>
               {props.waitlist ? (
-                <button type="button" className="mt-4 inline-flex items-start gap-2 text-left text-sm font-semibold text-brand underline-offset-2 hover:underline" onClick={() => wait(null)}>
-                  <BellRing size={16} className="mt-0.5 shrink-0" aria-hidden /> Nothing suits you? Join the waiting list
+                <button type="button" className="mt-4 inline-flex items-start gap-2 text-start text-sm font-semibold text-brand underline-offset-2 hover:underline" onClick={() => wait(null)}>
+                  <BellRing size={16} className="mt-0.5 shrink-0" aria-hidden /> {t("Nothing suits you? Join the waiting list")}
                 </button>
               ) : null}
             </>
           ) : monthLoaded && !loading ? (
             <div className="rounded-[12px] border border-dashed border-line p-5 text-center text-[15px] text-muted">
               <p>
-                No open times in {monthTitle(month).split(" ")[0]}
-                {staff.length > 1 && staffId ? " with this person" : ""}.
+                {t(staff.length > 1 && staffId ? msg("No open times in {month} with this person.") : msg("No open times in {month}."), { month: t.monthName(month) })}
               </p>
               {month < monthOf(horizon) ? (
                 <button
@@ -879,14 +876,14 @@ export function BookingFlow(props: Props) {
                     setMonth(shiftMonth(month, 1));
                   }}
                 >
-                  View next month <ArrowRight size={16} aria-hidden />
+                  {t("View next month")} <ArrowRight className="rtl:rotate-180" size={16} aria-hidden />
                 </button>
               ) : null}
               {props.waitlist ? (
                 <div className="mt-4 border-t border-line pt-4">
-                  <p className="mb-2">We can email you when a time opens.</p>
+                  <p className="mb-2">{t("We can email you when a time opens.")}</p>
                   <button type="button" className="btn-secondary btn-sm" onClick={() => wait(null)}>
-                    <BellRing size={16} aria-hidden /> Join the waiting list
+                    <BellRing size={16} aria-hidden /> {t("Join the waiting list")}
                   </button>
                 </div>
               ) : null}
@@ -905,11 +902,12 @@ export function BookingFlow(props: Props) {
 }
 
 function PhoneField({ placeholder, required }: { placeholder: string; required: boolean }) {
+  const t = useT();
   return (
     <div>
       <label className="label" htmlFor="phone">
-        {required ? "WhatsApp number" : "Mobile number"}
-        {required ? null : <span className="font-normal text-muted"> (optional)</span>}
+        {required ? t("WhatsApp number") : t("Mobile number")}
+        {required ? null : <span className="font-normal text-muted"> {t("(optional)")}</span>}
       </label>
       <input
         className="field"
@@ -921,21 +919,22 @@ function PhoneField({ placeholder, required }: { placeholder: string; required: 
         placeholder={placeholder}
         required={required}
       />
-      <p className="hint">{required ? "We\u2019ll confirm and remind you here." : "Outside this country? Start with + and your country code."}</p>
+      <p className="hint">{required ? t("We’ll confirm and remind you here.") : t("Outside this country? Start with + and your country code.")}</p>
     </div>
   );
 }
 
 function EmailField({ required, defaultValue, locked = false }: { required: boolean; defaultValue?: string; locked?: boolean }) {
+  const t = useT();
   return (
     <div>
       <label className="label" htmlFor="email">
-        Email
-        {required ? null : <span className="font-normal text-muted"> (optional)</span>}
+        {t("Email")}
+        {required ? null : <span className="font-normal text-muted"> {t("(optional)")}</span>}
       </label>
       <input className="field read-only:bg-canvas read-only:text-muted" id="email" name="email" type="email" autoComplete="email" required={required} defaultValue={defaultValue} readOnly={locked} />
       <p className="hint">
-        {locked ? "Your member email. Your confirmation and calendar invite go here." : required ? "Your confirmation and calendar invite go here." : "Add it to get your confirmation and calendar invite by email too."}
+        {locked ? t("Your member email. Your confirmation and calendar invite go here.") : required ? t("Your confirmation and calendar invite go here.") : t("Add it to get your confirmation and calendar invite by email too.")}
       </p>
     </div>
   );

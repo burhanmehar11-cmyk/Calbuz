@@ -11,12 +11,11 @@ import { PoweredBy } from "@/components/powered-by";
 import { RatingLine } from "@/components/reviews";
 import { computeAvailability, toPublicDays } from "@/lib/availability";
 import { allTimeZones } from "@/lib/countries";
-import { formatMoney } from "@/lib/money";
+import type { T } from "@/lib/i18n";
 import { priceLabel, taxFor } from "@/lib/tax";
 import { examplePhone } from "@/lib/phone";
 import { addDaysToKey, dateKeyInZone } from "@/lib/time";
 import { loadAvailabilityInput, staffForService } from "@/server/availability";
-import { hostLabel } from "@/lib/hosts";
 import type { BookingTarget } from "@/server/public";
 import { BookingFlow } from "./booking-flow";
 import { policyForClients } from "@/lib/booking-policy";
@@ -24,12 +23,13 @@ import { durationChoices } from "@/lib/booking-options";
 import { extrasMinutes, extrasOf, pickExtras } from "@/lib/extras";
 import { memberPrice, quarterOf } from "@/lib/members";
 import { takesGiftCards } from "@/server/gift-money";
+import { pageLanguage } from "@/server/page-language";
 import { freeUsed } from "@/server/members";
 import { publicRating } from "@/server/reviews";
 import { waitlistOn } from "@/server/waitlist";
 
 /** The service header and booking flow, shared by the public service page and single-use links. */
-export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, requestedLength, requestedExtras, prefill }: {
+export async function BookingPage({ target, packageToken, requestedStart, requestedStaff, requestedLength, requestedExtras, prefill, asked, own }: {
   target: BookingTarget;
   packageToken?: string;
   requestedStart?: string;
@@ -41,9 +41,13 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
   requestedExtras?: string;
   /** Fill the client's name and email from the link. */
   prefill?: { name?: string; email?: string };
+  /** The language in the link, and the one a package was booked in. */
+  asked?: string;
+  own?: string | null;
 }) {
   const { business, service, link, member } = target;
   await io();
+  const t = await pageLanguage(business, { asked, own });
   const now = new Date();
   // A shared time is a suggestion. Only preselect an exact, still-open UTC slot.
   const today = dateKeyInZone(now, business.timezone);
@@ -76,29 +80,29 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
 
   const selected = initialDays.find(day => day.slots.some(slot => slot.start === requestedStart && slot.seatsLeft > 0));
   const design = resolveDesign(business.bookingDesign, planTier(business));
-  const where = whereLabel(service.locationKind, business.address);
+  const where = whereLabel(service.locationKind, business.address, t);
   const tax = taxFor(business, service);
   const meta: { icon: React.ReactNode; text: React.ReactNode; testid?: string }[] = [
     {
       icon: <Clock size={18} />,
-      text: `${lengths.length > 1 ? `${lengths[0]}–${lengths.at(-1)}` : service.durationMinutes} min`,
+      text: t("{n} min", { n: lengths.length > 1 ? `${lengths[0]}–${lengths.at(-1)}` : service.durationMinutes }),
     },
     {
       icon: <Banknote size={18} />,
       text: packageToken
-        ? "Included in your package"
+        ? t("Included in your package")
         : perk?.perk === "free"
-          ? <span data-testid="member-price">Free for members{service.priceMinor > 0 ? <s className="ml-1.5 font-normal">{formatMoney(service.priceMinor, business.currency)}</s> : null} · {freeLeft} left in {quarterOf(now, business.timezone).label}</span>
+          ? <span data-testid="member-price">{t("Free for members")}{service.priceMinor > 0 ? <s className="ms-1.5 font-normal">{t.money(service.priceMinor, business.currency)}</s> : null} · {t("{n} left in {quarter}", { n: freeLeft, quarter: quarterOf(now, business.timezone).label })}</span>
           : perk?.perk === "discount"
-            ? <span data-testid="member-price">{priceLabel(perk.totalMinor, business.currency, tax)} member price <s className="ml-1 font-normal">{formatMoney(service.priceMinor, business.currency)}</s></span>
-            : priceLabel(service.priceMinor, business.currency, tax),
+            ? <span data-testid="member-price">{t("{price} member price", { price: priceLabel(perk.totalMinor, business.currency, tax, t) })} <s className="ms-1 font-normal">{t.money(service.priceMinor, business.currency)}</s></span>
+            : priceLabel(service.priceMinor, business.currency, tax, t),
     },
     { icon: where.icon, text: where.text },
   ];
-  if (together) meta.push({ icon: <Users size={18} />, text: <>With {hostLabel(people.map((p) => p.name))}</>, testid: "collective-hosts" });
+  if (together) meta.push({ icon: <Users size={18} />, text: t("With {names}", { names: t.list(people.map((p) => p.name)) }), testid: "collective-hosts" });
 
   return (
-    <Brand business={business} tags={!packageToken && !link && !member}>
+    <Brand business={business} t={t} tags={!packageToken && !link && !member}>
       <div className="@container">
         <div className="mx-auto max-w-lg @3xl:grid @3xl:max-w-none @3xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] @3xl:card @3xl:overflow-hidden">
           {design.cover !== "none" ? (
@@ -108,22 +112,22 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               aria-hidden="true"
             />
           ) : null}
-          <aside className="@3xl:border-r @3xl:border-line @3xl:p-7" data-testid="service-info">
+          <aside className="@3xl:border-e @3xl:border-line @3xl:p-7" data-testid="service-info">
             <div className="mb-5 flex items-center justify-between gap-3 @3xl:flex-col-reverse @3xl:items-start">
               <BusinessHeader business={business} compact />
-              {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>My package</Link> : link ? null : (
+              {packageToken ? <Link className="btn-ghost btn-sm" href={`/b/${packageToken}`}>{t("My package")}</Link> : link ? null : (
                 <Link href={member ? `/${business.slug}/m/${member.linkToken}` : `/${business.slug}`} className="btn-ghost btn-sm shrink-0">
-                  <ArrowLeft size={16} /> Services
+                  <ArrowLeft className="rtl:rotate-180" size={16} /> {t("Services")}
                 </Link>
               )}
             </div>
             {link ? (
               <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand">
-                <Link2 size={14} /> Private link{link.label ? ` · ${link.label}` : ""}. Works for one booking.
+                <Link2 size={14} /> {link.label ? t("Private link · {label}. Works for one booking.", { label: link.label }) : t("Private link. Works for one booking.")}
               </p>
             ) : member ? (
               <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-brand" data-testid="member-badge">
-                <BadgeCheck size={14} /> Member · {member.name}
+                <BadgeCheck size={14} /> {t("Member · {name}", { name: member.name })}
               </p>
             ) : null}
             <h1 className="text-2xl font-bold tracking-[-0.02em] text-balance skin-title @3xl:text-[1.65rem] @3xl:leading-tight">{service.name}</h1>
@@ -137,13 +141,13 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               ))}
             </ul>
             {service.kind === "package" && !packageToken && (
-              <p className="mt-4 rounded-xl bg-tint p-4 text-sm">One price for {service.sessionsCount} sessions of {service.durationMinutes} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.</p>
+              <p className="mt-4 rounded-xl bg-tint p-4 text-sm">{t("One price for {count} sessions of {length} minutes each. Choose your first session now. Once payment is confirmed, use your private booking link to schedule the rest.", { count: service.sessionsCount ?? 1, length: service.durationMinutes })}</p>
             )}
             {service.description && !packageToken ? <ShowMore text={service.description} lines={4} className="mt-4" /> : null}
           </aside>
           <section className="mt-6 border-t border-line pt-6 @3xl:mt-0 @3xl:border-t-0 @3xl:p-7">
             {requested && !selected && (
-              <p role="status" className="mb-4 rounded-xl bg-tint p-3 text-sm">That time is no longer available. Please choose another opening.</p>
+              <p role="status" className="mb-4 rounded-xl bg-tint p-3 text-sm">{t("That time is no longer available. Please choose another opening.")}</p>
             )}
             <BookingFlow
               key={selected ? requestedStart : first}
@@ -187,7 +191,7 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
               initialStaffId={initialStaffId}
               prefill={member ? { name: member.name, email: member.email } : prefill}
               initialDays={initialDays}
-              policy={policyForClients(business)}
+              policy={policyForClients(business, t)}
             />
           </section>
         </div>
@@ -198,19 +202,19 @@ export async function BookingPage({ target, packageToken, requestedStart, reques
 }
 
 /** Where the meeting happens, as the client sees it before booking. Private links are never shown here. */
-function whereLabel(kind: string, address: string | null): { icon: React.ReactNode; text: string } {
+function whereLabel(kind: string, address: string | null, t: T): { icon: React.ReactNode; text: string } {
   switch (kind) {
     case "google_meet":
-      return { icon: <Video size={18} />, text: "Google Meet. The link comes with your confirmation." };
+      return { icon: <Video size={18} />, text: t("{app}. The link comes with your confirmation.", { app: "Google Meet" }) };
     case "teams":
-      return { icon: <Video size={18} />, text: "Microsoft Teams. The link comes with your confirmation." };
+      return { icon: <Video size={18} />, text: t("{app}. The link comes with your confirmation.", { app: "Microsoft Teams" }) };
     case "zoom":
-      return { icon: <Video size={18} />, text: "Zoom. The link comes with your confirmation." };
+      return { icon: <Video size={18} />, text: t("{app}. The link comes with your confirmation.", { app: "Zoom" }) };
     case "phone":
-      return { icon: <Phone size={18} />, text: "Phone call" };
+      return { icon: <Phone size={18} />, text: t("Phone call") };
     case "custom":
-      return { icon: <MapPin size={18} />, text: "Details come with your confirmation." };
+      return { icon: <MapPin size={18} />, text: t("Details come with your confirmation.") };
     default:
-      return { icon: <MapPin size={18} />, text: address ? `In person · ${address}` : "In person" };
+      return { icon: <MapPin size={18} />, text: address ? t("In person · {address}", { address }) : t("In person") };
   }
 }

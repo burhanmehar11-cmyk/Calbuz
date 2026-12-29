@@ -1,5 +1,5 @@
 import type { BookedTax, Booking, Business, Service, TaxSettings } from "@/db/schema";
-import { formatMoney } from "./money";
+import { en, type T } from "./i18n";
 
 /**
  * The tax on a business's prices (VAT, GST, sales tax). Its prices have the tax in them, or it's added when someone
@@ -68,11 +68,11 @@ export const taxOnTop = (tax: BookedTax | null): boolean => !!tax && !tax.includ
 export const taxSuffix = (tax: TaxSettings | null) => (tax && !tax.included && tax.lines.length ? ` + ${taxNames(tax)}` : "");
 
 /** A service's price in a list: "£50", "£50 + VAT", "Free". */
-export const priceLabel = (minor: number, currency: string, tax: TaxSettings | null) => (minor > 0 ? `${formatMoney(minor, currency)}${taxSuffix(tax)}` : "Free");
+export const priceLabel = (minor: number, currency: string, tax: TaxSettings | null, t: T = en) => (minor > 0 ? `${t.money(minor, currency)}${taxSuffix(tax)}` : t("Free"));
 
 /** "£8.33 VAT (20%)", for `times` of them; "" when there's no tax. */
-export const taxText = (tax: BookedTax | null, currency: string, times = 1) =>
-  (tax?.lines ?? []).filter((l) => l.minor > 0).map((l) => `${formatMoney(l.minor * times, currency)} ${l.name} (${rateLabel(l.rate)})`).join(" and ");
+export const taxText = (tax: BookedTax | null, currency: string, times = 1, t: T = en) =>
+  (tax?.lines ?? []).filter((l) => l.minor > 0).map((l) => `${t.money(l.minor * times, currency)} ${l.name} (${rateLabel(l.rate)})`).join(t(" and "));
 
 /* ---------- The owner's form ---------- */
 

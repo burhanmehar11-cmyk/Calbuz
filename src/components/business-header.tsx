@@ -1,15 +1,19 @@
 import Image from "next/image";
 import type { Business } from "@/db/schema";
+import type { T } from "@/lib/i18n";
 import { hasPro, planTier } from "@/lib/access";
 import { resolveDesign, skinProps } from "@/lib/booking-design";
+import { languagesOf, pageMessages } from "@/server/page-language";
 import { CleanAddress } from "./booking-tags";
 import { Clarity } from "./clarity";
 import { GoogleTag } from "./google-tag";
+import { LangProvider } from "./lang";
+import { LanguageSwitch, PageLanguage } from "./language-switch";
 import { MetaPixel } from "./meta-pixel";
 
 export function BusinessAvatar({ name, logoId, size = 56 }: { name: string; logoId?: string | null; size?: number }) {
   if (logoId) return (
-    <Image src={`/api/logos/${logoId}`} unoptimized width={size} height={size} alt={`${name} logo`}
+    <Image src={`/api/logos/${logoId}`} unoptimized width={size} height={size} alt={name}
       className="shrink-0 rounded-[22%] border border-line bg-white object-contain p-0.5"
       style={{width:size,height:size}}/>
   );
@@ -43,13 +47,23 @@ export function BusinessHeader({ business, compact = false }: { business: Busine
 /**
  * A page a business's clients open, in its template and colour. `tags` is only for pages anyone may open, never for a
  * client's private link: there the business's own Google tag and Meta Pixel run (Pro), or CalBuz's Clarity (Free).
- * See booking-tags.tsx.
+ * See booking-tags.tsx. `t` is the page's language; without it the page is in English. Visitors can change it when the
+ * business offers more than one, except on a page that is `fixed` to its own, like an invoice.
  */
-export function Brand({ business, children, tags = false }: { business: Business; children: React.ReactNode; tags?: boolean }) {
+export function Brand({ business, children, tags = false, t, fixed = false }: {
+  business: Business;
+  children: React.ReactNode;
+  tags?: boolean;
+  t?: T;
+  fixed?: boolean;
+}) {
   const pro = hasPro(business);
   const design = resolveDesign(business.bookingDesign, planTier(business));
+  const lang = t?.lang ?? "en";
+  const offered = t && !fixed ? languagesOf(business) : [];
   return (
-    <div {...skinProps(design, business.brandColor)} data-skin-page="">
+    <div {...skinProps(design, business.brandColor)} data-skin-page="" lang={lang} dir={t?.dir ?? "ltr"}>
+      <PageLanguage lang={lang} />
       <div className="booking-skin-bg" aria-hidden="true" />
       {tags ? (
         <CleanAddress>
@@ -58,7 +72,8 @@ export function Brand({ business, children, tags = false }: { business: Business
           {pro ? null : <Clarity />}
         </CleanAddress>
       ) : null}
-      {children}
+      {offered.length > 1 ? <LanguageSwitch lang={lang} offered={offered} /> : null}
+      <LangProvider lang={lang} messages={pageMessages(lang)}>{children}</LangProvider>
     </div>
   );
 }

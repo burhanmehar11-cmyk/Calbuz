@@ -1,9 +1,10 @@
 "use client";
 
+import { useT } from "@/components/lang";
 import { useState } from "react";
 import type { BookingQuestion } from "@/db/schema";
 
-const Optional = () => <span className="font-normal text-muted"> (optional)</span>;
+const Optional = () => <span className="font-normal text-muted"> {useT()("(optional)")}</span>;
 
 /** How each kind of one-line answer is typed. The server checks them all again (src/lib/booking-answers.ts). */
 const INPUTS: Partial<Record<BookingQuestion["type"], React.InputHTMLAttributes<HTMLInputElement>>> = {
@@ -16,6 +17,7 @@ const INPUTS: Partial<Record<BookingQuestion["type"], React.InputHTMLAttributes<
 
 /** One of the business's own questions on the booking form. */
 export function QuestionField({ question: q }: { question: BookingQuestion }) {
+  const t = useT();
   const id = `q_${q.id}`;
   if (q.type === "checkbox") {
     return (
@@ -38,7 +40,7 @@ export function QuestionField({ question: q }: { question: BookingQuestion }) {
       {q.type === "select" ? (
         <select className="field" id={id} name={id} required={q.required} defaultValue="">
           <option value="" disabled={q.required}>
-            Choose…
+            {t("Choose…")}
           </option>
           {(q.options ?? []).map((o) => (
             <option key={o} value={o}>{o}</option>

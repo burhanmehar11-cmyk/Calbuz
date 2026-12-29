@@ -182,6 +182,8 @@ export async function createOnlineBooking(args: {
   client: NewBookingClient;
   answers?: Record<string, string>;
   inviteeTimezone?: string | null;
+  /** The language of the page they booked on: their emails come in it too. */
+  language?: string | null;
   /** Books through a single-use link; it is spent with this booking. */
   singleUseLinkId?: string | null;
   packageToken?: string;
@@ -297,6 +299,7 @@ export async function createOnlineBooking(args: {
           answers: args.answers ?? null,
           guestEmails: args.guestEmails?.length ? args.guestEmails : null,
           inviteeTimezone: args.inviteeTimezone ?? null,
+          language: args.language ?? root?.language ?? null,
           whatsappOptIn: !!args.whatsappOptIn && !!args.client.phone,
           memberId: args.member?.id ?? null,
           memberPerk: perk?.perk ?? null,

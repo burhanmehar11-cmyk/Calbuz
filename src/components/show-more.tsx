@@ -1,9 +1,11 @@
 "use client";
 
+import { useT } from "@/components/lang";
 import { useLayoutEffect, useRef, useState } from "react";
 
 /** Long text clamped to a few lines, with a Show more / Show less toggle when it overflows. */
 export function ShowMore({ text, lines = 3, className = "" }: { text: string; lines?: number; className?: string }) {
+  const t = useT();
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -34,7 +36,7 @@ export function ShowMore({ text, lines = 3, className = "" }: { text: string; li
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? "Show less" : "Show more"}
+          {open ? t("Show less") : t("Show more")}
         </button>
       ) : null}
     </div>

@@ -10,6 +10,7 @@ import { dateKeyInZone, isDateKey } from "@/lib/time";
 import { DAY_PART_IDS, wishLabel } from "@/lib/waitlist";
 import { db } from "@/db";
 import { staffForService } from "@/server/availability";
+import { offeredLanguage, pageWords } from "@/server/page-language";
 import { resolveBookingTarget } from "@/server/public";
 import { visitorKey } from "@/server/visitor";
 import { afterJoin, joinWaitlist } from "@/server/waitlist";
@@ -39,6 +40,7 @@ const schema = z.object({
   email: z.email("Please check your email address.").max(200),
   phone: z.string().trim().max(40).optional(),
   anyway: z.literal("1").optional(),
+  language: z.string().max(10).optional(),
 });
 
 /** "Tell me when a time opens", from a service's booking page. */
@@ -61,6 +63,7 @@ export async function askForTime(_: WaitlistState, fd: FormData): Promise<Waitli
   const from = startAt ? dateKeyInZone(startAt, d.timezone) : d.from;
   if (!from) return { error: "Please choose your days." };
 
+  const language = offeredLanguage(business, d.language);
   const result = await joinWaitlist(business, service, {
     fromDate: from,
     toDate: startAt ? from : (d.to ?? from),
@@ -76,8 +79,9 @@ export async function askForTime(_: WaitlistState, fd: FormData): Promise<Waitli
     member: member ?? null,
     anyway: d.anyway === "1",
     visitor: await visitorKey(),
+    language: d.language ? language : null,
   });
   if (!result.ok) return "open" in result ? { open: result.open, asked: [d.from, d.to, d.part].join() } : { error: result.error };
   if (!result.already) after(() => afterJoin(result.entry.id));
-  return { joined: { email: result.entry.email, what: wishLabel(result.entry), already: result.already } };
+  return { joined: { email: result.entry.email, what: wishLabel(result.entry, pageWords(language)), already: result.already } };
 }

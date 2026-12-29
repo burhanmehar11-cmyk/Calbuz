@@ -1,18 +1,20 @@
 "use client";
 
+import { useT } from "@/components/lang";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowUp, Sparkles } from "lucide-react";
+import { msg } from "@/lib/i18n";
 import { MAX_TEXT, type AssistantAnswer } from "@/lib/assistant";
-import { formatDateKey, formatTime } from "@/lib/time";
 import { askAssistant } from "./assistant-action";
 
 type Message = { question: string; answer?: AssistantAnswer };
 
-const STARTERS = ["What do you offer?", "What's free tomorrow?", "Can I change my booking later?"];
+const STARTERS = [msg("What do you offer?"), msg("What's free tomorrow?"), msg("Can I change my booking later?")];
 
 /** The business's AI assistant (Pro): answers questions and shows free times, each a link to the booking form. */
 export function Assistant({ slug, business, timeZone }: { slug: string; business: string; timeZone: string }) {
+  const t = useT();
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<{ error: string; closed?: boolean }>();
@@ -39,7 +41,7 @@ export function Assistant({ slug, business, timeZone }: { slug: string; business
     setMessages([...before, { question: said }]);
     start(async () => {
       const reply = await askAssistant(slug, chat, Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => ({
-        error: "We couldn't reach the assistant. Check your connection and try again.",
+        error: msg("We couldn't reach the assistant. Check your connection and try again."),
       }));
       if ("answer" in reply) return setMessages([...before, { question: said, answer: reply.answer }]);
       // Give the question back, so it can be sent again or changed.
@@ -50,20 +52,20 @@ export function Assistant({ slug, business, timeZone }: { slug: string; business
   };
 
   return (
-    <section className="card mt-6 p-4 sm:p-5" aria-label={`${business}'s AI assistant`} data-testid="assistant">
+    <section className="card mt-6 p-4 sm:p-5" aria-label={t("{business}'s AI assistant", { business })} data-testid="assistant">
       <h2 className="flex items-center gap-2 font-bold">
-        <Sparkles size={18} className="shrink-0 text-brand" aria-hidden /> Ask our AI assistant
+        <Sparkles size={18} className="shrink-0 text-brand" aria-hidden /> {t("Ask our AI assistant")}
       </h2>
-      <p className="mt-0.5 text-sm text-muted">Ask a question, or say when you&rsquo;d like to come.</p>
+      <p className="mt-0.5 text-sm text-muted">{t("Ask a question, or say when you’d like to come.")}</p>
 
       <div ref={log} role="log" aria-live="polite" className={messages.length ? "mt-4 max-h-112 space-y-5 overflow-y-auto overscroll-contain" : ""}>
         {messages.map((m, i) => (
           <div key={i} className="space-y-2.5">
-            <p className="ml-auto w-fit max-w-[85%] rounded-[16px] bg-brand px-3.5 py-2 text-[15px] break-words whitespace-pre-line text-on-brand">{m.question}</p>
+            <p className="ms-auto w-fit max-w-[85%] rounded-[16px] bg-brand px-3.5 py-2 text-[15px] break-words whitespace-pre-line text-on-brand">{m.question}</p>
             {m.answer ? (
               <Answer answer={m.answer} slug={slug} businessZone={timeZone} />
             ) : (
-              <p className="w-fit rounded-[16px] bg-tint px-3.5 py-2 text-[15px] text-muted motion-safe:animate-pulse">Thinking…</p>
+              <p className="w-fit rounded-[16px] bg-tint px-3.5 py-2 text-[15px] text-muted motion-safe:animate-pulse">{t("Thinking…")}</p>
             )}
           </div>
         ))}
@@ -71,14 +73,14 @@ export function Assistant({ slug, business, timeZone }: { slug: string; business
 
       {messages.length === 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {STARTERS.map((s) => (
+          {STARTERS.map((s) => t(s)).map((s) => (
             <button key={s} type="button" className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold hover:border-brand hover:text-brand" onClick={() => ask(s)}>
               {s}
             </button>
           ))}
         </div>
       ) : null}
-      {problem ? <p role="alert" className="mt-3 text-sm font-medium text-alert">{problem.error}</p> : null}
+      {problem ? <p role="alert" className="mt-3 text-sm font-medium text-alert">{t.known(problem.error)}</p> : null}
 
       <form
         className="mt-3 flex items-end gap-2"
@@ -90,8 +92,8 @@ export function Assistant({ slug, business, timeZone }: { slug: string; business
         <textarea
           className="field max-h-32 min-h-11 flex-1 resize-none field-sizing-content"
           rows={1}
-          aria-label="Your question"
-          placeholder="Type your question"
+          aria-label={t("Your question")}
+          placeholder={t("Type your question")}
           value={text}
           maxLength={MAX_TEXT}
           disabled={problem?.closed}
@@ -102,27 +104,28 @@ export function Assistant({ slug, business, timeZone }: { slug: string; business
             ask(text);
           }}
         />
-        <button type="submit" className="btn-primary size-11 shrink-0 p-0!" aria-label="Send" disabled={pending || !text.trim() || problem?.closed}>
+        <button type="submit" className="btn-primary size-11 shrink-0 p-0!" aria-label={t("Send")} disabled={pending || !text.trim() || problem?.closed}>
           <ArrowUp size={18} aria-hidden />
         </button>
       </form>
-      <p className="mt-2 text-xs text-muted">Answers come from AI and can be wrong. Please don&rsquo;t share private details here.</p>
+      <p className="mt-2 text-xs text-muted">{t("Answers come from AI and can be wrong. Please don’t share private details here.")}</p>
     </section>
   );
 }
 
 function Answer({ answer, slug, businessZone }: { answer: AssistantAnswer; slug: string; businessZone: string }) {
+  const t = useT();
   const { times, service } = answer;
-  const hour12 = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 ?? true;
+  const hour12 = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 ?? t.hour12;
   return (
     <div className="space-y-3">
       <p className="w-fit max-w-[92%] rounded-[16px] bg-tint px-3.5 py-2 text-[15px] break-words whitespace-pre-line" dir="auto">{answer.reply}</p>
       {times ? (
         <div className="space-y-3" data-testid="assistant-times">
-          {times.later ? <p className="text-sm font-semibold">Next free times</p> : null}
+          {times.later ? <p className="text-sm font-semibold">{t("Next free times")}</p> : null}
           {times.days.map((d) => (
             <div key={d.date}>
-              <p className="mb-1.5 text-sm font-semibold text-muted">{formatDateKey(d.date)}</p>
+              <p className="mb-1.5 text-sm font-semibold text-muted">{t.dateKey(d.date)}</p>
               <ul className="flex flex-wrap gap-2">
                 {d.starts.map((s) => (
                   <li key={s}>
@@ -131,7 +134,7 @@ function Answer({ answer, slug, businessZone }: { answer: AssistantAnswer; slug:
                       prefetch={false}
                       className="btn-secondary btn-sm"
                     >
-                      {formatTime(new Date(s), times.zone, hour12)}
+                      {t.time(new Date(s), times.zone, hour12)}
                     </Link>
                   </li>
                 ))}
@@ -139,12 +142,12 @@ function Answer({ answer, slug, businessZone }: { answer: AssistantAnswer; slug:
             </div>
           ))}
           <p className="text-sm text-muted">
-            {times.zone === businessZone ? null : <>Shown in your time zone. </>}
-            <Link href={`/${slug}/${times.slug}`} prefetch={false} className="font-semibold text-brand">See all times for {times.name}</Link>
+            {times.zone === businessZone ? null : <>{t("Shown in your time zone.")} </>}
+            <Link href={`/${slug}/${times.slug}`} prefetch={false} className="font-semibold text-brand">{t("See all times for {name}", { name: times.name })}</Link>
           </p>
         </div>
       ) : service ? (
-        <Link href={`/${slug}/${service.slug}`} prefetch={false} className="btn-secondary btn-sm w-fit">Book {service.name}</Link>
+        <Link href={`/${slug}/${service.slug}`} prefetch={false} className="btn-secondary btn-sm w-fit">{t("Book {name}", { name: service.name })}</Link>
       ) : null}
     </div>
   );

@@ -3,6 +3,7 @@
  * online, and until when. Pure, so the booking page, the server actions and
  * the emails all read the same rules.
  */
+import { en, msg, type T } from "./i18n";
 
 export interface PolicyRules {
   clientCanCancel: boolean;
@@ -49,56 +50,58 @@ export function clientChange(kind: ChangeKind, rules: PolicyRules, b: PolicyBook
 }
 
 /** "24 hours", "2 days", "30 minutes", "1 week". */
-export function formatNotice(minutes: number): string {
-  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-  if (minutes % 10080 === 0 && minutes >= 10080) return plural(minutes / 10080, "week");
-  if (minutes % 1440 === 0 && minutes >= 2880) return plural(minutes / 1440, "day");
-  if (minutes % 60 === 0 && minutes >= 60) return plural(minutes / 60, "hour");
-  return plural(minutes, "minute");
+export function formatNotice(minutes: number, t: T = en): string {
+  if (minutes % 10080 === 0 && minutes >= 10080) return t.n(minutes / 10080, "{n} week", "{n} weeks");
+  if (minutes % 1440 === 0 && minutes >= 2880) return t.n(minutes / 1440, "{n} day", "{n} days");
+  if (minutes % 60 === 0 && minutes >= 60) return t.n(minutes / 60, "{n} hour", "{n} hours");
+  return t.n(minutes, "{n} minute", "{n} minutes");
 }
 
 /** The policy in plain sentences, for clients. */
-export function policyLines(rules: PolicyRules): string[] {
+export function policyLines(rules: PolicyRules, t: T = en): string[] {
   const lines: string[] = [];
   if (rules.clientCanReschedule) {
     const limit =
-      rules.maxReschedules == null ? "" : rules.maxReschedules === 1 ? " (once per booking)" : ` (up to ${rules.maxReschedules} times)`;
+      rules.maxReschedules == null ? "" : rules.maxReschedules === 1 ? t(" (once per booking)") : t(" (up to {n} times)", { n: rules.maxReschedules });
     lines.push(
       rules.rescheduleNoticeMinutes > 0
-        ? `Change your time online up to ${formatNotice(rules.rescheduleNoticeMinutes)} before your appointment${limit}.`
-        : `Change your time online any time before your appointment${limit}.`,
+        ? t("Change your time online up to {notice} before your appointment{limit}.", { notice: formatNotice(rules.rescheduleNoticeMinutes, t), limit })
+        : t("Change your time online any time before your appointment{limit}.", { limit }),
     );
   } else {
-    lines.push("To change your time, please contact us.");
+    lines.push(t("To change your time, please contact us."));
   }
   if (rules.clientCanCancel) {
     lines.push(
       rules.cancelNoticeMinutes > 0
-        ? `Cancel online up to ${formatNotice(rules.cancelNoticeMinutes)} before your appointment.`
-        : "Cancel online any time before your appointment.",
+        ? t("Cancel online up to {notice} before your appointment.", { notice: formatNotice(rules.cancelNoticeMinutes, t) })
+        : t("Cancel online any time before your appointment."),
     );
   } else {
-    lines.push("To cancel, please contact us.");
+    lines.push(t("To cancel, please contact us."));
   }
   return lines;
 }
 
-/** Why a change can't be made online, for the client. */
-export function blockedMessage(kind: ChangeKind, check: Extract<ChangeCheck, { ok: false }>, rules: PolicyRules, business: string): string {
-  const what = kind === "cancel" ? "cancel" : "change the time";
+/** Why a change can't be made online, for the client. "both": neither can, for the same reason. */
+export function blockedMessage(kind: ChangeKind | "both", check: Extract<ChangeCheck, { ok: false }>, rules: PolicyRules, business: string, t: T = en): string {
+  const cancel = kind === "cancel";
+  const both = kind === "both";
   switch (check.reason) {
     case "too_late":
-      return `Online changes close ${formatNotice(kind === "cancel" ? rules.cancelNoticeMinutes : rules.rescheduleNoticeMinutes)} before your appointment. To ${what} now, please contact ${business}.`;
+      return cancel
+        ? t("Online changes close {notice} before your appointment. To cancel now, please contact {business}.", { notice: formatNotice(rules.cancelNoticeMinutes, t), business })
+        : t(both ? msg("Online changes close {notice} before your appointment. To change or cancel now, please contact {business}.") : msg("Online changes close {notice} before your appointment. To change the time now, please contact {business}."), { notice: formatNotice(rules.rescheduleNoticeMinutes, t), business });
     case "limit":
-      return `This booking has been moved as many times as ${business} allows online. Please contact them to change it again.`;
+      return t("This booking has been moved as many times as {business} allows online. Please contact them to change it again.", { business });
     case "queue":
-      return `Queue tickets are for one day. To change the day, please contact ${business}.`;
+      return t("Queue tickets are for one day. To change the day, please contact {business}.", { business });
     case "off":
-      return `To ${what}, please contact ${business}.`;
+      return cancel ? t("To cancel, please contact {business}.", { business }) : both ? t("To change or cancel, please contact {business}.", { business }) : t("To change the time, please contact {business}.", { business });
     case "over":
-      return "This appointment has already taken place.";
+      return t("This appointment has already taken place.");
     case "cancelled":
-      return "This booking is cancelled.";
+      return t("This booking is cancelled.");
   }
 }
 
@@ -125,9 +128,9 @@ export function policyOf(b: PolicyRules): PolicyRules {
 }
 
 /** What the booking pages show about the policy; null when it's the open default with no words of the business's own. */
-export function policyForClients(b: PolicyRules & { policyText: string | null }): { lines: string[]; text: string | null } | null {
+export function policyForClients(b: PolicyRules & { policyText: string | null }, t: T = en): { lines: string[]; text: string | null } | null {
   const text = b.policyText?.trim() || null;
   const rules = policyOf(b);
   if (isOpenPolicy(rules) && !text) return null;
-  return { lines: isOpenPolicy(rules) ? [] : policyLines(rules), text };
+  return { lines: isOpenPolicy(rules) ? [] : policyLines(rules, t), text };
 }

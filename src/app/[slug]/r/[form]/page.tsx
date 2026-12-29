@@ -6,6 +6,7 @@ import { BookingThemeFooter } from "@/components/booking-footer";
 import { PoweredBy } from "@/components/powered-by";
 import { hasPro } from "@/lib/access";
 import { clientMetadata, missingPage } from "@/server/client-metadata";
+import { pageLanguage } from "@/server/page-language";
 import { getBusinessBySlug } from "@/server/public";
 import { publicRoutingForm } from "@/server/routing";
 import { RoutingFormView } from "./routing-form";
@@ -30,8 +31,9 @@ async function RoutingPage({ params }: { params: Params }) {
   const found = await load(params);
   if (!found) notFound();
   const { business, form } = found;
+  const t = await pageLanguage(business);
   return (
-    <Brand business={business} tags>
+    <Brand business={business} t={t} tags>
       <BusinessHeader business={business} compact />
       <h1 className="mt-6 text-2xl font-bold tracking-[-0.01em] skin-title">{form.title}</h1>
       {form.intro ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted">{form.intro}</p> : null}

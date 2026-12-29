@@ -429,6 +429,8 @@ export const businesses = pgTable("businesses", {
   invoicing: jsonb("invoicing").$type<InvoiceSettings>(),
   /** Team: how commission is counted; null = never changed. */
   commission: jsonb("commission").$type<CommissionSettings>(),
+  /** The languages of its clients' pages and emails, the main one first; null = English. More than one needs Pro. */
+  pageLanguages: jsonb("page_languages").$type<string[]>(),
   /** Pro: a thank-you email after the visit; null = off. */
   followUpEmail: jsonb("follow_up_email").$type<FollowUpEmail | null>(),
   /** Pro: an AI assistant on the booking page that answers questions and finds a time. */
@@ -741,6 +743,8 @@ export const bookings = pgTable(
     businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
+    /** The language of the page the client used, for their emails; null = the business's main one. */
+    language: text("language"),
     serviceId: uuid("service_id")
       .notNull()
       .references(() => services.id, { onDelete: "restrict" }),
@@ -1164,6 +1168,8 @@ export const waitlistEntries = pgTable(
     businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
+    /** The language of the page the client used, for their emails; null = the business's main one. */
+    language: text("language"),
     serviceId: uuid("service_id")
       .notNull()
       .references(() => services.id, { onDelete: "cascade" }),
@@ -1241,6 +1247,8 @@ export const giftCards = pgTable(
     businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
+    /** The language of the page the client used, for their emails; null = the business's main one. */
+    language: text("language"),
     /** For people to name it by: GIFT-1001. Unique per business. */
     number: integer("number").notNull(),
     /** What pays: "ABCD-EFGH-JKMN". Whoever has it can use the card. */

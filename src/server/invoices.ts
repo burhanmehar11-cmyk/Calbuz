@@ -1,4 +1,5 @@
 import "server-only";
+import type { ShellRow } from "@/lib/email-shell";
 import { after } from "next/server";
 import { and, asc, count, desc, eq, gt, gte, ilike, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -10,13 +11,13 @@ import {
 import { effectiveBusiness } from "@/lib/access";
 import { bookingTotal } from "@/lib/booking-price";
 import { cleanBillTo, clientMayInvoice, clientMayRedo, FIRST_NUMBER, invoiceable, invoiceLines, invoiceState, labelAfter, paidOf, periodDays, usedAhead, type InvoiceForm } from "@/lib/invoices";
-import { formatMoney } from "@/lib/money";
 import { randomToken } from "@/lib/password";
 import { bookingTax, taxText } from "@/lib/tax";
-import { addDaysToKey, dateKeyInZone, formatDay } from "@/lib/time";
+import { addDaysToKey, dateKeyInZone } from "@/lib/time";
 import { recordEventSafe } from "./activity";
 import { getBookingById, getBookingByToken } from "./bookings";
 import { clientLayout, sendMail } from "./email";
+import { emailWords } from "./email-language";
 import { canInviteGuests } from "./guest-access";
 import { clientUrl } from "./messages";
 
@@ -118,7 +119,7 @@ async function addInvoice(
     .values({
       businessId: business.id, bookingId: booking.id, label, token: randomToken(24), currency: business.currency,
       seller: { name, details, taxNumber, taxTitle }, buyer, note, tax, issuedOn, visitOn,
-      lines: invoiceLines(booking, service, total, tax, visitOn, business.timezone),
+      lines: invoiceLines(booking, service, total, tax, visitOn, business.timezone, emailWords(business, booking.language)),
       taxMinor: tax?.lines.reduce((sum, l) => sum + l.minor, 0) ?? 0,
       totalMinor: total,
       dueOn: paid || days === null ? null : addDaysToKey(issuedOn, days),
@@ -313,29 +314,33 @@ async function sendInvoice(business: Business, invoice: Invoice, to: string) {
     invoice.bookingId ? db.query.bookings.findFirst({ where: eq(bookings.id, invoice.bookingId) }) : undefined,
     db.query.users.findFirst({ where: eq(users.id, business.ownerId), columns: { email: true } }),
   ]);
-  const money = (minor: number) => formatMoney(minor, invoice.currency);
+  const t = emailWords(business, booking?.language);
+  const money = (minor: number) => t.money(minor, invoice.currency);
   const paid = paidOf(invoice, booking ?? null);
   const left = invoice.totalMinor - paid;
-  const tax = taxText(invoice.tax, invoice.currency);
-  const rows: [string, string][] = [
-    ["Invoice", invoice.label],
-    ["For", invoice.lines[0].text],
-    ["Visit", formatDay(invoice.visitOn)],
-    ["Total", `${money(invoice.totalMinor)}${tax ? `, including ${tax}` : ""}`],
+  const tax = taxText(invoice.tax, invoice.currency, 1, t);
+  const total = money(invoice.totalMinor);
+  const rows: ShellRow[] = [
+    [t("Invoice"), invoice.label],
+    [t("For"), invoice.lines[0].text],
+    [t("Visit"), t.day(invoice.visitOn)],
+    [t("Total"), tax ? t("{amount}, including {tax}", { amount: total, tax }) : total],
   ];
-  if (paid && left) rows.push(["Paid", money(paid)]);
-  if (left) rows.push(["To pay", money(left)]);
-  if (left && invoice.dueOn) rows.push(["Please pay by", formatDay(invoice.dueOn)]);
+  if (paid && left) rows.push([t("Paid"), money(paid)]);
+  if (left) rows.push([t("To pay"), money(left)]);
+  if (left && invoice.dueOn) rows.push([t("Please pay by"), t.day(invoice.dueOn)]);
+  const name = { name: business.name };
   // No free text from the business or the client in here, only on the page.
   const { html, text } = clientLayout(business, {
-    badge: left ? { label: "Invoice", tone: "info" } : { label: "Paid", tone: "good" },
-    heading: left ? `Your invoice from ${business.name}` : "Thank you! Here’s your invoice",
+    t,
+    badge: left ? { label: t("Invoice"), tone: "info" } : { label: t("Paid"), tone: "good" },
+    heading: left ? t("Your invoice from {name}", name) : t("Thank you! Here’s your invoice"),
     rows,
-    button: { label: left ? `See the invoice and how to pay` : "See the invoice", url: invoiceUrl(business, invoice) },
-    note: "You can print it there, or save it as a PDF.",
-    footer: `You’re getting this because ${business.name} made this invoice for you.`,
+    button: { label: left ? t("See the invoice and how to pay") : t("See the invoice"), url: invoiceUrl(business, invoice) },
+    note: t("You can print it there, or save it as a PDF."),
+    footer: t("You’re getting this because {name} made this invoice for you.", name),
   });
-  await sendMail({ businessId: business.id, toClient: true, to, replyTo: owner?.email, subject: `Invoice ${invoice.label} from ${business.name}`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to, replyTo: owner?.email, subject: t("Invoice {number} from {name}", { number: invoice.label, ...name }), html, text });
 }
 
 /* ---------- Reading ---------- */

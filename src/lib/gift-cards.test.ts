@@ -36,7 +36,7 @@ describe("what a card is", () => {
     expect(monthsLater("2026-08-31", 6)).toBe("2027-02-28");
     expect(monthsLater("2026-10-15", 24)).toBe("2028-10-15");
     expect(monthsLater("2027-08-31", 6)).toBe("2028-02-29");
-    expect([6, 12, 24].map(monthsLabel)).toEqual(["6 months", "1 year", "2 years"]);
+    expect([6, 12, 24].map((m) => monthsLabel(m))).toEqual(["6 months", "1 year", "2 years"]);
   });
 });
 

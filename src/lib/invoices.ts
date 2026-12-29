@@ -1,7 +1,8 @@
 import type { BillTo, BookedTax, Booking, Invoice, InvoiceLine, InvoiceSettings, Service } from "@/db/schema";
 import { extrasPrice } from "./extras";
+import { en, msg, type T } from "./i18n";
 import { cleanWords } from "./reviews";
-import { formatDay, formatTime, lengthLabel, parseDateKey } from "./time";
+import { parseDateKey } from "./time";
 
 /**
  * Invoices for bookings (Pro). What's on one is saved when it's made and doesn't change: to correct it, the business
@@ -77,15 +78,16 @@ export function invoiceLines(
   /** The day of the visit where the business is. */
   day: string,
   timezone: string,
+  t: T = en,
 ): InvoiceLine[] {
   const extras = b.extras ?? [];
   const onTop = tax && !tax.included ? tax.lines.reduce((sum, l) => sum + l.minor, 0) : 0;
   const minutes = Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60_000);
   const what = b.packageSize
-    ? `${b.packageSize} sessions of ${lengthLabel(service.durationMinutes)}`
-    : [`${formatDay(day)}, ${formatTime(b.startAt, timezone)}`, minutes > 0 ? lengthLabel(minutes) : null].filter(Boolean).join(" · ");
+    ? t("{n} sessions of {length}", { n: b.packageSize, length: t.duration(service.durationMinutes) })
+    : [`${t.day(day)}, ${t.time(b.startAt, timezone)}`, minutes > 0 ? t.duration(minutes) : null].filter(Boolean).join(" · ");
   return [
-    { text: service.name, note: b.discountedTotal === null ? what : `${what} · price after discount`, quantity: 1, amountMinor: Math.max(0, total - onTop - extrasPrice(extras)) },
+    { text: service.name, note: b.discountedTotal === null ? what : `${what} · ${t("price after discount")}`, quantity: 1, amountMinor: Math.max(0, total - onTop - extrasPrice(extras)) },
     ...extras.map((x) => ({ text: x.name, note: null, quantity: x.quantity, amountMinor: x.priceMinor * x.quantity })),
   ];
 }
@@ -108,7 +110,7 @@ export function invoiceState(i: Pick<Invoice, "totalMinor" | "dueOn" | "voidedAt
   return paid > 0 ? "part" : "open";
 }
 
-export const invoiceTitle = (i: Pick<Invoice, "seller" | "taxMinor">) => (i.seller.taxTitle && i.taxMinor > 0 ? "Tax invoice" : "Invoice");
+export const invoiceTitle = (i: Pick<Invoice, "seller" | "taxMinor">) => (i.seller.taxTitle && i.taxMinor > 0 ? msg("Tax invoice") : msg("Invoice"));
 
 /* ---------- Periods, for the list and the export ---------- */
 

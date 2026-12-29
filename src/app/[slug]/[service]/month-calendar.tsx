@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/components/lang";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { msg } from "@/lib/i18n";
 import { addDaysToKey } from "@/lib/time";
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** "2026-12-24" → "2026-12". */
 export const monthOf = (key: string) => key.slice(0, 7);
@@ -17,12 +17,6 @@ export function shiftMonth(month: string, by: number): string {
 
 /** The last date key of a "YYYY-MM" month. */
 export const monthEnd = (month: string) => addDaysToKey(`${shiftMonth(month, 1)}-01`, -1);
-
-export const monthTitle = (month: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
-
-const longDate = (key: string) =>
-  new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`));
 
 /** A month grid: open days are tinted, the chosen day is filled, today has a dot. Weeks start on Monday. */
 export function MonthCalendar({
@@ -50,6 +44,7 @@ export function MonthCalendar({
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
 }) {
+  const t = useT();
   const [y, m] = month.split("-").map(Number);
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -63,32 +58,32 @@ export function MonthCalendar({
           className="grid size-10 place-items-center rounded-full text-brand transition-colors hover:bg-tint disabled:text-muted/40 disabled:hover:bg-transparent"
           disabled={!canPrev}
           onClick={() => onMonth(shiftMonth(month, -1))}
-          aria-label="Previous month"
+          aria-label={t("Previous month")}
         >
-          <ChevronLeft size={20} aria-hidden />
+          <ChevronLeft className="rtl:rotate-180" size={20} aria-hidden />
         </button>
         <p className="text-[15px] font-semibold" aria-live="polite">
-          {monthTitle(month)}
-          {loading ? <span className="ml-2 inline-block size-2 animate-pulse rounded-full bg-brand align-middle" aria-hidden /> : null}
+          {t.monthKey(month)}
+          {loading ? <span className="ms-2 inline-block size-2 animate-pulse rounded-full bg-brand align-middle" aria-hidden /> : null}
         </p>
         <button
           type="button"
           className="grid size-10 place-items-center rounded-full bg-tint text-brand transition-colors hover:bg-brand/15 disabled:bg-transparent disabled:text-muted/40"
           disabled={!canNext}
           onClick={() => onMonth(shiftMonth(month, 1))}
-          aria-label="Next month"
+          aria-label={t("Next month")}
         >
-          <ChevronRight size={20} aria-hidden />
+          <ChevronRight className="rtl:rotate-180" size={20} aria-hidden />
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-[11px] font-semibold tracking-wide text-muted uppercase" aria-hidden>
-        {WEEKDAYS.map((d) => (
+        {t.weekdays.map((d) => (
           <span key={d} className="pb-2">
             {d}
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-y-1.5" role="listbox" aria-label="Dates">
+      <div className="grid grid-cols-7 gap-y-1.5" role="listbox" aria-label={t("Dates")}>
         {Array.from({ length: lead }, (_, i) => (
           <span key={`lead${i}`} role="presentation" />
         ))}
@@ -102,7 +97,7 @@ export function MonthCalendar({
                 type="button"
                 role="option"
                 aria-selected={active}
-                aria-label={`${longDate(key)}${isOpen ? "" : isFull ? ", full" : ", no times"}`}
+                aria-label={isOpen ? t.weekday(key) : t(isFull ? msg("{date}, full") : msg("{date}, no times"), { date: t.weekday(key) })}
                 disabled={!isOpen && !isFull}
                 onClick={() => onSelect(key)}
                 className={`relative grid aspect-square w-full max-w-11 place-items-center rounded-full text-[15px] tabular-nums transition-colors ${

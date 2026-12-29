@@ -2,7 +2,6 @@ import { returnedByCancelling, returnedSince } from "./gift-money";
 import { canInviteGuests } from "./guest-access";
 import { hasPro, hasTeam } from "@/lib/access";
 import { meetingLabel } from "@/lib/meetings";
-import { hostLabel } from "@/lib/hosts";
 import "server-only";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
@@ -21,7 +20,8 @@ import {
   type EmailVars,
 } from "@/lib/email-reminders";
 import { buildIcs } from "@/lib/ics";
-import { emailShell, type ShellInput } from "@/lib/email-shell";
+import { emailShell, type ShellInput, type ShellRow } from "@/lib/email-shell";
+import { en, msg, type T } from "@/lib/i18n";
 import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
@@ -29,9 +29,10 @@ import { formatMoney } from "@/lib/money";
 import { taxOnTop, taxText } from "@/lib/tax";
 import { ASK_AGAIN_DAYS, canReview, REVIEWED_DAYS, reviewSettings, starText } from "@/lib/reviews";
 import { siteUrl } from "@/lib/seo";
-import { formatDate, formatTime, lengthLabel } from "@/lib/time";
+import { formatDate, formatTime } from "@/lib/time";
 import { headerName, whiteLabel, whiteLabelEmail } from "@/lib/white-label";
 import { recordEventSafe } from "./activity";
+import { emailWords } from "./email-language";
 import { businessFrom } from "./sender";
 import { getBookingById, recordBookingEvent, type BookingWithRelations } from "./bookings";
 import { appUrl, bookingPageUrl, clientUrl, manageUrl } from "./messages";
@@ -124,13 +125,18 @@ export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean }
   const { booking, business, service, staff } = data;
   // A guest's copy leaves out the booker's private manage link.
   const manage = opts.guest ? null : manageUrl(business, booking);
+  const t = emailWords(business, booking.language);
   return buildIcs({
     uid: icsUid(booking),
     unbranded: whiteLabel(business),
     start: booking.startAt,
     end: booking.endAt,
     title: `${service.name}, ${business.name}`,
-    description: [staff ? `With ${hostLabel(data.hosts.map((h) => h.name))}` : null, `Booking #${booking.code}`, manage ? `Change or cancel: ${manage}` : `Booked by ${data.client.name}`]
+    description: [
+      staff ? t("With {names}", { names: t.list(data.hosts.map((h) => h.name)) }) : null,
+      t("Booking #{code}", { code: booking.code }),
+      manage ? `${t("Change or cancel")}: ${manage}` : t("Booked by {name}", { name: data.client.name }),
+    ]
       .filter(Boolean)
       .join("\n"),
     location: booking.meetingUrl ?? business.address ?? service.locationDetail ?? undefined,
@@ -140,7 +146,7 @@ export function bookingIcs(data: BookingWithRelations, opts: { guest?: boolean }
   });
 }
 
-type LayoutOptions = { badge?: ShellInput["badge"]; noteLink?: ShellInput["noteLink"]; business?: BookingWithRelations["business"] | null };
+type LayoutOptions = { t?: T; badge?: ShellInput["badge"]; noteLink?: ShellInput["noteLink"]; business?: BookingWithRelations["business"] | null };
 
 /** Whose email it is: on Pro the business's own look and nothing of CalBuz's. */
 function dressedFor(b: BookingWithRelations["business"]): Pick<ShellInput, "origin" | "brand" | "business"> {
@@ -151,11 +157,11 @@ function dressedFor(b: BookingWithRelations["business"]): Pick<ShellInput, "orig
     business: { name: b.name, logoUrl },
   };
 }
-const sentFor = (b: { name: string }) => `Sent for ${b.name} by CalBuz, the online booking page.`;
+const sentFor = (b: { name: string }, t: T = en) => t("Sent for {name} by CalBuz, the online booking page.", { name: b.name });
 
 /** An email to a business's client that isn't about a booking they have. `footer` says why they get it. */
 export function clientLayout(b: BookingWithRelations["business"], i: Omit<ShellInput, "origin" | "brand" | "business" | "unsubscribeUrl">) {
-  return emailShell({ ...i, ...dressedFor(b), footer: whiteLabelEmail(b) ? i.footer : `${i.footer} ${sentFor(b)}` });
+  return emailShell({ ...i, ...dressedFor(b), footer: whiteLabelEmail(b) ? i.footer : `${i.footer} ${sentFor(b, i.t)}` });
 }
 
 const TO_OWNER = "Sent by CalBuz to the owner of this booking page.";
@@ -167,14 +173,16 @@ export const ownerLayout = (i: Omit<ShellInput, "origin" | "brand" | "business" 
 /** One email: heading, a few rows, one button. With `business` it goes to that business's client, in its own look on Pro. */
 function layout(
   heading: string,
-  rows: [string, string][],
+  rows: ShellRow[],
   button: { label: string; url: string },
   footer: string,
   intro?: string | null,
   opts: LayoutOptions = {},
 ) {
   const b = opts.business;
+  const t = opts.t ?? en;
   return emailShell({
+    t,
     ...(b ? dressedFor(b) : { origin: appUrl() }),
     preheader: rows.find(([k]) => k === "When")?.[1] ?? undefined,
     badge: opts.badge,
@@ -187,8 +195,8 @@ function layout(
     footer: !b
       ? TO_OWNER
       : whiteLabelEmail(b)
-        ? `You're getting this because of a booking with ${b.name}.`
-        : sentFor(b),
+        ? t("You're getting this because of a booking with {name}.", { name: b.name })
+        : sentFor(b, t),
   });
 }
 
@@ -212,28 +220,42 @@ export async function sendGuestEmails(
   const guests = data.booking.guestEmails ?? [];
   if (!guests.length || !(await canInviteGuests(db, data.business.id))) return 0;
   const { booking, business, service, client } = data;
+  const t = emailWords(business, booking.language);
   const tz = booking.inviteeTimezone ?? business.timezone;
-  const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Where"].includes(k) || k.startsWith("Join on"));
-  rows.push(["Booked by", client.name]);
-  const what = `${service.name} with ${business.name}`;
+  const rows = whenRows(data, tz, null, t).filter(([k]) => ["Service", "When", "With", "Where"].includes(k) || k.startsWith("Join on"));
+  rows.push(["Booked by", client.name, t("Booked by")]);
+  const what = { service: service.name, business: business.name, client: client.name };
   const heading =
-    kind === "cancelled" ? `Cancelled: ${what}` : kind === "moved" ? `New time: ${what}` : kind === "reminder" ? `Reminder: ${what}` : `${client.name} invited you to ${what}`;
+    kind === "cancelled"
+      ? t("Cancelled: {service} with {business}", what)
+      : kind === "moved"
+        ? t("New time: {service} with {business}", what)
+        : kind === "reminder"
+          ? t("Reminder: {service} with {business}", what)
+          : t("{client} invited you to {service} with {business}", what);
+  const at = { service: service.name, date: t.date(booking.startAt, tz), time: t.time(booking.startAt, tz) };
   const subject =
     kind === "cancelled"
-      ? `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`
+      ? t("Cancelled: {service} on {date}", at)
       : kind === "moved"
-        ? `Moved: ${service.name} on ${formatDate(booking.startAt, tz)}`
+        ? t("Moved: {service} on {date}", at)
         : kind === "reminder"
-          ? `Reminder: ${service.name}, ${formatDate(booking.startAt, tz)} ${formatTime(booking.startAt, tz)}`
-          : `Invitation: ${service.name} on ${formatDate(booking.startAt, tz)}`;
-  const button = booking.meetingUrl && kind !== "cancelled" ? { label: "Join link", url: booking.meetingUrl } : { label: `Visit ${business.name}`, url: bookingPageUrl(business) };
+          ? t("Reminder: {service}, {date} {time}", at)
+          : t("Invitation: {service} on {date}", at);
+  const button = booking.meetingUrl && kind !== "cancelled" ? { label: t("Join link"), url: booking.meetingUrl } : { label: t("Visit {name}", { name: business.name }), url: bookingPageUrl(business) };
   const footer =
     kind === "cancelled"
-      ? `${client.name}'s booking was cancelled, so this time is off your calendar.`
-      : `${client.name} added you as a guest. To change the time, ask them.${kind === "reminder" ? "" : " The calendar file is attached."}`;
+      ? t("{name}'s booking was cancelled, so this time is off your calendar.", { name: client.name })
+      : [t("{name} added you as a guest. To change the time, ask them.", { name: client.name }), kind === "reminder" ? "" : t("The calendar file is attached.")].filter(Boolean).join(" ");
   const badge =
-    kind === "cancelled" ? { label: "Cancelled", tone: "bad" as const } : kind === "moved" ? { label: "Time changed", tone: "info" as const } : kind === "reminder" ? { label: "Reminder", tone: "info" as const } : { label: "You're invited", tone: "good" as const };
-  const { html, text } = layout(heading, rows, button, footer, null, { badge, business });
+    kind === "cancelled"
+      ? { label: t("Cancelled"), tone: "bad" as const }
+      : kind === "moved"
+        ? { label: t("Time changed"), tone: "info" as const }
+        : kind === "reminder"
+          ? { label: t("Reminder"), tone: "info" as const }
+          : { label: t("You're invited"), tone: "good" as const };
+  const { html, text } = layout(heading, rows, button, footer, null, { t, badge, business });
   let sent = 0;
   for (const to of guests) {
     try {
@@ -255,11 +277,11 @@ export async function sendGuestEmails(
 }
 
 /** The business's policy in a sentence or two, for client emails; null when there's nothing to say. */
-function policyNote(business: BookingWithRelations["business"]): string | null {
+function policyNote(business: BookingWithRelations["business"], t: T): string | null {
   const rules = policyOf(business);
   const own = business.policyText?.trim();
   if (isOpenPolicy(rules)) return own ? own : null;
-  return [policyLines(rules).join(" "), own].filter(Boolean).join(" ");
+  return [policyLines(rules, t).join(" "), own].filter(Boolean).join(" ");
 }
 
 /**
@@ -287,17 +309,18 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
       await sendMail({ businessId: business.id, to: owner.email, replyTo: client.email ?? undefined, subject: ownerSubject(data, "Cancelled"), html, text });
     }
     if (client.email) {
+      const t = emailWords(business, booking.language);
       const tz = booking.inviteeTimezone ?? business.timezone;
-      const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
+      const rows = whenRows(data, tz, null, t).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
       const { html, text } = layout(
-        `Your booking with ${business.name} is cancelled`,
-        [...rows, ...backRows(back, business)],
-        { label: "Book another time", url: bookingPageUrl(business) },
-        [back ? backNote(back, business) : null, business.policyText?.trim()].filter(Boolean).join(" ") || "Thanks for letting us know.",
+        t("Your booking with {name} is cancelled", { name: business.name }),
+        [...rows, ...backRows(back, business, t)],
+        { label: t("Book another time"), url: bookingPageUrl(business) },
+        [back ? backNote(back, business, t) : null, business.policyText?.trim()].filter(Boolean).join(" ") || t("Thanks for letting us know."),
         null,
-        { badge: { label: "Cancelled", tone: "bad" }, business }
+        { t, badge: { label: t("Cancelled"), tone: "bad" }, business }
       );
-      await sendMail({ businessId: business.id, toClient: true, to: client.email, replyTo: owner?.email, subject: `Cancelled: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
+      await sendMail({ businessId: business.id, toClient: true, to: client.email, replyTo: owner?.email, subject: t("Cancelled: {service} on {date}", { service: service.name, date: t.date(booking.startAt, tz) }), html, text });
     }
     await recordBookingEvent(booking, "messaging.cancellation_email", { type: "worker", id: "mailer" }, { transport: mailTransportName(), to_client: !!client.email, to_owner: !!owner });
   } catch (err) {
@@ -307,10 +330,10 @@ export async function sendClientCancelledEmails(bookingId: string): Promise<void
 }
 
 type GiftBack = NonNullable<Awaited<ReturnType<typeof returnedByCancelling>>>;
-const backRows = (back: GiftBack | null, b: BookingWithRelations["business"]): [string, string][] =>
-  back ? [["Back on the gift card", formatMoney(back.amountMinor, b.currency)]] : [];
-const backNote = (back: GiftBack, b: BookingWithRelations["business"]) =>
-  back.usable ? "You can use the gift card again for another time." : `That gift card can’t be used any more, so please ask ${b.name} about the money.`;
+const backRows = (back: GiftBack | null, b: BookingWithRelations["business"], t: T = en): ShellRow[] =>
+  back ? [["Back on the gift card", t.money(back.amountMinor, b.currency), t("Back on the gift card")]] : [];
+const backNote = (back: GiftBack, b: BookingWithRelations["business"], t: T) =>
+  back.usable ? t("You can use the gift card again for another time.") : t("That gift card can’t be used any more, so please ask {name} about the money.", { name: b.name });
 
 /**
  * The business cancelled a booking, or didn't take a request, and a gift card got its money back. Whoever paid with it
@@ -325,18 +348,19 @@ export async function sendGiftReturnedEmail(bookingId: string, since?: Date): Pr
   const back = from && (await returnedSince(booking.id, from, business.timezone));
   if (!back) return;
   const tz = booking.inviteeTimezone ?? business.timezone;
+  const t = emailWords(business, booking.language);
   const cancelled = booking.status === "cancelled";
-  const rows = whenRows(data, tz).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
+  const rows = whenRows(data, tz, null, t).filter(([k]) => ["Service", "When", "With", "Booking"].includes(k));
   const { html, text } = layout(
-    cancelled ? `Your booking with ${business.name} is cancelled` : `${business.name} didn’t answer your request`,
-    [...rows, ...backRows(back, business)],
-    { label: "Book another time", url: bookingPageUrl(business) },
-    backNote(back, business),
+    cancelled ? t("Your booking with {name} is cancelled", { name: business.name }) : t("{name} didn’t answer your request", { name: business.name }),
+    [...rows, ...backRows(back, business, t)],
+    { label: t("Book another time"), url: bookingPageUrl(business) },
+    backNote(back, business, t),
     null,
-    { badge: { label: cancelled ? "Cancelled" : "Not booked", tone: "bad" }, business },
+    { t, badge: { label: cancelled ? t("Cancelled") : t("Not booked"), tone: "bad" }, business },
   );
   const owner = await db.query.users.findFirst({ where: eq(users.id, business.ownerId) });
-  await sendMail({ businessId: business.id, toClient: true, to, replyTo: owner?.email, subject: `${cancelled ? "Cancelled" : "Not booked"}: ${service.name} on ${formatDate(booking.startAt, tz)}`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to, replyTo: owner?.email, subject: t(cancelled ? msg("Cancelled: {service} on {date}") : msg("Not booked: {service} on {date}"), { service: service.name, date: t.date(booking.startAt, tz) }), html, text });
 }
 
 /** How the client can pay what they owe: checkout in CalBuz, the business's own methods, or neither. */
@@ -347,51 +371,52 @@ async function payWay(data: BookingWithRelations): Promise<"online" | "direct" |
   return null;
 }
 
-function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direct" | null = null): [string, string][] {
+/** The labels stay English in the first place, to pick rows by; `t` puts the shown ones beside them. */
+function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direct" | null = null, t: T = en): ShellRow[] {
   const { booking, business, service, staff } = data;
-  const rows: [string, string][] = [
-    ["Service", service.name],
-    ["When", `${formatDate(booking.startAt, tz)}, ${formatTime(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`],
-  ];
-  if (booking.extras?.length) rows.push(["Extras", extrasText(booking.extras)]);
+  const rows: ShellRow[] = [];
+  const add = (label: string, value: string) => rows.push([label, value, t(label)]);
+  const money = (minor: number) => t.money(minor, business.currency);
+  add(msg("Service"), service.name);
+  add(msg("When"), `${t.date(booking.startAt, tz)}, ${t.time(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`);
+  if (booking.extras?.length) add(msg("Extras"), extrasText(booking.extras));
   const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60000);
-  if (minutes !== service.durationMinutes && minutes > 0) rows.push(["Length", lengthLabel(minutes)]);
-  if (booking.guestEmails?.length) rows.push(["Guests", booking.guestEmails.join(", ")]);
-  if (booking.packageSize) rows.push(["Package", `${booking.packageSize} sessions · one total payment`]);
-  if (booking.packageRootId) rows.push(["Package", "Included in your paid package"]);
-  if (staff) rows.push(["With", hostLabel(data.hosts.map((h) => h.name))]);
-  if (booking.meetingUrl) rows.push([`Join on ${meetingLabel(booking.meetingProvider)}`, booking.meetingUrl]);
-  else if (business.address) rows.push(["Where", business.address]);
+  if (minutes !== service.durationMinutes && minutes > 0) add(msg("Length"), t.duration(minutes));
+  if (booking.guestEmails?.length) add(msg("Guests"), booking.guestEmails.join(", "));
+  if (booking.packageSize) add(msg("Package"), t.n(booking.packageSize, "{n} session · one total payment", "{n} sessions · one total payment"));
+  if (booking.packageRootId) add(msg("Package"), t("Included in your paid package"));
+  if (staff) add(msg("With"), t.list(data.hosts.map((h) => h.name)));
+  if (booking.meetingUrl) {
+    const app = meetingLabel(booking.meetingProvider);
+    rows.push([`Join on ${app}`, booking.meetingUrl, t("Join on {name}", { name: app })]);
+  } else if (business.address) add(msg("Where"), business.address);
   const outstanding = booking.amountDueMinor - booking.amountPaidMinor;
   const deposit = isDeposit(booking, service);
-  const label = deposit ? "Deposit due" : "To pay";
+  const label = deposit ? msg("Deposit due") : msg("To pay");
   const total = bookingTotal(booking, service);
   if (booking.giftMinor || taxOnTop(booking.tax) || (booking.extras?.length && deposit && booking.paymentStatus !== "none")) {
-    const tax = taxText(booking.tax, business.currency);
-    rows.push(["Total", `${formatMoney(total, business.currency)}${tax ? `, including ${tax}` : ""}`]);
+    const tax = taxText(booking.tax, business.currency, 1, t);
+    add(msg("Total"), tax ? t("{amount}, including {tax}", { amount: money(total), tax }) : money(total));
   }
   if (booking.giftMinor) {
-    rows.push(["Paid by gift card", formatMoney(booking.giftMinor, business.currency)]);
+    add(msg("Paid by gift card"), money(booking.giftMinor));
     // Nothing else says so: on Free there's no payment status, and here a deposit is paid already.
     const left = total - booking.amountPaidMinor;
-    if (left > 0 && (booking.paymentStatus === "none" || booking.paymentStatus === "deposit_paid")) rows.push(["Left to pay", formatMoney(left, business.currency)]);
+    if (left > 0 && (booking.paymentStatus === "none" || booking.paymentStatus === "deposit_paid")) add(msg("Left to pay"), money(left));
   }
   if (booking.paymentStatus === "due" && outstanding > 0 && pay) {
-    rows.push([
-      label,
-      `${formatMoney(outstanding, business.currency)}: ${pay === "online" ? "pay online from your booking page" : "see how to pay on your booking page"}`,
-    ]);
+    add(label, t(pay === "online" ? msg("{amount}: pay online from your booking page") : msg("{amount}: see how to pay on your booking page"), { amount: money(outstanding) }));
   } else if (booking.paymentStatus === "due" && outstanding > 0) {
-    rows.push([label, `${formatMoney(outstanding, business.currency)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`]);
+    add(label, `${money(outstanding)}${business.paymentInstructions ? `: ${business.paymentInstructions}` : ""}`);
   } else if (booking.paymentStatus === "pay_at_visit" && outstanding > 0) {
-    rows.push(["Pay at visit", formatMoney(outstanding, business.currency)]);
+    add(msg("Pay at visit"), money(outstanding));
   }
-  rows.push(["Booking", `#${booking.code}`]);
+  add(msg("Booking"), `#${booking.code}`);
   return rows;
 }
 
 /** What the owner sees about a booking, and the colleagues who get a copy. In the business's time zone. */
-export function ownerRows(data: BookingWithRelations, change: "saved" | "moved" | "cancelled", { answers = true } = {}): [string, string][] {
+export function ownerRows(data: BookingWithRelations, change: "saved" | "moved" | "cancelled", { answers = true } = {}): ShellRow[] {
   const { booking, business, client } = data;
   const tz = business.timezone;
   const rows = whenRows(data, tz).filter(([k]) => change !== "cancelled" || !["Deposit due", "To pay", "Pay at visit", "Left to pay"].includes(k));
@@ -456,54 +481,54 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
   let sentToClient = false;
   try {
     if (toClient) {
+      const t = emailWords(business, booking.language);
       const tz = booking.inviteeTimezone ?? business.timezone;
       const pay = await payWay(data);
-      const rows = whenRows(data, tz, pay);
-      if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`]);
-      const owed = formatMoney(booking.amountDueMinor - booking.amountPaidMinor, business.currency);
-      if (moved && booking.previousStartAt) rows.splice(2, 0, ["Was", `${formatDate(booking.previousStartAt, tz)}, ${formatTime(booking.previousStartAt, tz)}`]);
-      const policy = policyNote(business);
+      const rows = whenRows(data, tz, pay, t);
+      if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`, t("Queue ticket")]);
+      const owed = { amount: t.money(booking.amountDueMinor - booking.amountPaidMinor, business.currency) };
+      if (moved && booking.previousStartAt) rows.splice(2, 0, ["Was", `${t.date(booking.previousStartAt, tz)}, ${t.time(booking.previousStartAt, tz)}`, t("Was")]);
+      const policy = policyNote(business, t);
+      const name = { name: business.name };
       const { html, text } = layout(
-        moved ? `Your booking with ${business.name} has moved` : pending ? `Request sent to ${business.name}` : `You're booked with ${business.name}`,
+        moved ? t("Your booking with {name} has moved", name) : pending ? t("Request sent to {name}", name) : t("You're booked with {name}", name),
         rows,
         {
           label:
             pay === "online"
-              ? `Pay ${owed} online`
+              ? t("Pay {amount} online", owed)
               : pay === "direct"
-                ? `How to pay ${owed}`
-                : booking.packageSize || booking.packageRootId ? "Manage package" : booking.queueTicket && !pending ? "Live queue, change or cancel" : "View, change or cancel",
+                ? t("How to pay {amount}", owed)
+                : booking.packageSize || booking.packageRootId ? t("Manage package") : booking.queueTicket && !pending ? t("Live queue, change or cancel") : t("View, change or cancel"),
           url: manageUrl(business, booking),
         },
         [
           pending
-            ? `${business.name} will confirm your time. You'll get another email when they do.`
+            ? t("{name} will confirm your time. You'll get another email when they do.", name)
             : booking.packageSize && !moved
-              ? "Save this private link. Once full payment is confirmed you can book your remaining sessions here."
+              ? t("Save this private link. Once full payment is confirmed you can book your remaining sessions here.")
               : booking.queueTicket
-                ? "The calendar file is attached. On the day, open your booking page to see your live wait."
+                ? t("The calendar file is attached. On the day, open your booking page to see your live wait.")
                 : moved
-                  ? "The updated calendar file is attached. See you then!"
-                  : "The calendar file is attached. See you then!",
+                  ? t("The updated calendar file is attached. See you then!")
+                  : t("The calendar file is attached. See you then!"),
           policy,
         ]
           .filter(Boolean)
           .join(" "),
         null,
         {
-          badge: moved ? { label: "Booking moved", tone: "info" } : pending ? { label: "Waiting for confirmation", tone: "warn" } : { label: "Booking confirmed", tone: "good" },
+          t,
+          badge: moved ? { label: t("Booking moved"), tone: "info" } : pending ? { label: t("Waiting for confirmation"), tone: "warn" } : { label: t("Booking confirmed"), tone: "good" },
           business,
         },
       );
+      const at = { service: service.name, date: t.date(booking.startAt, tz) };
       await sendMail({ businessId: business.id,
         toClient: true,
         to: client.email!,
         replyTo: owner?.email,
-        subject: moved
-          ? `Rescheduled: ${service.name} on ${formatDate(booking.startAt, tz)}`
-          : pending
-            ? `Request: ${service.name} on ${formatDate(booking.startAt, tz)}`
-            : `Confirmed: ${service.name} on ${formatDate(booking.startAt, tz)}`,
+        subject: moved ? t("Rescheduled: {service} on {date}", at) : pending ? t("Request: {service} on {date}", at) : t("Confirmed: {service} on {date}", at),
         html,
         text,
         ics: pending ? undefined : { filename: `booking-${booking.code}.ics`, content: bookingIcs(data) },
@@ -586,14 +611,14 @@ function formatDateKeyIn(instant: Date, tz: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 }
 
-function emailVars(data: BookingWithRelations, tz: string): EmailVars {
+function emailVars(data: BookingWithRelations, tz: string, t: T): EmailVars {
   return {
     name: data.client.name,
     service: data.service.name,
     business: data.business.name,
-    date: formatDate(data.booking.startAt, tz),
-    time: formatTime(data.booking.startAt, tz),
-    staff: data.hosts.length ? hostLabel(data.hosts.map((h) => h.name)) : data.business.name,
+    date: t.date(data.booking.startAt, tz),
+    time: t.time(data.booking.startAt, tz),
+    staff: data.hosts.length ? t.list(data.hosts.map((h) => h.name)) : data.business.name,
     link: manageUrl(data.business, data.booking),
   };
 }
@@ -667,14 +692,15 @@ async function sendReminderEmails(now: Date): Promise<number> {
     if (!send || !(await claimSend(id, [reminderKey(send.minutesBefore)]))) continue;
 
     const tz = data.booking.inviteeTimezone ?? data.business.timezone;
-    const vars = emailVars(data, tz);
+    const t = emailWords(data.business, data.booking.language);
+    const vars = emailVars(data, tz, t);
     const { html, text } = layout(
-      `Reminder: ${data.service.name} with ${data.business.name}`,
-      whenRows(data, tz, await payWay(data)),
-      { label: "View, change or cancel", url: manageUrl(data.business, data.booking) },
-      "Can't make it? Please cancel or change your time so someone else can book it.",
+      t("Reminder: {service} with {business}", vars),
+      whenRows(data, tz, await payWay(data), t),
+      { label: t("View, change or cancel"), url: manageUrl(data.business, data.booking) },
+      t("Can't make it? Please cancel or change your time so someone else can book it."),
       send.message ? renderEmail(send.message, vars) : null,
-      { badge: { label: "Reminder", tone: "info" }, business: data.business }
+      { t, badge: { label: t("Reminder"), tone: "info" }, business: data.business }
     );
     try {
       const replyTo = await ownerEmail(data.business.ownerId);
@@ -684,7 +710,7 @@ async function sendReminderEmails(now: Date): Promise<number> {
         replyTo,
         subject: send.subject
           ? renderEmail(send.subject, vars)
-          : `Reminder: ${data.service.name}, ${formatDate(data.booking.startAt, tz)} ${formatTime(data.booking.startAt, tz)}`,
+          : t("Reminder: {service}, {date} {time}", vars),
         html,
         text,
       });
@@ -722,7 +748,7 @@ async function claimReviewAsk({ business, booking }: BookingWithRelations, now: 
   return !!turn && claimSend(booking.id, [REVIEW_KEY]);
 }
 
-const reviewButton = (data: BookingWithRelations) => ({ label: "Leave a review", url: `${manageUrl(data.business, data.booking)}#review` });
+const reviewButton = (data: BookingWithRelations, t: T) => ({ label: t("Leave a review"), url: `${manageUrl(data.business, data.booking)}#review` });
 
 /** Pro: asks clients how it was, within a day of their visit. With a follow-up email on, that one asks instead. */
 async function sendReviewRequests(now: Date): Promise<number> {
@@ -753,16 +779,18 @@ async function sendReviewRequests(now: Date): Promise<number> {
     if (!data?.client.email || !(await claimReviewAsk(data, now))) continue;
     const { booking, business, service, client } = data;
     const tz = booking.inviteeTimezone ?? business.timezone;
+    const t = emailWords(business, booking.language);
+    const title = t("How was your visit to {name}?", { name: business.name });
     const { html, text } = layout(
-      `How was your visit to ${business.name}?`,
-      [["Your visit", `${service.name}, ${formatDate(booking.startAt, tz)}`]],
-      reviewButton(data),
-      "It takes a minute: choose the stars, and add a few words if you like.",
-      `Hi ${client.name.split(" ")[0]}, thanks for coming. Would you tell others how it was?`,
-      { badge: { label: "Your opinion", tone: "info" }, business },
+      title,
+      [["Your visit", `${service.name}, ${t.date(booking.startAt, tz)}`, t("Your visit")]],
+      reviewButton(data, t),
+      t("It takes a minute: choose the stars, and add a few words if you like."),
+      t("Hi {name}, thanks for coming. Would you tell others how it was?", { name: client.name.split(" ")[0] }),
+      { t, badge: { label: t("Your opinion"), tone: "info" }, business },
     );
     try {
-      await sendMail({ businessId: business.id, toClient: true, to: data.client.email, replyTo: await ownerEmail(business.ownerId), subject: `How was your visit to ${business.name}?`, html, text });
+      await sendMail({ businessId: business.id, toClient: true, to: data.client.email, replyTo: await ownerEmail(business.ownerId), subject: title, html, text });
       sent++;
       await recordBookingEvent(booking, "messaging.review_request", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
     } catch (err) {
@@ -793,15 +821,20 @@ export async function sendNewReviewEmail(data: BookingWithRelations, review: Rev
 export async function sendReviewReplyEmail(data: BookingWithRelations, review: Review): Promise<void> {
   const { booking, business, service, client } = data;
   if (!client.email || !review.reply) return;
+  const t = emailWords(business, booking.language);
+  const title = t("{name} replied to your review", { name: business.name });
   const { html, text } = layout(
-    `${business.name} replied to your review`,
-    [["Your review", [starText(review.rating), review.body].filter(Boolean).join(" ")], ["Your visit", `${service.name}, ${formatDate(booking.startAt, booking.inviteeTimezone ?? business.timezone)}`]],
-    { label: "See your review", url: reviewButton(data).url },
-    `Thanks again for booking with ${business.name}.`,
+    title,
+    [
+      ["Your review", [starText(review.rating), review.body].filter(Boolean).join(" "), t("Your review")],
+      ["Your visit", `${service.name}, ${t.date(booking.startAt, booking.inviteeTimezone ?? business.timezone)}`, t("Your visit")],
+    ],
+    { label: t("See your review"), url: reviewButton(data, t).url },
+    t("Thanks again for booking with {name}.", { name: business.name }),
     review.reply,
-    { badge: { label: "Reply", tone: "info" }, business },
+    { t, badge: { label: t("Reply"), tone: "info" }, business },
   );
-  await sendMail({ businessId: business.id, toClient: true, to: client.email, replyTo: await ownerEmail(business.ownerId), subject: `${business.name} replied to your review`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to: client.email, replyTo: await ownerEmail(business.ownerId), subject: title, html, text });
 }
 
 /** Pro: a thank-you email after the visit, with a link to book again. No-shows don't get one. */
@@ -833,22 +866,24 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
     // Off Pro, or the visit is too long ago: marked done without sending.
     if (!f || !hasPro(data.business) || !followUpDue(f, data.booking.endAt, now)) continue;
     const tz = data.booking.inviteeTimezone ?? data.business.timezone;
-    const vars = emailVars(data, tz);
-    const message = renderEmail(f.message || "Thanks for visiting [business], [name]. We hope to see you again soon.", vars);
+    const t = emailWords(data.business, data.booking.language);
+    const vars = emailVars(data, tz, t);
+    const title = t("Thank you from {name}", { name: data.business.name });
+    const message = renderEmail(f.message || t("Thanks for visiting [business], [name]. We hope to see you again soon."), vars);
     // One email is enough: it asks for the review too.
     const ask = await claimReviewAsk(data, now);
-    const again = { label: "Book again", url: bookingPageUrl(data.business) };
+    const again = { label: t("Book again"), url: bookingPageUrl(data.business) };
     const { html, text } = layout(
-      `Thank you from ${data.business.name}`,
-      [["Your visit", `${data.service.name}, ${formatDate(data.booking.startAt, tz)}`]],
-      ask ? reviewButton(data) : again,
-      ask ? "Tell others how it was: choose the stars, and add a few words if you like." : `Thanks again for booking with ${data.business.name}.`,
+      title,
+      [["Your visit", `${data.service.name}, ${t.date(data.booking.startAt, tz)}`, t("Your visit")]],
+      ask ? reviewButton(data, t) : again,
+      ask ? t("Tell others how it was: choose the stars, and add a few words if you like.") : t("Thanks again for booking with {name}.", { name: data.business.name }),
       message,
-      { badge: { label: "Thank you", tone: "info" }, noteLink: ask ? again : undefined, business: data.business }
+      { t, badge: { label: t("Thank you"), tone: "info" }, noteLink: ask ? again : undefined, business: data.business }
     );
     try {
       const replyTo = await ownerEmail(data.business.ownerId);
-      await sendMail({ businessId: data.business.id, toClient: true, to: data.client.email, replyTo, subject: f.subject ? renderEmail(f.subject, vars) : `Thank you from ${data.business.name}`, html, text });
+      await sendMail({ businessId: data.business.id, toClient: true, to: data.client.email, replyTo, subject: f.subject ? renderEmail(f.subject, vars) : title, html, text });
       sent++;
       await recordBookingEvent(data.booking, "messaging.follow_up_email", { type: "worker", id: "reminders" }, { transport: mailTransportName() });
     } catch (err) {

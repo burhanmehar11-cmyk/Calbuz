@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/lang";
 import { useRef, useState, useTransition } from "react";
 import { ImagePlus } from "lucide-react";
 import { claimPayment } from "./actions";
@@ -38,6 +39,7 @@ export function ClaimForm({
   methods: { id: string; label: string }[];
   business: string;
 }) {
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [saving, start] = useTransition();
   const [fileName, setFileName] = useState<string | null>(null);
@@ -59,11 +61,11 @@ export function ClaimForm({
         });
       }}
     >
-      <p className="font-semibold">Paid? Let {business} know</p>
+      <p className="font-semibold">{t("Paid? Let {business} know", { business })}</p>
       {methods.length > 1 ? (
         <div>
           <label className="label" htmlFor="claim-method">
-            How you paid
+            {t("How you paid")}
           </label>
           <select id="claim-method" name="methodId" className="field">
             {methods.map((m) => (
@@ -78,9 +80,9 @@ export function ClaimForm({
       )}
       <div>
         <label className="label" htmlFor="claim-ref">
-          Transaction ID <span className="font-normal text-muted">(optional)</span>
+          {t("Transaction ID")} <span className="font-normal text-muted">{t("(optional)")}</span>
         </label>
-        <input id="claim-ref" name="reference" className="field" maxLength={100} autoComplete="off" placeholder="From your payment receipt" />
+        <input id="claim-ref" name="reference" className="field" maxLength={100} autoComplete="off" placeholder={t("From your payment receipt")} />
       </div>
       <div>
         <label
@@ -88,7 +90,7 @@ export function ClaimForm({
           className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-dashed border-line px-3 py-2.5 text-sm font-semibold text-brand hover:bg-canvas"
         >
           <ImagePlus size={17} />
-          <span className="min-w-0 truncate">{fileName ?? "Add a screenshot (optional)"}</span>
+          <span className="min-w-0 truncate">{fileName ?? t("Add a screenshot (optional)")}</span>
         </label>
         <input
           ref={fileRef}
@@ -102,11 +104,11 @@ export function ClaimForm({
       </div>
       {error ? (
         <p role="alert" className="text-sm text-alert">
-          {error}
+          {t.known(error)}
         </p>
       ) : null}
       <button type="submit" className="btn-primary w-full" disabled={saving} data-testid="claim-submit">
-        {saving ? "Sending…" : "I’ve paid"}
+        {saving ? t("Sending…") : t("I’ve paid")}
       </button>
     </form>
   );

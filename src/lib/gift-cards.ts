@@ -1,7 +1,8 @@
-import type { Booking, GiftCard, GiftCardSettings } from "@/db/schema";
+import type { Booking, Business, GiftCard, GiftCardSettings } from "@/db/schema";
 import { currencyDigits, MAX_MONEY, parseMoneyToMinor } from "./money";
 import { cleanWords } from "./reviews";
 import { parseDateKey } from "./time";
+import { en, type T } from "./i18n";
 
 /**
  * Gift cards (Pro): money a business is paid ahead, spent with a code. The part of a booking that a card pays counts
@@ -45,7 +46,7 @@ export function monthsLater(day: string, months: number): string {
   return `${last.toISOString().slice(0, 8)}${String(Math.min(d, last.getUTCDate())).padStart(2, "0")}`;
 }
 
-export const monthsLabel = (months: number) => (months % 12 ? `${months} months` : months === 12 ? "1 year" : `${months / 12} years`);
+export const monthsLabel = (months: number, t: T = en) => (months % 12 ? t.n(months, "{n} month", "{n} months") : t.n(months / 12, "{n} year", "{n} years"));
 
 /* ---------- On a booking ---------- */
 
@@ -141,3 +142,7 @@ export function suggestAmounts(prices: number[], currency: string): number[] {
   const from = round.findIndex((r) => r >= middle);
   return round.slice(from, from + 3).filter((r) => r <= MAX_MONEY);
 }
+
+/** How the buyer gets the money to the business, when its page has no list of ways to pay. */
+export const payWords = (business: Pick<Business, "name" | "paymentInstructions">, t: T = en) =>
+  business.paymentInstructions ?? t("{name} will send you the payment details.", { name: business.name });

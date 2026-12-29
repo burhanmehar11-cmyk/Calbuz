@@ -7,13 +7,16 @@ import type { Tx } from "@/db/create";
 import { activityEvents, bookings, businesses, clients, giftCardEntries, giftCards, services, users, type Booking, type Business, type GiftCard } from "@/db/schema";
 import { effectiveBusiness } from "@/lib/access";
 import { bookingTotal } from "@/lib/booking-price";
-import { cleanGiftCode, GIFT_LETTERS, giftOffered, giftRef, giftState, monthsLater, ORDER_DAYS, otherAmounts, readGiftAmount } from "@/lib/gift-cards";
+import { cleanGiftCode, GIFT_LETTERS, giftOffered, giftRef, giftState, monthsLater, ORDER_DAYS, otherAmounts, payWords, readGiftAmount } from "@/lib/gift-cards";
+import type { ShellRow } from "@/lib/email-shell";
+import type { T } from "@/lib/i18n";
 import { formatMoney, MAX_MONEY } from "@/lib/money";
 import { randomToken } from "@/lib/password";
 import { siteUrl } from "@/lib/seo";
 import { dateKeyInZone, formatDay } from "@/lib/time";
 import { recordEventSafe } from "./activity";
 import { clientLayout, ownerLayout, sendGiftReturnedEmail, sendMail } from "./email";
+import { emailWords } from "./email-language";
 import { cardToSpend, giveBack, payWithCard } from "./gift-money";
 import { canInviteGuests } from "./guest-access";
 import { clientUrl } from "./messages";
@@ -75,6 +78,8 @@ export type GiftOrder = {
   recipientName: string | null;
   recipientEmail: string | null;
   message: string | null;
+  /** The language of the page they ordered on. */
+  language: string | null;
   visitor: string;
 };
 
@@ -379,40 +384,40 @@ export async function giftCardRows(businessId: string) {
 /* ---------- Emails ---------- */
 
 const ownerOf = (business: Business) => db.query.users.findFirst({ where: eq(users.id, business.ownerId), columns: { email: true } });
-const boughtFooter = (business: Business) => `You’re getting this because you ordered a gift card from ${business.name}.`;
-
-/** How the buyer gets the money to the business, when its page has no list of ways to pay. */
-export const payWords = (business: Business) => business.paymentInstructions ?? `${business.name} will send you the payment details.`;
+const boughtFooter = (business: Business, t: T) => t("You’re getting this because you ordered a gift card from {name}.", { name: business.name });
 
 async function sendOrderEmail(business: Business, card: GiftCard) {
+  const t = emailWords(business, card.language);
   const listed = (await listMethods(business.id)).length > 0;
-  const amount = money(card, card.amountMinor);
-  const rows: [string, string][] = [["Gift card", amount]];
-  if (card.recipientName) rows.push(["For", card.recipientName]);
-  rows.push(["Reference", giftRef(card)]);
+  const vars = { amount: t.money(card.amountMinor, card.currency), name: business.name };
+  const rows: ShellRow[] = [[t("Gift card"), vars.amount]];
+  if (card.recipientName) rows.push([t("For"), card.recipientName]);
+  rows.push([t("Reference"), giftRef(card)]);
   const { html, text } = clientLayout(business, {
-    badge: { label: "Waiting for payment", tone: "warn" },
-    heading: "Thanks for your order",
-    paragraphs: [`The gift card is ready as soon as ${business.name} has your payment of ${amount}.${listed ? "" : ` ${payWords(business)}`}`],
+    t,
+    badge: { label: t("Waiting for payment"), tone: "warn" },
+    heading: t("Thanks for your order"),
+    paragraphs: [`${t("The gift card is ready as soon as {name} has your payment of {amount}.", vars)}${listed ? "" : ` ${payWords(business, t)}`}`],
     rows,
-    button: { label: listed ? `How to pay ${amount}` : "See your order", url: pageOf(business, card) },
-    note: "Please add the reference to your payment, so that they know it’s from you.",
-    footer: boughtFooter(business),
+    button: { label: listed ? t("How to pay {amount}", vars) : t("See your order"), url: pageOf(business, card) },
+    note: t("Please add the reference to your payment, so that they know it’s from you."),
+    footer: boughtFooter(business, t),
   });
-  await sendMail({ businessId: business.id, toClient: true, to: card.buyerEmail!, replyTo: (await ownerOf(business))?.email, subject: `Your gift card order: ${amount} at ${business.name}`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to: card.buyerEmail!, replyTo: (await ownerOf(business))?.email, subject: t("Your gift card order: {amount} at {name}", vars), html, text });
 }
 
 async function sendMissingEmail(business: Business, card: GiftCard) {
-  const amount = money(card, card.amountMinor);
+  const t = emailWords(business, card.language);
   const { html, text } = clientLayout(business, {
-    badge: { label: "Payment not found", tone: "warn" },
-    heading: `${business.name} couldn’t find your payment`,
-    paragraphs: ["Please check that it went through. If it did, answer this email and tell them when and how you paid."],
-    rows: [["Gift card", amount], ["Reference", giftRef(card)]],
-    button: { label: "See how to pay", url: pageOf(business, card) },
-    footer: boughtFooter(business),
+    t,
+    badge: { label: t("Payment not found"), tone: "warn" },
+    heading: t("{name} couldn’t find your payment", { name: business.name }),
+    paragraphs: [t("Please check that it went through. If it did, answer this email and tell them when and how you paid.")],
+    rows: [[t("Gift card"), t.money(card.amountMinor, card.currency)], [t("Reference"), giftRef(card)]],
+    button: { label: t("See how to pay"), url: pageOf(business, card) },
+    footer: boughtFooter(business, t),
   });
-  await sendMail({ businessId: business.id, toClient: true, to: card.buyerEmail!, replyTo: (await ownerOf(business))?.email, subject: `Your payment for ${giftRef(card)} at ${business.name}`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to: card.buyerEmail!, replyTo: (await ownerOf(business))?.email, subject: t("Your payment for {reference} at {name}", { reference: giftRef(card), name: business.name }), html, text });
 }
 
 const orderRows = (card: GiftCard): [string, string][] => [
@@ -452,43 +457,49 @@ async function sendOwnerPaidEmail(business: Business, card: GiftCard) {
 }
 
 async function sendRecipientEmail(business: Business, card: GiftCard) {
-  const amount = money(card, card.balanceMinor);
-  const from = card.buyerName ? ` from ${card.buyerName}` : "";
-  const rows: [string, string][] = [["Gift card", amount], ["Code", card.code]];
-  if (card.endsOn) rows.push(["Use it by", formatDay(card.endsOn)]);
+  const t = emailWords(business, card.language);
+  const vars = { amount: t.money(card.balanceMinor, card.currency), name: business.name, buyer: card.buyerName ?? "", recipient: card.recipientName ?? "" };
+  const rows: ShellRow[] = [[t("Gift card"), vars.amount], [t("Code"), card.code]];
+  if (card.endsOn) rows.push([t("Use it by"), t.day(card.endsOn)]);
   const { html, text } = clientLayout(business, {
-    badge: { label: "Gift card", tone: "good" },
-    heading: `${card.recipientName ? `${card.recipientName}, here` : "Here"} is a gift for you${from}`,
+    t,
+    badge: { label: t("Gift card"), tone: "good" },
+    heading: card.recipientName
+      ? card.buyerName ? t("{recipient}, here is a gift for you from {buyer}", vars) : t("{recipient}, here is a gift for you", vars)
+      : card.buyerName ? t("Here is a gift for you from {buyer}", vars) : t("Here is a gift for you"),
     paragraphs: [
       ...(card.message ? [`“${card.message}”`] : []),
-      `You have ${amount} to spend at ${business.name}. Enter the code when you book online, or show it when you visit.`,
+      t("You have {amount} to spend at {name}. Enter the code when you book online, or show it when you visit.", vars),
     ],
     rows,
-    button: { label: "See your gift card", url: pageOf(business, card) },
-    note: [business.giftCards?.note, "Keep the code to yourself: whoever has it can use the card."].filter(Boolean).join(" "),
-    footer: card.buyerName ? `You’re getting this because ${card.buyerName} gave you a gift card for ${business.name}.` : `You’re getting this because ${business.name} made you a gift card.`,
+    button: { label: t("See your gift card"), url: pageOf(business, card) },
+    note: [business.giftCards?.note, t("Keep the code to yourself: whoever has it can use the card.")].filter(Boolean).join(" "),
+    footer: card.buyerName ? t("You’re getting this because {buyer} gave you a gift card for {name}.", vars) : t("You’re getting this because {name} made you a gift card.", vars),
   });
-  await sendMail({ businessId: business.id, toClient: true, to: card.recipientEmail!, replyTo: (await ownerOf(business))?.email, subject: `A gift card for you${from}: ${amount} at ${business.name}`, html, text });
+  const subject = card.buyerName ? t("A gift card for you from {buyer}: {amount} at {name}", vars) : t("A gift card for you: {amount} at {name}", vars);
+  await sendMail({ businessId: business.id, toClient: true, to: card.recipientEmail!, replyTo: (await ownerOf(business))?.email, subject, html, text });
 }
 
 async function sendReadyEmail(business: Business, card: GiftCard, sent: boolean) {
-  const amount = money(card, card.amountMinor);
-  const rows: [string, string][] = [["Gift card", amount]];
-  if (card.recipientName) rows.push(["For", card.recipientName]);
-  if (card.endsOn) rows.push(["Use it by", formatDay(card.endsOn)]);
+  const t = emailWords(business, card.language);
+  const vars = { amount: t.money(card.amountMinor, card.currency), name: business.name, email: card.recipientEmail ?? "" };
+  const rows: ShellRow[] = [[t("Gift card"), vars.amount]];
+  if (card.recipientName) rows.push([t("For"), card.recipientName]);
+  if (card.endsOn) rows.push([t("Use it by"), t.day(card.endsOn)]);
   const { html, text } = clientLayout(business, {
-    badge: { label: "Payment received", tone: "good" },
-    heading: "Your gift card is ready",
+    t,
+    badge: { label: t("Payment received"), tone: "good" },
+    heading: t("Your gift card is ready"),
     paragraphs: [
       sent
-        ? `Thank you! ${business.name} has your payment, and we’ve emailed the card to ${card.recipientEmail}.`
-        : `Thank you! ${business.name} has your payment. Open the card to print it, or send its link to whoever it’s for.`,
+        ? t("Thank you! {name} has your payment, and we’ve emailed the card to {email}.", vars)
+        : t("Thank you! {name} has your payment. Open the card to print it, or send its link to whoever it’s for.", vars),
     ],
     rows,
-    button: { label: "See the gift card", url: pageOf(business, card) },
-    footer: boughtFooter(business),
+    button: { label: t("See the gift card"), url: pageOf(business, card) },
+    footer: boughtFooter(business, t),
   });
-  await sendMail({ businessId: business.id, toClient: true, to: card.buyerEmail!, replyTo: (await ownerOf(business))?.email, subject: `Your gift card is ready: ${amount} at ${business.name}`, html, text });
+  await sendMail({ businessId: business.id, toClient: true, to: card.buyerEmail!, replyTo: (await ownerOf(business))?.email, subject: t("Your gift card is ready: {amount} at {name}", vars), html, text });
 }
 
 /** Sends a card that has started to work: to whoever it's for, and a note to its buyer. Once; a failed try is taken back. */
