@@ -33,6 +33,430 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "appointment-waiting-list",
+    title: "How to run an appointment waiting list that fills cancellations",
+    seoTitle: "How to run an appointment waiting list",
+    description: "What to ask clients, who to tell first when a time opens, and the words to use, so a cancelled appointment doesn't stay empty.",
+    category: "scheduling",
+    topics: ["small-business", "templates"],
+    date: "2026-12-29",
+    lead: "Somebody cancels at nine for eleven o’clock. You know three people who wanted that day, but their names are in three different chats. A waiting list fixes that, as long as it’s quicker to use than the chats.",
+    sections: [
+      {
+        heading: "Ask for days, not only a name",
+        paragraphs: [
+          "“Call me if something opens” gives you nothing to work with at nine in the morning. Ask three things when the person joins: which service, which days they can come, and whether mornings, afternoons or evenings are possible.",
+          "With that, a free time on Thursday afternoon goes only to people who can come on a Thursday afternoon. The rest aren’t bothered, and they go on reading your messages.",
+        ],
+      },
+      {
+        heading: "Decide who hears first",
+        paragraphs: ["There are three common ways to share out a free time. Pick one and tell people which it is."],
+        table: { columns: ["Way", "Good", "Not so good"], rows: [
+          ["Ask people one by one", "Fair by order of joining", "The time can pass while you wait for an answer"],
+          ["Tell everyone it suits", "Fills quickly, with no waiting", "Some people will be too late"],
+          ["Keep it for regulars", "Looks after loyal clients", "New clients stop asking"],
+        ] },
+      },
+      {
+        heading: "Be honest in the message",
+        paragraphs: ["Say what is free, how to book it, and that others were told too. Nobody minds losing a race they knew about."],
+        sample: "Good news: a time for Deep tissue massage has opened on Thursday 14 January at 2:30 PM.\nBook it here: [link]\nWe’ve told everyone it suits, so it goes to whoever books first.",
+      },
+      {
+        heading: "Clean the list",
+        paragraphs: ["A list full of people who found another place is worse than none. Remove a request once its last day has passed, and give people an easy way to leave."],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, open Waiting list and turn it on for your services. Clients who find nothing that suits them choose days and times under the calendar. In a full class they press “Tell me”.",
+          "When a booking is cancelled or moved, or you open more hours, everyone the time suits gets an email and the first to book gets it. Changes in a connected Google or Outlook calendar are picked up once a day. On Team, you can also book somebody straight from the list.",
+        ],
+      },
+    ],
+    links: [["Waiting list", "/features/waiting-list"], ["Reduce no-shows", "/blog/reduce-appointment-no-shows"], ["Cancellation policy examples", "/blog/appointment-cancellation-policy"]],
+  },
+  {
+    slug: "sell-gift-cards-online",
+    title: "How to sell gift cards for your salon, studio or practice",
+    seoTitle: "How a small business can sell gift cards",
+    description: "Choose amounts, decide how long a card lasts, keep track of what's left on it, and let people order gift cards from your booking page.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "Somebody who buys a gift card pays you today and sends you a person you’ve never met. The paper version works until the first one is lost, or until nobody remembers how much was left on it.",
+    sections: [
+      {
+        heading: "Pick amounts that match a visit",
+        paragraphs: [
+          "Start with what people come for. If your most booked service costs £45, a £50 card covers it with a little left over, and a £40 card means the guest has to pay on their birthday present.",
+        ],
+        table: { columns: ["Your prices", "Amounts to try"], rows: [
+          ["Haircut £35, colour £80", "£35, £80 and £115 for both"],
+          ["Massage £45 or £70", "£50, £75 and £100"],
+          ["Lesson £30", "£30, £90 and £150"],
+        ] },
+      },
+      {
+        heading: "Decide how long a card lasts",
+        paragraphs: [
+          "No end date is the simplest promise. If you want one, make it generous and write it on the card. Some countries set a minimum time or have other rules for gift cards, so check yours first.",
+        ],
+      },
+      {
+        heading: "Write down every use",
+        paragraphs: [
+          "Each card needs a number or code, an amount, and a line for each time it’s used. Two people at the desk should come to the same answer when a client asks “how much is on it?”",
+          "Decide what happens when a visit is cancelled as well. The kind answer is that the money goes back on the card.",
+        ],
+      },
+      {
+        heading: "Make buying possible at ten in the evening",
+        paragraphs: [
+          "Presents are often bought late. If buyers have to come in or phone, some of them will choose something else. Put the link on your booking page, in your Instagram bio and on a small sign at the desk.",
+        ],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, open Gift cards, choose up to six amounts and press “Start selling gift cards”. Buyers order on your booking page and pay you the way you already take money, such as a bank transfer or your own payment link. When you’ve seen the payment, press “Payment received” and the card is emailed.",
+          "The code pays for all or part of an online booking, or a visit at the desk, and the rest stays on the card. CalBuz never holds the money and takes no commission.",
+        ],
+      },
+    ],
+    links: [["Gift cards", "/features/gift-cards"], ["Taking deposits", "/blog/appointment-deposits"], ["Pricing", "/pricing"]],
+  },
+  {
+    slug: "ask-clients-for-reviews",
+    title: "How to ask clients for a review, with messages to copy",
+    description: "When to ask for a review, what to write, how to answer a bad one, and why an honest average helps you more than a perfect one.",
+    category: "client-communication",
+    topics: ["templates", "small-business"],
+    date: "2026-12-29",
+    lead: "Most happy clients never write a review. It isn’t that they don’t want to. Nobody asked, or the question came three weeks later with a link that needed an account.",
+    sections: [
+      {
+        heading: "Ask the day after",
+        paragraphs: [
+          "On the day itself people are on their way home. A week later the visit is one of many. The next day is a good middle: they’ve seen the haircut in their own mirror, or slept after the massage.",
+          "Ask once. A second message about the same visit costs you more goodwill than a review is worth.",
+        ],
+        sample: "Hi {name}, thank you for coming yesterday. How was it?\nYour review helps other people decide, and takes a minute: [link]",
+      },
+      {
+        heading: "Ask everybody the same way",
+        paragraphs: [
+          "It’s tempting to ask only the clients who smiled. Your page then promises something new clients won’t always find. Ask everyone, and offer the link to Google to everyone too.",
+        ],
+      },
+      {
+        heading: "Answer a bad one in three sentences",
+        paragraphs: [
+          "Your answer is for the next reader, not only for the writer. Thank them, say what you’ll do, and take the rest out of public view. Don’t mention anything about their visit that they didn’t write themselves.",
+        ],
+        sample: "Thank you for telling us. You waited too long and I’m sorry about that; we’ve added a gap between visits on Saturdays. I’d like to make it right: write to me at [email].",
+      },
+      {
+        heading: "Show the whole picture",
+        paragraphs: [
+          "A page with 4.7 stars and a calm reply to a three-star review looks real. If you do hide a review, because it’s rude or names somebody, don’t let the average pretend it was never written.",
+        ],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, open Reviews and press “Turn on reviews”. Clients are asked by email within a day of their visit, at most once in 90 days. They write from their own booking’s page, so only people who had a booking can leave a review.",
+          "You choose whether new reviews show right away or after you’ve looked at them, and you can reply or hide one. The average counts hidden reviews too, and your page says how many aren’t shown.",
+        ],
+      },
+    ],
+    links: [["Ratings and reviews", "/features/reviews"], ["Booking page templates", "/features/booking-page-templates"], ["Appointment reminder messages", "/help/appointment-reminder-messages"]],
+  },
+  {
+    slug: "multilingual-booking-page",
+    title: "Do you need a booking page in more than one language?",
+    description: "How to tell whether your clients want another language, what to translate first, and how to share the right link with the right people.",
+    category: "client-communication",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "A client who speaks some English can read “Pick a time”. “You can cancel free of charge until 24 hours before your appointment” is another matter, and that’s the sentence you need them to understand.",
+    sections: [
+      {
+        heading: "Signs that it’s worth it",
+        paragraphs: ["Look at the last month of messages and calls rather than guessing."],
+        table: { columns: ["What you notice", "What to do"], rows: [
+          ["Clients write to you in another language", "Offer that language"],
+          ["A friend or child books for somebody", "Offer the language of the person who comes"],
+          ["Tourists ask for prices by message", "Offer the languages you hear most in season"],
+          ["Everyone books without questions", "Leave it as it is"],
+        ] },
+      },
+      {
+        heading: "Start with what can go wrong",
+        paragraphs: [
+          "If you only translate a few things, begin with the ones that cost money when they’re misunderstood: the cancellation rule, the deposit, the address and what to bring.",
+          "Service names can often stay. “Balayage” is “balayage” in Madrid as well. A short description helps more than a translated name.",
+        ],
+      },
+      {
+        heading: "Don’t forget what comes after booking",
+        paragraphs: [
+          "A page in Spanish followed by a confirmation in English feels like a wrong turn. The confirmation, the reminder and the page for moving a booking should be in the same language as the form.",
+        ],
+      },
+      {
+        heading: "Share the link that fits",
+        paragraphs: ["A link that opens in one language saves people a step. Use the German one on a German website and the Arabic one in an Arabic advert. On your own door, use the general one."],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "Your booking page can be in English, Spanish, French, German, Portuguese, Italian, Arabic or Urdu. Every plan includes one language of your choice. On Pro and Team you can offer several: the page opens in the language of the visitor’s phone or computer when you offer it, and there’s a menu to change it.",
+          "Emails to the client come in the language they booked in. Your own texts, such as service names and your booking policy, stay as you wrote them, so write the important ones in the languages you need.",
+        ],
+      },
+    ],
+    links: [["Booking pages in eight languages", "/features/booking-page-languages"], ["Scheduling across time zones", "/blog/scheduling-across-time-zones"], ["Share a booking link", "/blog/how-to-share-a-booking-link"]],
+  },
+  {
+    slug: "service-add-ons",
+    title: "Service add-ons: offer extras without running late",
+    description: "How to choose extras clients want, price them, and give each one the minutes it needs, so a bigger booking doesn't push back your whole day.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "“Could you do my eyebrows too?” is a nice question at half past two and a hard one when the next client is sitting there. Offer the extra before the visit and both of you know how long it takes.",
+    sections: [
+      {
+        heading: "Choose a few, and make them easy to say yes to",
+        paragraphs: ["Good extras go with something the client is already having. Three or four per service are enough: a long list makes people stop reading."],
+        table: { columns: ["Service", "Extra", "Minutes"], rows: [
+          ["Haircut", "Deep conditioning", "10"],
+          ["Manicure", "Gel finish", "20"],
+          ["Massage", "Hot stones", "15"],
+          ["Portrait session", "Second outfit", "20"],
+          ["Driving lesson", "Pick-up from home", "15"],
+        ] },
+      },
+      {
+        heading: "Count the time honestly",
+        paragraphs: [
+          "Take the time from a normal day, with the washing-up included. An extra that takes 15 minutes but is written down as “quick” makes every visit after it late.",
+          "Some extras take no time at all, such as a product to take home. Give those a price and no minutes.",
+        ],
+      },
+      {
+        heading: "Show the total before the calendar",
+        paragraphs: [
+          "The order matters. If clients choose a time first and extras later, the visit may no longer fit. Ask for extras first, then show only the times that are long enough.",
+        ],
+      },
+      {
+        heading: "Look again after a month",
+        paragraphs: ["Drop the extras nobody takes. If nearly everyone takes one, put it in the service and change the price."],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, open a service and find Extras. Add up to 12, each with a name, a price or none, and up to 240 minutes. Clients choose them before the time, see the new total, and get only the times that fit.",
+          "Discount codes and member prices are for the service itself, and the deposit stays the same. For classes, extras add no time.",
+        ],
+      },
+    ],
+    links: [["Service extras", "/features/service-extras"], ["Let clients choose the length", "/blog/let-clients-choose-appointment-length"], ["Gaps between appointments", "/blog/buffer-time-between-appointments"]],
+  },
+  {
+    slug: "invoices-for-appointments",
+    title: "Invoices for appointments: what to put on them and when to send them",
+    seoTitle: "Invoices for appointments: what to include",
+    description: "What an invoice for a visit usually holds, the difference between tax in the price and tax on top, and how to handle a mistake.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "Most clients never ask for an invoice. The ones who do, a company paying for coaching or someone claiming a treatment back, ask at the worst moment: at the desk, with the next person waiting.",
+    sections: [
+      {
+        heading: "What usually goes on it",
+        paragraphs: ["The rules are different in each country, so treat this as a starting point and check yours, or ask your accountant."],
+        table: { columns: ["Part", "Example"], rows: [
+          ["Your business", "Name, address and tax number if you have one"],
+          ["The client", "Name, or the company that pays, with its address"],
+          ["Number and date", "INV-1024, 14 January 2027"],
+          ["What was done", "Sports massage, 60 minutes, 12 January 2027"],
+          ["Tax", "The rate and the amount, when you charge it"],
+          ["Total and what’s left", "£60 paid, nothing to pay"],
+        ] },
+      },
+      {
+        heading: "Tax in the price, or on top?",
+        paragraphs: [
+          "Included means the client pays the price they see, and part of it is tax. With 20% included in £60, the tax is £10. On top means that tax is added: £60 plus 20% is £72.",
+          "Whichever you use, show it before people book. A total that grows at the desk feels like a trick, even when it isn’t one.",
+        ],
+      },
+      {
+        heading: "Number them, and don’t change them",
+        paragraphs: [
+          "Give every invoice the next number and never use one twice. If one is wrong, cancel it and make a new one, so that the client and your bookkeeper never hold two versions of the same number.",
+        ],
+      },
+      {
+        heading: "Ask who it’s for before the visit",
+        paragraphs: ["Company names and addresses are slow to spell out at a desk. Let clients type them on their own phone, from the page of their booking."],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, open Settings → Tax & invoices. Add up to three taxes with your own names and rates, then your details for the invoice. One press on a booking makes a numbered invoice, or CalBuz can make and email it when the booking is paid in full.",
+          "Clients can get their own from their booking page and add their company. You can search all invoices and download them as a CSV file for your bookkeeper. CalBuz doesn’t choose rates for you or send electronic invoices to a tax office.",
+        ],
+      },
+    ],
+    links: [["Invoices with tax", "/features/invoices-and-tax"], ["Taking deposits", "/blog/appointment-deposits"], ["Pricing", "/pricing"]],
+  },
+  {
+    slug: "room-and-equipment-scheduling",
+    title: "Room and equipment scheduling: stop booking the same room twice",
+    seoTitle: "Room and equipment scheduling for clinics",
+    description: "Find what really limits your day, count rooms and machines the right way, and let the booking page offer only the times that can work.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "Your staff calendar says two therapists are free at three. Your corridor says there’s one treatment room. The calendar isn’t wrong; it just doesn’t know about the room.",
+    sections: [
+      {
+        heading: "Find what you run out of first",
+        paragraphs: ["Think of the last time two people needed the same thing at once. That’s what to write down first. For most small businesses it’s one or two things, not twenty."],
+        table: { columns: ["Business", "What runs out"], rows: [
+          ["Clinic", "Treatment room, ultrasound machine"],
+          ["Salon", "Wash basins, colour station"],
+          ["Studio", "Reformer beds, the small room"],
+          ["Tutoring centre", "Quiet rooms, laptops"],
+        ] },
+      },
+      {
+        heading: "Count them, don’t name them",
+        paragraphs: [
+          "If your two treatment rooms are the same, you have “treatment room, 2”. Nobody has to decide a week ahead which one it will be. Name them separately only when they really differ, such as the room with the lift.",
+        ],
+      },
+      {
+        heading: "Add the minutes around the visit",
+        paragraphs: [
+          "A room isn’t free when the client stands up. It’s free after the sheets are changed. Put that time in as a gap after the service, and the next booking waits for it.",
+        ],
+      },
+      {
+        heading: "Work through one day on paper",
+        paragraphs: [
+          "Say you have two therapists and one room, and massages of 60 minutes with a 15 minute gap. From nine to five that room holds six massages, not the twelve that two people could give. It’s better to know that before you advertise.",
+        ],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On the Team plan, open Rooms, add what you have and how many, and tick the services that need it. Clients then see only times when one is free for the whole visit, with its gaps. Moved bookings, weekly visits and the waiting list follow the same rule.",
+          "Your front desk is told when something is in use, and the Rooms page shows any day at a glance. Clients never see the names of your rooms.",
+        ],
+      },
+    ],
+    links: [["Rooms and equipment", "/features/rooms-and-equipment"], ["Gaps between appointments", "/blog/buffer-time-between-appointments"], ["Clinic queue management", "/blog/clinic-queue-management"]],
+  },
+  {
+    slug: "salon-staff-commission",
+    title: "How to work out staff commission in a salon or clinic",
+    seoTitle: "How to work out salon staff commission",
+    description: "Percentage or fixed amount, with or without tax, discounts and no-shows: the questions to settle first, with a worked example.",
+    category: "scheduling",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "Commission is easy until the first question. Was that before the discount? Who gets the colour that two of us did? Answer these once, in writing, and the end of the month gets much quieter.",
+    sections: [
+      {
+        heading: "Settle five questions first",
+        paragraphs: ["There’s no single right answer. What matters is that everyone knows yours."],
+        table: { columns: ["Question", "A common choice"], rows: [
+          ["Before or after tax?", "On the price without tax"],
+          ["Before or after a discount?", "On what the client really paid"],
+          ["Do extras count?", "Yes, at the same rate"],
+          ["Two people, one visit?", "Share it equally"],
+          ["No-shows?", "No commission"],
+        ] },
+      },
+      {
+        heading: "A worked example",
+        paragraphs: [
+          "Maya earns 40%. On Tuesday she does a haircut for £48 with 20% tax included, so £40 without tax: that’s £16 for her. Then she and Leo share a £120 colour, also with tax included. Without tax it’s £100, her half is £50, and 40% of that is £20.",
+          "Her last client doesn’t come, so nothing is added. For Tuesday Maya earns £36.",
+        ],
+      },
+      {
+        heading: "Percentage or fixed amount?",
+        paragraphs: [
+          "A percentage follows your prices and is easy to explain. A fixed amount for each visit is steadier for short services whose price changes with offers. You can mix them: 40% for most services, and £5 for each fringe trim.",
+        ],
+      },
+      {
+        heading: "Change rates from a date",
+        paragraphs: ["When somebody gets a better rate, say from which day. Visits before that day keep the old one. Otherwise last month’s figures change after you’ve paid them."],
+      },
+      {
+        heading: "Let people check",
+        paragraphs: ["Show each person their list of visits, not only the total. Most questions are about one missing visit, and with a list it takes a minute to find."],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On the Team plan, open Commission and press “Set a rate” next to a person: a percentage or an amount for each visit, with other rates for single services if you like. Figures are without tax, after discounts and with extras, for any week, month or days you choose, with a CSV file.",
+          "You decide whether people see their own figures in their schedule. CalBuz works out the amounts; paying your team stays with you.",
+        ],
+      },
+    ],
+    links: [["Staff commission", "/features/staff-commission"], ["Round robin scheduling", "/blog/round-robin-scheduling"], ["CalBuz for teams", "/pricing"]],
+  },
+  {
+    slug: "share-booking-notifications-with-team",
+    title: "Keep your receptionist informed without sharing your password",
+    seoTitle: "Share booking emails with your team",
+    description: "Who in your business should hear about bookings, what they should see, and how to send them copies without giving away your login.",
+    category: "client-communication",
+    topics: ["small-business"],
+    date: "2026-12-29",
+    lead: "In many small businesses the way to keep someone informed is to give them the owner’s password. It works, and it also gives them your billing, your settings and every client you’ve ever had.",
+    sections: [
+      {
+        heading: "Give each person what their work needs",
+        paragraphs: ["Write down who needs to know, and what they do with it. It’s usually less than you think."],
+        table: { columns: ["Person", "Needs", "Good solution"], rows: [
+          ["Receptionist from an agency", "Who’s coming, changes, phone numbers", "Copies of all booking emails"],
+          ["Partner who does one treatment", "Bookings for that treatment", "Copies for that service only"],
+          ["Bookkeeper", "Invoices and payments", "A CSV file each month"],
+          ["Team member with clients", "Their own day", "Their own schedule"],
+        ] },
+      },
+      {
+        heading: "Why forwarding by hand fails",
+        paragraphs: [
+          "You forward the booking and forget the cancellation. On Friday somebody opens early for a client who told you on Wednesday. Whatever you use, it has to send changes and cancellations as well as new bookings.",
+          "A forwarding rule in your mailbox is better, but replies can go to the client by mistake, and it’s easy to forget the rule is there when somebody leaves.",
+        ],
+      },
+      {
+        heading: "Ask first, and make it easy to stop",
+        paragraphs: ["Booking emails hold clients’ names and phone numbers. Send them only to people who need them for their work, make sure they agreed, and take them off the list on their last day."],
+      },
+      {
+        heading: "How it works in CalBuz",
+        paragraphs: [
+          "On Pro and Team, open Settings → Email copies, type the address and choose which bookings the person should hear about: all of them or only some services. On Team you can choose by team member too. They get an email asking whether they want the copies, and need no account.",
+          "From then on they hear about new bookings, requests, moves, cancellations and payments to check. Replies go to you, not to the client, and each copy has a link to stop them.",
+        ],
+      },
+    ],
+    links: [["Copies of booking emails", "/features/booking-email-copies"], ["Slack, Teams and Google Chat", "/features/slack-teams-google-chat"], ["Clinic queue management", "/blog/clinic-queue-management"]],
+  },
+  {
     slug: "membership-booking-perks",
     seoTitle: "Membership booking: member links, perks and free sessions",
     title: "Membership booking: member links, free sessions each quarter and member discounts",

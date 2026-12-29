@@ -43,6 +43,12 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         link: { label: "Phone app", href: "/app/settings/phone" },
         keywords: "install download mobile iphone ipad android ios app store google play home screen icon",
       },
+      {
+        q: "Can my booking page be in another language?",
+        a: "Yes. Settings → Languages has English, Spanish, French, German, Portuguese, Italian, Arabic and Urdu. Every plan can choose one; on Pro and Team you can offer several with a menu. Clients' emails come in the language they booked in. Your service names and your own texts stay as you wrote them.",
+        link: { label: "Languages", href: "/app/settings/languages" },
+        keywords: "translate translation spanish french german portuguese italian arabic urdu multilingual rtl",
+      },
     ],
   },
   {
@@ -85,6 +91,30 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
         keywords: "custom field fields form intake consent checkbox required",
       },
       {
+        q: "Can clients join a waiting list when I'm full?",
+        a: "Yes, on Pro and Team. Open Waiting list and turn it on for your services. Clients choose the days and times that suit them, and get an email when one opens. It goes to whoever books first. Changes in a connected calendar are noticed once a day.",
+        link: { label: "Waiting list", href: "/app/waitlist" },
+        keywords: "waitlist full fully booked cancellation class no seats",
+      },
+      {
+        q: "Can clients add extras to a service?",
+        a: "Yes, on Pro and Team. Open a service and find Extras: up to 12, each with a name, a price or none, and the minutes it takes. Clients choose them first and then see only the times that are long enough.",
+        link: { label: "Scheduling", href: "/app/services" },
+        keywords: "add-on addon addons upsell option price time",
+      },
+      {
+        q: "How do reviews work?",
+        a: "On Pro and Team, open Reviews and press Turn on reviews. Clients are asked by email after their visit, and only people who had a booking can leave one. You can check reviews first, reply or hide one. The average counts hidden reviews too.",
+        link: { label: "Reviews", href: "/app/reviews" },
+        keywords: "rating ratings stars testimonials feedback google",
+      },
+      {
+        q: "How do I stop a room or machine being booked twice?",
+        a: "On Team, open Rooms, add the room or machine and how many you have, and tick the services that need it. Clients then only see times when one is free.",
+        link: { label: "Rooms", href: "/app/rooms" },
+        keywords: "resource resources equipment chair double booked",
+      },
+      {
         q: "What can the AI assistant do on my booking page?",
         a: "It answers clients' questions from your services, hours, rules and the notes you give it, and shows open times they can tap. It never books, moves or cancels anything itself. Turn it on under Settings → AI assistant, on Pro and Team. The same page shows how many replies are left this month.",
         link: { label: "AI assistant", href: "/app/settings/assistant" },
@@ -108,6 +138,12 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
   {
     title: "Reminders and messages",
     answers: [
+      {
+        q: "Can a colleague get my booking emails too?",
+        a: "Yes, on Pro and Team, for up to 10 people. Add their address under Settings → Email copies and choose all bookings or only some services. They get an email asking if they want the copies, and don't need an account.",
+        link: { label: "Email copies", href: "/app/settings/copies" },
+        keywords: "cc copy receptionist partner forward notification staff",
+      },
       {
         q: "How do reminders work?",
         a: "Clients who give an email get confirmations and reminders automatically. For WhatsApp, open Reminders and tap Send: WhatsApp opens with the message ready, with no message fees. On Pro, CalBuz can send WhatsApp reminders for you the day before.",
@@ -169,11 +205,34 @@ export const SUPPORT_ANSWERS: AnswerGroup[] = [
     ],
   },
   {
+    title: "Money",
+    answers: [
+      {
+        q: "How do I sell gift cards?",
+        a: "On Pro and Team, open Gift cards, choose your amounts and press Start selling gift cards. Buyers order on your booking page and pay you directly. When you've been paid, press Payment received: the card is emailed, and its code pays for bookings online or at your desk.",
+        link: { label: "Gift cards", href: "/app/gift-cards" },
+        keywords: "voucher vouchers giftcard present code certificate",
+      },
+      {
+        q: "How do I add tax and make invoices for clients?",
+        a: "On Pro and Team, open Settings → Tax & invoices. Add your own taxes and rates, then your details for the invoice. After that, open a booking to make its invoice, or let CalBuz make one when a booking is paid in full. Your CalBuz subscription's own receipts are under Plan & billing.",
+        link: { label: "Tax & invoices", href: "/app/settings/invoices" },
+        keywords: "vat gst sales tax invoice receipt pdf bookkeeper csv number",
+      },
+      {
+        q: "Can CalBuz work out commission for my staff?",
+        a: "Yes, on Team. Open Commission and press Set a rate next to a person: a percentage or an amount for each visit. You see what their visits come to for any week, month or days, with a CSV file. CalBuz doesn't pay your staff.",
+        link: { label: "Commission", href: "/app/commission" },
+        keywords: "payroll percentage earnings pay wages team",
+      },
+    ],
+  },
+  {
     title: "Plans and billing",
     answers: [
       {
         q: "What's the difference between Free, Pro and Team?",
-        a: "Free covers unlimited services and bookings for one person. Pro takes CalBuz's name off your pages and emails (white label) and adds deposits, automatic WhatsApp reminders, more calendars, Zoom, routing forms and integrations. Team adds up to 5 staff (more on request), round robin, walk-ins, the clinic queue, up to 5 brands under one login, sending from your own email address and the Members API.",
+        a: "Free covers unlimited services and bookings for one person. Pro takes CalBuz's name off your pages and emails (white label) and adds deposits, a waiting list, extras, reviews, gift cards, invoices, automatic WhatsApp reminders, more calendars, Zoom, routing forms and integrations. Team adds up to 5 staff (more on request), round robin, walk-ins, the clinic queue, rooms and equipment, staff commission, up to 5 brands under one login, sending from your own email address and the Members API.",
         link: { label: "Compare plans", href: "/pricing" },
         keywords: "price pricing plan upgrade pro team free",
       },

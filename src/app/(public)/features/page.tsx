@@ -7,8 +7,8 @@ import { liveFeatures } from "@/server/site-content";
 
 export const metadata = pageMetadata(
   "/features",
-  "Scheduling features: phone app, white label and more",
-  "CalBuz features: a phone app with booking alerts, white label pages, booking questions, WhatsApp reminders, routing forms and integrations, plan by plan.",
+  "Booking features: waiting list, gift cards, reviews and more",
+  "CalBuz features plan by plan: waiting list, gift cards, client reviews, invoices with tax, booking pages in eight languages, WhatsApp reminders and more.",
 );
 
 export default function FeaturesPage() {
@@ -24,8 +24,8 @@ export default function FeaturesPage() {
         <p className="eyebrow text-brand">CalBuz features</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-6xl">Scheduling features that book the right client</h1>
         <p className="mx-auto mt-4 max-w-2xl text-lg text-balance text-muted">
-          A phone app that tells you when someone books, pages and emails that show only your brand, your own booking questions, WhatsApp reminders and the tools you
-          already use. See what each one does and which plan it&rsquo;s on.
+          A waiting list for full days, gift cards, reviews from real clients, invoices, booking pages in eight languages, reminders and the tools you already use. See
+          what each one does and which plan it&rsquo;s on.
         </p>
       </header>
       <ul className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">

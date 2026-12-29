@@ -26,6 +26,72 @@ export type Announcement = {
 
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    key: "2026-12-nine-new-features",
+    subject: "New in CalBuz: waiting list, gift cards, reviews, eight languages and more",
+    heading: "Nine new features",
+    paragraphs: [
+      "This is our biggest update so far. Fill cancelled times, sell gift cards, show reviews and take bookings in your clients’ language. All of it is live in your account now.",
+      "Nothing changes on your booking page until you turn it on. Features marked Pro are on Pro and Team.",
+    ],
+    sections: [
+      {
+        title: "Waiting list (Pro).",
+        body: "When you’re full, clients say which days suit them. If a time opens, everyone it suits gets an email, and the first to book gets it.",
+        button: { label: "Turn on the waiting list", path: "/app/waitlist" },
+      },
+      {
+        title: "Gift cards (Pro).",
+        body: "Sell gift cards on your booking page. You’re paid directly, we take no commission, and the code pays for visits online or at your desk.",
+        button: { label: "Set up gift cards", path: "/app/gift-cards" },
+      },
+      {
+        title: "Ratings and reviews (Pro).",
+        body: "Clients are asked after their visit, and their stars show on your booking page. Only people who had a booking can leave a review.",
+        button: { label: "Turn on reviews", path: "/app/reviews" },
+      },
+      {
+        title: "Booking pages in eight languages (all plans).",
+        body: "English, Spanish, French, German, Portuguese, Italian, Arabic or Urdu, with client emails to match. On Pro, offer several and let visitors choose.",
+        button: { label: "Choose a language", path: "/app/settings/languages" },
+      },
+      {
+        title: "Service extras (Pro).",
+        body: "Let clients add extras when they book, each with its own price and minutes. They only see times that are long enough.",
+        button: { label: "Add extras to a service", path: "/app/services" },
+      },
+      {
+        title: "Invoices with tax (Pro).",
+        body: "Set your own taxes and turn a booking into a numbered invoice in one press, or let CalBuz send it when the booking is paid.",
+        button: { label: "Set up invoices", path: "/app/settings/invoices" },
+      },
+      {
+        title: "Copies for a colleague (Pro).",
+        body: "Your receptionist or partner can get your booking emails without your password.",
+        button: { label: "Add a colleague", path: "/app/settings/copies" },
+      },
+      {
+        title: "Rooms and equipment (Team).",
+        body: "Say how many rooms or machines you have, and the same one is never booked twice.",
+        button: { label: "Add a room", path: "/app/rooms" },
+      },
+      {
+        title: "Staff commission (Team).",
+        body: "Give each person a rate and see what their visits come to for any week or month.",
+        button: { label: "Set a rate", path: "/app/commission" },
+      },
+      {
+        title: "Two more you may have missed.",
+        body: "On Pro and Team, your booking pages and client emails now show only your brand. And on every plan you can ask clients nine kinds of questions when they book.",
+        button: { label: "See all features", path: "/features" },
+      },
+    ],
+    notification: {
+      title: "Nine new features: waiting list, gift cards, reviews and more",
+      body: "Also new: booking pages in eight languages, service extras, invoices with tax, rooms, staff commission and copies for colleagues.",
+      href: "/features",
+    },
+  },
+  {
     key: "2026-12-founder-hello",
     sender: "founder",
     subject: "You're awesome",

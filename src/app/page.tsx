@@ -46,10 +46,19 @@ import { PROFILES } from "@/lib/brand-profiles";
 import { brandGraph } from "@/lib/brand-schema";
 import { pageMetadata } from "@/lib/seo";
 import { liveFeatures, livePlans } from "@/server/site-content";
-import { AtSign, BadgeCheck, EyeOff, Layers, LayoutTemplate, MessageSquareText, Route, Smartphone, Users } from "lucide-react";
+import { AtSign, BadgeCheck, CirclePlus, DoorOpen, EyeOff, FileText, Gift, Hourglass, Layers, LayoutTemplate, MailPlus, MessageSquareText, Percent, Route, Smartphone, Star, Users } from "lucide-react";
 
 /** For the features that have no brand's logo to show. */
 const FEATURE_ICONS: Record<string, typeof Globe> = {
+  "waiting-list": Hourglass,
+  "gift-cards": Gift,
+  reviews: Star,
+  "booking-page-languages": Languages,
+  "service-extras": CirclePlus,
+  "invoices-and-tax": FileText,
+  "rooms-and-equipment": DoorOpen,
+  "staff-commission": Percent,
+  "booking-email-copies": MailPlus,
   "phone-app": Smartphone,
   "white-label": EyeOff,
   "ai-assistant": MessageSquareText,
@@ -164,7 +173,7 @@ const STATS = [
   { value: "200+", label: "countries' public holidays added for you" },
   { value: "400+", label: "time zones, shown in the client's own" },
   { value: "150+", label: "currencies for prices and deposits" },
-  { value: "6", label: "languages for client messages" },
+  { value: "8", label: "languages for your booking page" },
 ];
 
 const FAQS = [
@@ -205,6 +214,9 @@ const FOOTER = [
       ["How CalBuz works", "/help/how-calbuz-works"],
       ["Features", "/features"],
       ["Integrations", "/integrations"],
+      ["Waiting list", "/features/waiting-list"],
+      ["Gift cards", "/features/gift-cards"],
+      ["Client reviews", "/features/reviews"],
       ["Phone app", "/features/phone-app"],
       ["White label", "/features/white-label"],
       ["API documentation", "/developers"],
@@ -565,7 +577,7 @@ export default function Home() {
             <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="eyebrow text-brand">New in CalBuz</p>
-                <h2 className="section-title text-ink">A phone app, white label, your own questions, several brands and more</h2>
+                <h2 className="section-title text-ink">A waiting list, gift cards, reviews, eight languages and more</h2>
               </div>
               <Link href="/features" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
                 All features <ArrowRight size={16} />

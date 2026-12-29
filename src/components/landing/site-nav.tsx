@@ -26,7 +26,7 @@ const MENUS = [
     items: [
       { icon: CalendarClock, title: "Scheduling", body: "Booking pages, hours, buffers, time zones", href: "/help/how-calbuz-works" },
       { icon: BellRing, title: "Reminders", body: "Email and WhatsApp, before every visit", href: "/features/whatsapp-reminders" },
-      { icon: Wallet, title: "Payments", body: "Deposits and pay at visit, any currency", href: "/#features" },
+      { icon: Wallet, title: "Payments", body: "Deposits, gift cards and invoices", href: "/#features" },
       { icon: Store, title: "Front desk", body: "Walk-ins, check-in and no-shows", href: "/#features" },
       { icon: Code2, title: "Website embed", body: "Booking on your own site", href: "/help/appointment-scheduling-website" },
       { icon: Smartphone, title: "Phone app", body: "On your home screen, iPhone or Android", href: "/features/phone-app" },
