@@ -422,7 +422,7 @@ export const waitlistRows = (businessId: string) =>
 
 const ownerReplyTo = async (business: Business) => (await db.query.users.findFirst({ where: eq(users.id, business.ownerId), columns: { email: true } }))?.email;
 const zoneName = (zone: string) => zone.replace(/_/g, " ");
-const when = (start: string, zone: string, t: T) => `${t.date(new Date(start), zone)}, ${t.time(new Date(start), zone)}`;
+const when = (start: string, zone: string, t: T) => `${t.date(new Date(start), zone)}${t.comma}${t.time(new Date(start), zone)}`;
 const footerFor = (business: Business, t: T) => t("You're getting this because you joined the waiting list of {name}.", { name: business.name });
 
 function wishRows({ entry, business, service, person }: WaitlistData, t: T): ShellRow[] {

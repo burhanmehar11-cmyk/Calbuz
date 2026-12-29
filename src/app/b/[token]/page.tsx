@@ -250,7 +250,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           <div className="flex justify-between gap-4">
             <dt className="text-muted">{t("When")}</dt>
             <dd className="text-end font-semibold">
-              {t.date(booking.startAt, tz)}, {t.time(booking.startAt, tz)}
+              {t.date(booking.startAt, tz)}{t.comma}{t.time(booking.startAt, tz)}
               <span className="block text-xs font-normal text-muted">
                 <span className="font-mono">{zoneLabel(booking.startAt, tz)}</span>
                 {otherZone ? ` · ${t("{time} for {name}", { time: t.time(booking.startAt, business.timezone), name: business.name })}` : ""}
@@ -285,7 +285,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
           {booking.giftMinor > 0 ? (
             <div className="flex justify-between gap-4">
               <dt className="text-muted">{t("Gift card")}</dt>
-              <dd className="text-end font-semibold" data-testid="booking-gift">−{money(booking.giftMinor)}</dd>
+              <dd className="text-end font-semibold" data-testid="booking-gift">{t.keep(`−${money(booking.giftMinor)}`)}</dd>
             </div>
           ) : null}
           {payment ? (
@@ -445,7 +445,7 @@ async function Manage({ params, searchParams }: PageProps<"/b/[token]">) {
                       <li key={l}>{l}</li>
                     ))}
                   </ul>
-                  {policy.text ? <p className="mt-2 whitespace-pre-line text-muted">{policy.text}</p> : null}
+                  {policy.text ? <p className="mt-2 whitespace-pre-line text-muted" dir="auto">{policy.text}</p> : null}
                 </details>
               ) : null}
             </div>

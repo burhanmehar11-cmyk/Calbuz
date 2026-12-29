@@ -271,6 +271,8 @@
  "Please enter a valid email.": "Escribe un correo electrónico válido.",
  "Please enter a valid mobile number, like {example}, or leave it empty.": "Escribe un número de móvil válido, como {example}, o déjalo vacío.",
  "Please enter a valid mobile number, like {example}, or start with + and your country code.": "Escribe un número de móvil válido, como {example}, o empieza con + y el código de tu país.",
+ "Please enter a valid mobile number, or leave it empty.": "Escribe un número de móvil válido, o déjalo vacío.",
+ "Please enter a valid mobile number, or start with + and your country code.": "Escribe un número de móvil válido, o empieza con + y el código de tu país.",
  "Please enter a valid phone number for: {question}": "Escribe un número de teléfono válido para: {question}",
  "Please enter a web address, like example.com, for: {question}": "Escribe una dirección web, como example.com, para: {question}",
  "Please enter an amount from {min} to {max}.": "Introduce un importe de {min} a {max}.",
@@ -565,9 +567,6 @@
  "{date}, full": "{date}, completo",
  "{date}, no times": "{date}, sin horas libres",
  "{first} to {last}": "{first} al {last}",
- "{h} h {m} min": "{h} h {m} min",
- "{h} hr": "{h} h",
- "{h} hr {m} min": "{h} h {m} min",
  "{method} number": "número de {method}",
  "{name} chose {date} at {time}.": "{name} ha elegido {date} a las {time}.",
  "{name} closed this request.": "{name} ha cerrado esta solicitud.",
@@ -595,6 +594,10 @@
  "{n} hour|{n} hours": {
   "one": "{n} hora",
   "other": "{n} horas"
+ },
+ "{n} hr|{n} hr": {
+  "one": "{n} h",
+  "other": "{n} h"
  },
  "{n} isn’t shown, but it counts in the stars.|{n} aren’t shown, but they count in the stars.": {
   "one": "{n} no se muestra, pero cuenta en las estrellas.",

@@ -24,6 +24,7 @@ export function ShowMore({ text, lines = 3, className = "" }: { text: string; li
     <div className={className}>
       <p
         ref={ref}
+        dir="auto"
         className="whitespace-pre-line text-[15px] text-muted"
         style={open ? undefined : { display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }}
       >

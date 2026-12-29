@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { ImagePlus } from "lucide-react";
-import { BusinessAvatar } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
 import { FormStatus } from "@/components/form-status";
 import { updateLogo } from "./logo-actions";
 

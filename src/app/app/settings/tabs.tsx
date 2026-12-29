@@ -14,6 +14,7 @@ const tabs = [
   { href: "/app/settings/invoices", label: "Tax & invoices" },
   { href: "/app/settings/share", label: "Share & embed" },
   { href: "/app/settings/booking-page", label: "Booking page" },
+  { href: "/app/settings/languages", label: "Languages" },
   { href: "/app/settings/assistant", label: "AI assistant" },
   { href: "/app/settings/white-label", label: "White label" },
   { href: "/app/settings/tools", label: "Tracking & tools" },

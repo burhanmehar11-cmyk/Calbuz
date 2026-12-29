@@ -27,7 +27,7 @@ async function PublicPoll({ params }: PageProps<"/p/[token]">) {
     .filter((o) => o.option.startAt > new Date())
     .map((o) => ({
       id: o.option.id,
-      label: `${t.date(o.option.startAt, tz)}, ${t.time(o.option.startAt, tz)}`,
+      label: `${t.date(o.option.startAt, tz)}${t.comma}${t.time(o.option.startAt, tz)}`,
       yes: o.yes.length,
       maybe: o.maybe.length,
     }));
@@ -38,7 +38,7 @@ async function PublicPoll({ params }: PageProps<"/p/[token]">) {
       <p className="mt-1 flex items-center gap-1.5 text-[15px] text-muted">
         <Clock size={15} /> {t("{service} · {n} min · times in {zone}", { service: service.name, n: service.durationMinutes, zone: tz === "UTC" ? "UTC" : `${tz.replace(/_/g, " ")} (${zoneLabel(new Date(), tz)})` })}
       </p>
-      {poll.note ? <p className="mt-3 whitespace-pre-line text-[15px]">{poll.note}</p> : null}
+      {poll.note ? <p className="mt-3 whitespace-pre-line text-[15px]" dir="auto">{poll.note}</p> : null}
       <div className="mt-6">
         {poll.status === "booked" && poll.chosenStart ? (
           <p role="status" data-testid="poll-decided" className="card flex items-start gap-3 p-5">

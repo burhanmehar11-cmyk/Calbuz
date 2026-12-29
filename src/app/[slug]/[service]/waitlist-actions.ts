@@ -54,7 +54,7 @@ export async function askForTime(_: WaitlistState, fd: FormData): Promise<Waitli
   const phone = d.phone ? normalizePhone(d.phone, business.country) : null;
   if (d.phone && !phone) {
     const ex = examplePhone(business.country);
-    return { error: `Please enter a valid mobile number${ex ? `, like ${ex}` : ""}, or leave it empty.` };
+    return { error: ex ? `Please enter a valid mobile number, like ${ex}, or leave it empty.` : "Please enter a valid mobile number, or leave it empty." };
   }
   const people = d.staffId ? await staffForService(db, business, service.id) : [];
   if (d.staffId && !people.some((p) => p.id === d.staffId)) return { error: "This person no longer offers this service." };

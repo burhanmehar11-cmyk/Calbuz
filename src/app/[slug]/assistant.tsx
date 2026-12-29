@@ -61,7 +61,7 @@ export function Assistant({ slug, business, timeZone }: { slug: string; business
       <div ref={log} role="log" aria-live="polite" className={messages.length ? "mt-4 max-h-112 space-y-5 overflow-y-auto overscroll-contain" : ""}>
         {messages.map((m, i) => (
           <div key={i} className="space-y-2.5">
-            <p className="ms-auto w-fit max-w-[85%] rounded-[16px] bg-brand px-3.5 py-2 text-[15px] break-words whitespace-pre-line text-on-brand">{m.question}</p>
+            <p className="ms-auto w-fit max-w-[85%] rounded-[16px] bg-brand px-3.5 py-2 text-[15px] break-words whitespace-pre-line text-on-brand" dir="auto">{m.question}</p>
             {m.answer ? (
               <Answer answer={m.answer} slug={slug} businessZone={timeZone} />
             ) : (

@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/menu";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { BusinessAvatar } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
 import { logout } from "../(auth)/actions";
 import { switchBrand } from "./settings/brands/actions";
 

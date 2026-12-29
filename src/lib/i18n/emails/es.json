@@ -187,7 +187,6 @@
  "{amount}: see how to pay on your booking page": "{amount}: mira cómo pagar en la página de tu reserva",
  "{client} invited you to {service} with {business}": "{client} te invita a {service} con {business}",
  "{first} to {last}": "{first} al {last}",
- "{h} h {m} min": "{h} h {m} min",
  "{name} added you as a guest. To change the time, ask them.": "{name} te ha añadido como invitado. Para cambiar la hora, habla con esa persona.",
  "{name} couldn’t find your payment": "{name} no ha encontrado tu pago",
  "{name} didn’t answer your request": "{name} no ha respondido a tu solicitud",
@@ -202,6 +201,10 @@
  "{n} hour|{n} hours": {
   "one": "{n} hora",
   "other": "{n} horas"
+ },
+ "{n} hr|{n} hr": {
+  "one": "{n} h",
+  "other": "{n} h"
  },
  "{n} min": "{n} min",
  "{n} minute|{n} minutes": {

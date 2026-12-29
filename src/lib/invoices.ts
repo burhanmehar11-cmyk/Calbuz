@@ -85,7 +85,7 @@ export function invoiceLines(
   const minutes = Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60_000);
   const what = b.packageSize
     ? t("{n} sessions of {length}", { n: b.packageSize, length: t.duration(service.durationMinutes) })
-    : [`${t.day(day)}, ${t.time(b.startAt, timezone)}`, minutes > 0 ? t.duration(minutes) : null].filter(Boolean).join(" · ");
+    : [`${t.day(day)}${t.comma}${t.time(b.startAt, timezone)}`, minutes > 0 ? t.duration(minutes) : null].filter(Boolean).join(" · ");
   return [
     { text: service.name, note: b.discountedTotal === null ? what : `${what} · ${t("price after discount")}`, quantity: 1, amountMinor: Math.max(0, total - onTop - extrasPrice(extras)) },
     ...extras.map((x) => ({ text: x.name, note: null, quantity: x.quantity, amountMinor: x.priceMinor * x.quantity })),

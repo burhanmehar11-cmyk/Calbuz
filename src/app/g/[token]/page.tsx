@@ -102,11 +102,11 @@ async function GiftCardPage({ params }: PageProps<"/g/[token]">) {
       )}
       {works ? (
         <>
-          {card.message ? <p className="mt-5 whitespace-pre-line text-lg wrap-anywhere" data-testid="gift-message">“{card.message}”</p> : null}
+          {card.message ? <p className="mt-5 whitespace-pre-line text-lg wrap-anywhere" data-testid="gift-message" dir="auto">“{card.message}”</p> : null}
           <p className="mt-5 text-[15px] text-muted" data-testid="gift-how">
             {t("Enter the code when you book online, or show it when you visit.")} {card.endsOn ? <>{rich(t, "Use it by {date}.", { date: <span className="font-semibold text-ink">{t.day(card.endsOn)}</span> })}</> : null}
           </p>
-          {business.giftCards?.note ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted wrap-anywhere">{business.giftCards.note}</p> : null}
+          {business.giftCards?.note ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted wrap-anywhere" dir="auto">{business.giftCards.note}</p> : null}
           <div className="mt-6 flex flex-wrap gap-3 print:hidden">
             <UseCardLink slug={business.slug} code={card.code} />
             <CopyButton text={card.code} label={t("Copy the code")} className="btn-secondary" />

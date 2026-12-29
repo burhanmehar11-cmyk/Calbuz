@@ -73,6 +73,7 @@ const LABELS: Record<string, string> = {
   "invoice.made": "Invoice made",
   "invoice.emailed": "Invoice emailed",
   "invoice.voided": "Invoice cancelled",
+  "languages.changed": "Languages of the booking page changed",
   "commission.saved": "Commission of a team member set or changed",
   "commission.settings": "Commission settings changed",
   "booking.attendance_marked": "Attendance marked",

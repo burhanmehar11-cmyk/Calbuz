@@ -21,7 +21,7 @@ import {
 } from "@/lib/email-reminders";
 import { buildIcs } from "@/lib/ics";
 import { emailShell, type ShellInput, type ShellRow } from "@/lib/email-shell";
-import { en, msg, type T } from "@/lib/i18n";
+import { en, msg, plainOrder, type T } from "@/lib/i18n";
 import { isOpenPolicy, policyLines, policyOf } from "@/lib/booking-policy";
 import { bookingTotal, isDeposit } from "@/lib/booking-price";
 import { extrasText } from "@/lib/extras";
@@ -76,6 +76,7 @@ function namedFrom(b: Parameters<typeof whiteLabel>[0] & { name: string }) {
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
+  const subject = plainOrder(mail.subject);
   // Recheck at dispatch even when a job or request loaded the workspace before suspension.
   const owner = mail.businessId
     ? await db.query.businesses.findFirst({
@@ -90,14 +91,14 @@ export async function sendMail(mail: Mail): Promise<void> {
   const t = getTransport();
   if (!t) {
     if (!mail.from && from !== sharedFrom()) console.info(`[email-from] to=${mail.to} from=${from}`);
-    console.info(`[email] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
+    console.info(`[email] to=${mail.to} subject="${subject}"\n${mail.text}`);
     return;
   }
   await t.sendMail({
     from,
     to: mail.to,
     replyTo: mail.replyTo,
-    subject: mail.subject,
+    subject,
     text: mail.text,
     html: mail.html,
     headers: mail.unsubscribe
@@ -378,7 +379,7 @@ function whenRows(data: BookingWithRelations, tz: string, pay: "online" | "direc
   const add = (label: string, value: string) => rows.push([label, value, t(label)]);
   const money = (minor: number) => t.money(minor, business.currency);
   add(msg("Service"), service.name);
-  add(msg("When"), `${t.date(booking.startAt, tz)}, ${t.time(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`);
+  add(msg("When"), `${t.date(booking.startAt, tz)}${t.comma}${t.time(booking.startAt, tz)} (${tz.replace(/_/g, " ")})`);
   if (booking.extras?.length) add(msg("Extras"), extrasText(booking.extras));
   const minutes = Math.round((booking.endAt.getTime() - booking.startAt.getTime()) / 60000);
   if (minutes !== service.durationMinutes && minutes > 0) add(msg("Length"), t.duration(minutes));
@@ -487,7 +488,7 @@ export async function sendBookingEmails(bookingId: string): Promise<void> {
       const rows = whenRows(data, tz, pay, t);
       if (booking.queueTicket && !pending) rows.splice(rows.length - 1, 0, ["Queue ticket", `#${booking.queueTicket}`, t("Queue ticket")]);
       const owed = { amount: t.money(booking.amountDueMinor - booking.amountPaidMinor, business.currency) };
-      if (moved && booking.previousStartAt) rows.splice(2, 0, ["Was", `${t.date(booking.previousStartAt, tz)}, ${t.time(booking.previousStartAt, tz)}`, t("Was")]);
+      if (moved && booking.previousStartAt) rows.splice(2, 0, ["Was", `${t.date(booking.previousStartAt, tz)}${t.comma}${t.time(booking.previousStartAt, tz)}`, t("Was")]);
       const policy = policyNote(business, t);
       const name = { name: business.name };
       const { html, text } = layout(
@@ -783,7 +784,7 @@ async function sendReviewRequests(now: Date): Promise<number> {
     const title = t("How was your visit to {name}?", { name: business.name });
     const { html, text } = layout(
       title,
-      [["Your visit", `${service.name}, ${t.date(booking.startAt, tz)}`, t("Your visit")]],
+      [["Your visit", `${service.name}${t.comma}${t.date(booking.startAt, tz)}`, t("Your visit")]],
       reviewButton(data, t),
       t("It takes a minute: choose the stars, and add a few words if you like."),
       t("Hi {name}, thanks for coming. Would you tell others how it was?", { name: client.name.split(" ")[0] }),
@@ -827,7 +828,7 @@ export async function sendReviewReplyEmail(data: BookingWithRelations, review: R
     title,
     [
       ["Your review", [starText(review.rating), review.body].filter(Boolean).join(" "), t("Your review")],
-      ["Your visit", `${service.name}, ${t.date(booking.startAt, booking.inviteeTimezone ?? business.timezone)}`, t("Your visit")],
+      ["Your visit", `${service.name}${t.comma}${t.date(booking.startAt, booking.inviteeTimezone ?? business.timezone)}`, t("Your visit")],
     ],
     { label: t("See your review"), url: reviewButton(data, t).url },
     t("Thanks again for booking with {name}.", { name: business.name }),
@@ -875,7 +876,7 @@ async function sendFollowUpEmails(now: Date): Promise<number> {
     const again = { label: t("Book again"), url: bookingPageUrl(data.business) };
     const { html, text } = layout(
       title,
-      [["Your visit", `${data.service.name}, ${t.date(data.booking.startAt, tz)}`, t("Your visit")]],
+      [["Your visit", `${data.service.name}${t.comma}${t.date(data.booking.startAt, tz)}`, t("Your visit")]],
       ask ? reviewButton(data, t) : again,
       ask ? t("Tell others how it was: choose the stars, and add a few words if you like.") : t("Thanks again for booking with {name}.", { name: data.business.name }),
       message,

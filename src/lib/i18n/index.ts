@@ -34,13 +34,26 @@ type Vars = Record<string, string | number>;
 /** A sentence, or one for each of the language's plural forms, under "{n} visit|{n} visits". */
 export type Messages = Record<string, string | Partial<Record<Intl.LDMLPluralRule, string>>>;
 
-const fill = (text: string, vars?: Vars) => (vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? String(vars[name]) : all)) : text);
+/**
+ * For right-to-left text: a name in Latin letters, "£50" or a phone number keeps its own order there. Without this the
+ * letters around it turn "£50" into "50£".
+ */
+const isolate = (part: string) =>
+  /^[\u2066\u2068]|^\d+$/.test(part) ? part : /\p{Script=Arabic}/u.test(part) ? (/[A-Za-z]/.test(part) ? `\u2068${part}\u2069` : part) : /[A-Za-z0-9]/.test(part) ? `\u2066${part}\u2069` : part;
+/** The same without those marks, for email subjects and calendars: some apps show them as boxes. */
+export const plainOrder = (text: string) => text.replace(/[\u2066\u2068\u2069]/g, "");
+const fill = (text: string, vars?: Vars, rtl = false) =>
+  vars ? text.replace(/\{(\w+)\}/g, (all, name: string) => (name in vars ? (rtl ? isolate(String(vars[name])) : String(vars[name])) : all)) : text;
 
 export interface T {
   /** t("Hello {name}", { name }) */
   (text: string, vars?: Vars): string;
   lang: Lang;
   dir: "ltr" | "rtl";
+  /** An amount with its sign, a code or a phone number in its own order. In right-to-left text it would flip. */
+  keep(text: string): string;
+  /** Between a date and a time: ", ", or "، " in Arabic letters. */
+  comma: string;
   /** t.n(3, "{n} visit", "{n} visits") */
   n(count: number, one: string, many: string, vars?: Vars): string;
   /** With parts that aren't plain text: [ "We'll email ", <b/>, " soon" ]. */
@@ -77,7 +90,7 @@ export interface T {
 }
 
 const HOUR12: Lang[] = ["en", "ar", "ur"];
-type Formats = Omit<T, "lang" | "dir" | "n" | "parts" | "known" | keyof CallableFunction>;
+type Formats = Omit<T, "lang" | "dir" | "comma" | "keep" | "n" | "parts" | "known" | keyof CallableFunction>;
 /** Any Monday, and the days after it. */
 const WEEK = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i, 12)));
 
@@ -106,14 +119,14 @@ function formats(lang: Lang, t: T): Formats {
     longDate: write({ weekday: "long", day: "numeric", month: "long", year: "numeric" }),
     month: monthYear,
     time: (instant: Date, timeZone: string, hour12 = shared.hour12) =>
-      new Intl.DateTimeFormat(locale, { hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", hour12, timeZone }).format(instant),
+      t.keep(new Intl.DateTimeFormat(locale, { hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", hour12, timeZone }).format(instant)),
     duration: (minutes: number) => {
       const [h, m] = [Math.floor(minutes / 60), minutes % 60];
-      return !h ? t("{n} min", { n: m }) : m ? t("{h} h {m} min", { h, m }) : t.n(h, "{n} hour", "{n} hours");
+      return !h ? t("{n} min", { n: m }) : m ? `${t.n(h, "{n} hr", "{n} hr")} ${t("{n} min", { n: m })}` : t.n(h, "{n} hour", "{n} hours");
     },
-    // Right-to-left text keeps "£50" as it is: an amount is read from left to right there too.
+    // An amount is read from left to right in Arabic and Urdu too.
     money: (minor: number, currency: string, exact = false) => {
-      if (langDir(lang) === "rtl" || currency === "PKR") return formatMoney(minor, currency, exact);
+      if (langDir(lang) === "rtl" || currency === "PKR") return t.keep(formatMoney(minor, currency, exact));
       const digits = currencyDigits(currency);
       const major = minor / 10 ** digits;
       return new Intl.NumberFormat(locale, {
@@ -127,22 +140,26 @@ function formats(lang: Lang, t: T): Formats {
 export function translator(lang: Lang, messages: Messages): T {
   const find = (key: string) => messages[key];
   const plurals = new Intl.PluralRules(lang);
+  const rtl = langDir(lang) === "rtl";
   const t = ((text, vars) => {
     const own = find(text);
-    return fill(typeof own === "string" ? own : text, vars);
+    return typeof own === "string" ? fill(own, vars, rtl) : fill(text, vars);
   }) as T;
   t.lang = lang;
   t.dir = langDir(lang);
+  t.keep = (text) => (rtl ? isolate(text) : text);
+  t.comma = rtl ? "، " : ", ";
   t.n = (count, one, many, vars) => {
     const own = find(`${one}|${many}`);
     const text = typeof own === "object" ? (own[plurals.select(count)] ?? own.other) : undefined;
-    return fill(text ?? (count === 1 ? one : many), { n: count, ...vars });
+    return fill(text ?? (count === 1 ? one : many), { n: count, ...vars }, rtl);
   };
-  t.parts = (text, vars) => {
+  t.parts = <P,>(text: string, vars: Record<string, P>) => {
     const own = find(text);
+    const kept = (part: P) => (rtl && typeof part === "string" ? (isolate(part) as P) : part);
     return (typeof own === "string" ? own : text)
       .split(/(\{\w+\})/)
-      .map((p) => (/^\{\w+\}$/.test(p) && p.slice(1, -1) in vars ? vars[p.slice(1, -1)] : p))
+      .map((p) => (/^\{\w+\}$/.test(p) && p.slice(1, -1) in vars ? kept(vars[p.slice(1, -1)]) : p))
       .filter((p) => p !== "");
   };
   t.known = (message) => (lang === "en" ? message : (messages[message] as string | undefined) ?? fromServer(t, messages, message) ?? message);

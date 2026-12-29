@@ -50,15 +50,11 @@ Added after comparing CalBuz with the standout features that AppSumo lists for s
 
 The first review lists AI as row 11, and the section above says that a mobile app isn't built. Both are covered now. Still open: SMS (row 9), a CalBuz app in Zapier (row 10), and the phone app in the App Store and Google Play, which needs developer accounts at Apple and Google.
 
-### What AppSumo lists that CalBuz still lacks
+### What AppSumo lists
 
-Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz has the rest of them, and has added a waiting list, copies of booking emails for colleagues, extras, reviews, rooms and equipment, gift cards, invoices with tax, and commission for team members since. The order is a suggestion, by how many bookings each might bring in, without usage data behind it.
+Read on 28 December 2026. AppSumo's [scheduling page](https://appsumo.com/operations/calendar-scheduling/scheduling-bookings/) shows three standout features per tool and holds more in its data: 8 for [TidyCal](https://appsumo.com/products/tidycal/), 22 for [Trafft](https://appsumo.com/products/trafft/) and 8 for [KiwiLaunch](https://appsumo.com/products/kiwilaunch/). CalBuz lacked nine of them and has added all nine since: a waiting list, copies of booking emails for colleagues, extras, reviews, rooms and equipment, gift cards, invoices with tax, commission for team members, and booking pages in other languages.
 
-| | Missing | Listed by | What a CalBuz customer can do today |
-| --- | --- | --- | --- |
-| 1 | Booking pages in other languages | TidyCal (30+), Trafft | The pages are in English; WhatsApp messages come in six languages |
-
-Not built within those: paying for a gift card at a checkout (buyers pay the business directly and the owner confirms it), sending a card on a chosen date, invoices for anything but a booking, and electronic invoices in a government's own format.
+Not built within those: more than eight languages (TidyCal lists over 30), paying for a gift card at a checkout (buyers pay the business directly and the owner confirms it), sending a card on a chosen date, invoices for anything but a booking, and electronic invoices in a government's own format.
 
 Online card payments are on all three lists. Stripe and PayPal are built but shown as "coming soon" until CalBuz's own accounts there are connected ([docs](payments.md)). An owner can write reminders and follow-ups, but not the text of the confirmation email.
 

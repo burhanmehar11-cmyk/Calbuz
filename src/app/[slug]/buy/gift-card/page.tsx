@@ -52,7 +52,7 @@ async function BuyGiftCard({ params }: { params: Params }) {
           ? t("They choose what it’s for and when they come. The card has a code to use when they book online, or to show at a visit, and works for {time}.", { time: monthsLabel(offer.months, t) })
           : t("They choose what it’s for and when they come. The card has a code to use when they book online, or to show at a visit.")}
       </p>
-      {offer.note ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted wrap-anywhere">{offer.note}</p> : null}
+      {offer.note ? <p className="mt-3 whitespace-pre-line text-[15px] text-muted wrap-anywhere" dir="auto">{offer.note}</p> : null}
       <GiftOrderForm
         slug={business.slug}
         business={business.name}

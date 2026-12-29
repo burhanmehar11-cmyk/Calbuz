@@ -134,6 +134,10 @@ export default function PrivacyPage() {
           link to the browser that asked for it.
         </li>
         <li>
+          <code>calbuz_lang</code> (one year): the language a visitor chose on a business&rsquo;s booking pages. It holds only the
+          language.
+        </li>
+        <li>
           <code>theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.
         </li>
         <li>

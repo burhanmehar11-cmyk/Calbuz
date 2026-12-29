@@ -429,3 +429,9 @@ html[data-splash="new"] .signin-splash-new {
 @media (prefers-reduced-motion: reduce) {
   html[data-splash] .signin-splash { display: none; }
 }
+
+/* What people type on a right-to-left page keeps its own direction: a name in Latin letters, an email address. */
+[dir="rtl"] input,
+[dir="rtl"] textarea {
+  unicode-bidi: plaintext;
+}

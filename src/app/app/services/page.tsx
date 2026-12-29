@@ -18,7 +18,7 @@ import { formatDate } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { bookingPageUrl, clientUrl, loadTemplates, messageLink } from "@/server/messages";
 import { deleteSingleUseLink } from "../actions";
-import { BusinessAvatar } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
 import { OneTimeLinkForm } from "./one-time-link-form";
 import { ServiceGrid, type ServiceCardData } from "./service-grid";
 

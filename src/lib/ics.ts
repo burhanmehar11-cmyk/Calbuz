@@ -1,3 +1,4 @@
+import { plainOrder } from "./i18n";
 import { headerName } from "./white-label";
 
 /**
@@ -28,7 +29,7 @@ function toIcsDate(d: Date): string {
 }
 
 function escapeText(value: string): string {
-  return value
+  return plainOrder(value)
     .replace(/\\/g, "\\\\")
     .replace(/\n/g, "\\n")
     .replace(/,/g, "\\,")

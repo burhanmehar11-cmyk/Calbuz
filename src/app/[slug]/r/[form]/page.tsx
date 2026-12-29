@@ -36,7 +36,7 @@ async function RoutingPage({ params }: { params: Params }) {
     <Brand business={business} t={t} tags>
       <BusinessHeader business={business} compact />
       <h1 className="mt-6 text-2xl font-bold tracking-[-0.01em] skin-title">{form.title}</h1>
-      {form.intro ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted">{form.intro}</p> : null}
+      {form.intro ? <p className="mt-2 whitespace-pre-line text-[15px] text-muted" dir="auto">{form.intro}</p> : null}
       <div className="mt-6">
         <RoutingFormView businessSlug={business.slug} formSlug={form.slug} questions={form.questions} />
       </div>

@@ -94,11 +94,11 @@ export function ReviewCard({ token, business, review, canWrite, checkFirst, link
     <section id="review" className="card mt-6 scroll-mt-6 p-5" data-testid="own-review">
       <h2 className="font-bold">{t("Your review")}</h2>
       <p className="mt-2 flex items-center gap-2"><Stars rating={review.rating} size={20} /> <span className="text-sm text-muted">{review.name}</span></p>
-      {review.body ? <p className="mt-2 whitespace-pre-line text-[15px] wrap-anywhere">{review.body}</p> : null}
+      {review.body ? <p className="mt-2 whitespace-pre-line text-[15px] wrap-anywhere" dir="auto">{review.body}</p> : null}
       {review.reply ? (
         <div className="mt-3 border-s-2 border-line ps-3 text-[15px]">
           <p className="text-sm font-semibold">{t("{business} replied", { business })}</p>
-          <p className="mt-0.5 whitespace-pre-line text-muted wrap-anywhere">{review.reply}</p>
+          <p className="mt-0.5 whitespace-pre-line text-muted wrap-anywhere" dir="auto">{review.reply}</p>
         </div>
       ) : null}
       <p className="mt-3 text-sm text-muted">{t(WHERE_IT_IS[review.status], { business })}</p>

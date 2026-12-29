@@ -57,7 +57,7 @@ async function WaitlistRequestPage({ params }: PageProps<"/w/[token]">) {
               <ul className="mt-3 divide-y divide-line">
                 {open.slice(0, 40).map((s) => (
                   <li key={s} className="flex items-center justify-between gap-3 py-2.5">
-                    <span className="min-w-0 text-[15px]"><span className="font-semibold">{time(s).day}</span>, <span className="tabular-nums">{time(s).at}</span></span>
+                    <span className="min-w-0 text-[15px]"><span className="font-semibold">{time(s).day}</span>{t.comma}<span className="tabular-nums">{time(s).at}</span></span>
                     <a href={bookLink(data, s)} className="btn-primary btn-sm shrink-0" aria-label={t("Book {day}, {time}", { day: time(s).day, time: time(s).at })}>{t("Book")} <ArrowRight className="rtl:rotate-180" size={15} aria-hidden /></a>
                   </li>
                 ))}

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, CheckCircle2, CircleDashed, ExternalLink, ShieldCheck } from "lucide-react";
-import { BusinessAvatar } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
 import { PageSkeleton } from "@/components/page-header";
 import { Tabs } from "@/components/tabs";
 import { maskEmail, shortId } from "@/lib/mask";

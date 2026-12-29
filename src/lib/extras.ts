@@ -114,4 +114,4 @@ export const extrasText = (list: Pick<BookedExtra, "name" | "quantity">[]) => li
 
 /** "+$10 · 15 min", "Free". */
 export const extraCost = (x: Pick<ServiceExtra, "priceMinor" | "minutes">, currency: string, t: T = en) =>
-  [x.priceMinor ? `+${t.money(x.priceMinor, currency)}` : t("Free"), x.minutes ? t("{n} min", { n: x.minutes }) : null].filter(Boolean).join(" · ");
+  [x.priceMinor ? t.keep(`+${t.money(x.priceMinor, currency)}`) : t("Free"), x.minutes ? t("{n} min", { n: x.minutes }) : null].filter(Boolean).join(" · ");

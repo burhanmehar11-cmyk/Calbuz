@@ -8,7 +8,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Clock, Gift, MapPin } from "lucide-react";
-import { Brand, BusinessAvatar, BusinessHeader } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
+import { Brand, BusinessHeader } from "@/components/business-header";
 import { PoweredBy } from "@/components/powered-by";
 import { RatingLine, ReviewsSection } from "@/components/reviews";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
 
 function shortLength(minutes: number, t: T) {
   const [h, m] = [Math.floor(minutes / 60), minutes % 60];
-  return !h ? t("{n} min", { n: m }) : m ? t("{h} hr {m} min", { h, m }) : t("{h} hr", { h });
+  return !h ? t("{n} min", { n: m }) : m ? `${t.n(h, "{n} hr", "{n} hr")} ${t("{n} min", { n: m })}` : t.n(h, "{n} hr", "{n} hr");
 }
 
 async function BusinessPage({ params, searchParams }: PageProps<"/[slug]">) {
@@ -74,7 +75,7 @@ async function BusinessPage({ params, searchParams }: PageProps<"/[slug]">) {
       ) : null}
       <BusinessHeader business={business} />
       {reviews ? <p className="mt-3"><RatingLine rating={reviews.rating} href="#reviews" /></p> : null}
-      {business.description ? <p className="mt-4 text-[15px] text-muted">{business.description}</p> : null}
+      {business.description ? <p className="mt-4 text-[15px] text-muted" dir="auto">{business.description}</p> : null}
     </>
   );
 
@@ -142,7 +143,7 @@ async function BusinessPage({ params, searchParams }: PageProps<"/[slug]">) {
                 <span className="min-w-0 flex-1">
                   <span className={`block font-bold ${grid ? "text-lg" : ""}`}>{s.name}</span>
                   {grid && s.description ? (
-                    <span className="mt-1 line-clamp-2 block text-sm text-muted">{s.description}</span>
+                    <span className="mt-1 line-clamp-2 block text-sm text-muted" dir="auto">{s.description}</span>
                   ) : null}
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                     <span className="inline-flex items-center gap-1">

@@ -46,7 +46,7 @@ export function WaitlistForm({
   const [part, setPart] = useState<DayPart>("any");
   // Shown until they change the days: then it's a new question.
   const open = state?.open && (start || state.asked === [from, to, part].join()) ? state.open : null;
-  const time = (iso: string) => `${t.date(new Date(iso), timezone)}, ${t.time(new Date(iso), timezone, hour12)}`;
+  const time = (iso: string) => `${t.date(new Date(iso), timezone)}${t.comma}${t.time(new Date(iso), timezone, hour12)}`;
 
   if (state?.joined) {
     return (

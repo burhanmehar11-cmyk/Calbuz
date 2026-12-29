@@ -95,6 +95,7 @@ export const SERVER_TEXTS: Record<string, string[]> = {
     "This member link is no longer active. Contact the business.",
     "This service is no longer available.",
     "Please enter a valid mobile number, like {example}, or start with + and your country code.",
+    "Please enter a valid mobile number, or start with + and your country code.",
     "Please enter your WhatsApp number.",
     "Please enter your email address.",
     "Add your WhatsApp number for reminders.",
@@ -104,6 +105,7 @@ export const SERVER_TEXTS: Record<string, string[]> = {
     "Please choose your days.",
     "Please pick a time zone.",
     "Please enter a valid mobile number, like {example}, or leave it empty.",
+    "Please enter a valid mobile number, or leave it empty.",
     "This person no longer offers this service.",
   ],
   "src/app/[slug]/assistant-action.ts": [

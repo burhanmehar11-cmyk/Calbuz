@@ -338,7 +338,7 @@ export function BookingFlow(props: Props) {
           <li key={l}>{l}</li>
         ))}
       </ul>
-      {props.policy.text ? <p className="mt-2 whitespace-pre-line text-muted">{props.policy.text}</p> : null}
+      {props.policy.text ? <p className="mt-2 whitespace-pre-line text-muted" dir="auto">{props.policy.text}</p> : null}
     </div>
   ) : null;
 
@@ -441,7 +441,7 @@ export function BookingFlow(props: Props) {
                 <span className="font-semibold tabular-nums">
                   {time(selectedStart)} – {time(new Date(start.getTime() + minutes * 60_000).toISOString())}
                 </span>
-                , {t.longDate(start, viewTz)}
+                {t.comma}{t.longDate(start, viewTz)}
               </span>
             </li>
             <li className="flex items-start gap-2.5 text-muted">
@@ -633,7 +633,7 @@ export function BookingFlow(props: Props) {
               {tax?.included && tax.lines.some((l) => l.minor > 0) ? <p className="mt-0.5 text-end text-sm text-muted" data-testid="price-tax">{t("Includes {tax}", { tax: taxText(tax, currency, visits, t) })}</p> : null}
               {gift.credit > 0 ? (
                 <>
-                  <div className="mt-1 flex justify-between text-success"><span>{t("Gift card")}</span><span className="tabular-nums" data-testid="price-gift">−{t.money(gift.credit, currency)}</span></div>
+                  <div className="mt-1 flex justify-between text-success"><span>{t("Gift card")}</span><span className="tabular-nums" data-testid="price-gift">{t.keep(`−${t.money(gift.credit, currency)}`)}</span></div>
                   <div className="mt-2 flex justify-between border-t border-line pt-2 font-semibold"><span>{t("Left to pay")}</span><span className="tabular-nums" data-testid="price-left">{gift.toPay ? t.money(gift.toPay, currency) : t("Nothing")}</span></div>
                 </>
               ) : null}

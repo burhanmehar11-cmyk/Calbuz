@@ -71,7 +71,7 @@ export async function bookSlot(_: BookState, fd: FormData): Promise<BookState> {
   const phone = data.phone ? normalizePhone(data.phone, business.country) : null;
   if (data.phone && !phone) {
     const ex = examplePhone(business.country);
-    return { error: `Please enter a valid mobile number${ex ? `, like ${ex}` : ""}, or start with + and your country code.` };
+    return { error: ex ? `Please enter a valid mobile number, like ${ex}, or start with + and your country code.` : "Please enter a valid mobile number, or start with + and your country code." };
   }
   // A member's perks follow their own email.
   const email = member?.email ?? (data.email?.toLowerCase() || null);

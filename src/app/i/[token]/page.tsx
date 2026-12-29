@@ -3,7 +3,8 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BookingThemeFooter } from "@/components/booking-footer";
-import { Brand, BusinessAvatar } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
+import { Brand } from "@/components/business-header";
 import { CopyButton } from "@/components/copy-button";
 import { PayMethods } from "@/components/pay-methods";
 import { PrintButton } from "@/components/print-button";
@@ -115,8 +116,8 @@ async function InvoicePage({ params }: PageProps<"/i/[token]">) {
           {i.tax?.included ? null : <>{net}{taxes}</>}
           <Sum label={t("Total")} value={money(i.totalMinor)} strong />
           {i.tax?.included && net ? <div className="space-y-1.5 pb-1.5 text-sm">{net}{taxes}</div> : null}
-          {byCard ? <Sum label={t("Paid by gift card")} value={`−${money(byCard)}`} /> : null}
-          {paid > byCard ? <Sum label={t("Paid")} value={`−${money(paid - byCard)}`} /> : null}
+          {byCard ? <Sum label={t("Paid by gift card")} value={t.keep(`−${money(byCard)}`)} /> : null}
+          {paid > byCard ? <Sum label={t("Paid")} value={t.keep(`−${money(paid - byCard)}`)} /> : null}
           {state === "void" ? null : <Sum label={t("Left to pay")} value={money(left)} strong />}
         </dl>
 

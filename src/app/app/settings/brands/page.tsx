@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
-import { BusinessAvatar } from "@/components/business-header";
+import { BusinessAvatar } from "@/components/business-avatar";
 import { PageSkeleton } from "@/components/page-header";
 import { PlanLock } from "@/components/plan-lock";
 import { requireBusiness } from "@/server/auth";
