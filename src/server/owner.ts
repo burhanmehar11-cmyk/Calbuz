@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, ilike, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, clients, services, staff, type BillTo, type Business } from "@/db/schema";
+import { hasTeam } from "@/lib/access";
 import { addDaysToKey, zonedToUtc } from "@/lib/time";
 
 export function dayBounds(business: Business, dateKey: string) {
@@ -42,6 +43,8 @@ const agendaColumns = {
     from booking_hosts h join staff s2 on s2.id = h.staff_id
     where h.booking_id = ${bookings.id}
   )), '')`,
+  /** Several people did it together. */
+  together: sql<boolean>`exists (select 1 from booking_hosts h where h.booking_id = ${bookings.id})`,
   claim: pendingClaim,
   reviewed: sql<boolean>`exists (select 1 from reviews r where r.booking_id = ${bookings.id})`,
   /** People have gift cards here that can still pay for something. */
@@ -56,6 +59,12 @@ const agendaColumns = {
     where b2.client_id = ${bookings.clientId} order by i.created_at desc limit 1
   )`,
 };
+
+/** Who could have done a visit: the active people of a business with Team. */
+export const teamOf = async (business: Business): Promise<{ id: string; name: string }[]> =>
+  hasTeam(business)
+    ? db.select({ id: staff.id, name: staff.name }).from(staff).where(and(eq(staff.businessId, business.id), eq(staff.active, true))).orderBy(asc(staff.sortOrder), asc(staff.name))
+    : [];
 
 /** Bookings with client, service and staff, between two instants. */
 export async function agendaBetween(

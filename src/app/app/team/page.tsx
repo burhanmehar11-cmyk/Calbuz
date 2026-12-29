@@ -1,6 +1,7 @@
 import { hasTeam, staffLimit } from "@/lib/access";
 import { PlanLock } from "@/components/plan-lock";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -77,6 +78,11 @@ async function Team() {
       <div className="mt-4 border-t border-line pt-4">
         {active >= limit ? <p>Pause a staff member to add or activate another.</p> : <AddStaffForm />}
       </div>
+      {people.length ? (
+        <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
+          Do people earn a part of what they bring in? <Link href="/app/commission" className="font-semibold text-brand">Set their commission</Link>
+        </p>
+      ) : null}
       {active > 0 && <Roles url={appUrl("/m/staff")} people={people.filter((p) => p.active).map(({id,name}) => ({id,name}))} />}
     </section>
   );

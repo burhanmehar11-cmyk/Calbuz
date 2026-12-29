@@ -13,7 +13,7 @@ import { formatMoney } from "@/lib/money";
 import { addDaysToKey, dateKeyInZone, formatDateKey, isDateKey } from "@/lib/time";
 import { requireBusiness } from "@/server/auth";
 import { bookingPageUrl, bookingVars, loadTemplates, messageLink } from "@/server/messages";
-import { agendaBetween, bookingCounts, dayBounds, noShowCounts, pendingApprovals } from "@/server/owner";
+import { agendaBetween, bookingCounts, dayBounds, noShowCounts, pendingApprovals, teamOf } from "@/server/owner";
 import { sealingConfigured } from "@/server/integrations/seal";
 import { pendingClaimCount } from "@/server/payments/manual";
 import { countDevices } from "@/server/push";
@@ -92,13 +92,14 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
 
   const { start, end } = dayBounds(business, dateKey);
   const tomorrow = dayBounds(business, addDaysToKey(todayKey, 1));
-  const [agenda, pending, counts, templates, tomorrowAgenda, claims] = await Promise.all([
+  const [agenda, pending, counts, templates, tomorrowAgenda, claims, team] = await Promise.all([
     agendaBetween(business.id, start, end),
     pendingApprovals(business.id, now),
     bookingCounts(business.id),
     loadTemplates(business),
     agendaBetween(business.id, tomorrow.start, tomorrow.end),
     pendingClaimCount(business.id),
+    teamOf(business),
   ]);
   const noShows = await noShowCounts(
     business.id,
@@ -274,6 +275,8 @@ async function Today({ searchParams }: { searchParams: PageProps<"/app">["search
               language={lang}
               noShows={noShows.get(item.client.id) ?? 0}
               showAttendance={dateKey <= todayKey}
+              team={team}
+              now={now}
             />
           ))}
         </ul>

@@ -27,6 +27,7 @@ import {
   Ticket,
   Users,
   UsersRound,
+  Percent,
   Vote,
   X,
   type LucideIcon,
@@ -66,6 +67,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
     items: [
       { href: "/app/invoices", label: "Invoices", icon: FileText, pro: true },
       { href: "/app/gift-cards", label: "Gift cards", icon: Gift, pro: true },
+      { href: "/app/commission", label: "Commission", icon: Percent },
     ],
   },
   {

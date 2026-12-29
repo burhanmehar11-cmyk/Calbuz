@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { PageHeader, PageSkeleton } from "@/components/page-header";
 import { PlanLock } from "@/components/plan-lock";
+import { Sum } from "@/components/sum";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 import type { Business } from "@/db/schema";
 import { hasPro } from "@/lib/access";
@@ -114,15 +115,6 @@ async function Invoices({ searchParams }: { searchParams: PageProps<"/app/invoic
         )}
         {rows.length === SHOWN ? <p className="border-t border-line p-5 text-sm text-muted">These are the newest {SHOWN}. Search, choose a period or download the file to see the rest.</p> : null}
       </section>
-    </div>
-  );
-}
-
-function Sum({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="card flex flex-col-reverse justify-end p-4 pl-5">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className="text-xl font-bold tabular-nums">{value}</dd>
     </div>
   );
 }

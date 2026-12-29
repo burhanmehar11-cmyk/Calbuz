@@ -16,6 +16,7 @@ import {
   noShowCounts,
   parseBookingView,
   pendingApprovals,
+  teamOf,
   type AgendaItem,
 } from "@/server/owner";
 import { asc, eq } from "drizzle-orm";
@@ -65,11 +66,12 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
   const type = typeof sp.type === "string" && types.some((t) => t.id === sp.type) ? sp.type : "";
   const typeName = types.find((t) => t.id === type)?.name;
 
-  const [items, pending, claims, templates] = await Promise.all([
+  const [items, pending, claims, templates, team] = await Promise.all([
     bookingsForView(business.id, view, now, q, type || undefined),
     pendingApprovals(business.id, now),
     pendingClaimCount(business.id),
     loadTemplates(business),
+    teamOf(business),
   ]);
   const noShows = await noShowCounts(business.id, items.map((i) => i.client.id));
 
@@ -209,6 +211,8 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/app/bookin
                             language={business.defaultLanguage}
                             noShows={noShows.get(client.id) ?? 0}
                             showAttendance={date <= todayKey}
+                            team={team}
+                            now={now}
                             bare
                           />
                         </div>

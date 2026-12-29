@@ -77,6 +77,10 @@ export default function PrivacyPage() {
           number, services, prices, opening hours, holidays, staff names and message templates.
         </li>
         <li>
+          If you <strong>set commission</strong> for your team: each person&rsquo;s rate and the day it counts from. We work out what they earn
+          from their visits. You see it, and so does the person it&rsquo;s about if you turn that on.
+        </li>
+        <li>
           If you <strong>send colleagues a copy of your booking emails</strong>: their email addresses, whether they said yes, and which
           bookings the copies are for. We send them nothing but the question until they say yes, and they can stop at any time. If someone
           says no we keep their address, so that they aren&rsquo;t asked again.

@@ -22,6 +22,7 @@ import {
   setAttendance,
   takeOffGiftCard,
 } from "./actions";
+import { DoneBy } from "./done-by";
 import { GiftField } from "./gift-field";
 import { MakeInvoice } from "./invoices/forms";
 
@@ -64,6 +65,8 @@ export function BookingCard({
   showDate = false,
   showAttendance = true,
   bare = false,
+  team = [],
+  now,
 }: {
   item: AgendaItem;
   business: Business;
@@ -74,6 +77,9 @@ export function BookingCard({
   showAttendance?: boolean;
   /** Inside an expanded list row: no card frame and no time column. */
   bare?: boolean;
+  /** Who could have done it. Empty without a team. */
+  team?: { id: string; name: string }[];
+  now: Date;
 }) {
   const { booking, client, service, staffName } = item;
   const tz = business.timezone;
@@ -84,7 +90,7 @@ export function BookingCard({
   const payLink =
     booking.paymentStatus === "due" ? messageLink("payment_due", vars, client.phone, templates, language) : null;
 
-  const reviewLink = client.phone && !item.reviewed && canReview(business, booking, new Date())
+  const reviewLink = client.phone && !item.reviewed && canReview(business, booking, now)
     ? messageLink("review_request", { ...vars, link: `${vars.link}#review` }, client.phone, templates, language)
     : null;
 
@@ -277,6 +283,9 @@ export function BookingCard({
             )
           ) : null}
 
+          {!pending && team.length && !item.together && booking.startAt <= now ? (
+            <DoneBy bookingId={booking.id} current={booking.staffId && staffName ? { id: booking.staffId, name: staffName } : null} team={team} />
+          ) : null}
           {hasPro(business) && booking.paymentStatus === "due" && !item.claim ? (
             <>
               {payLink && client.phone ? (

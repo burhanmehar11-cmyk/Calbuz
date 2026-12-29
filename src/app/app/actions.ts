@@ -81,6 +81,41 @@ export async function setAttendance(bookingId: string, attendance: "unknown" | "
   refresh();
 }
 
+/** Someone else did a visit than planned: whose visit it was, for reports and commission. A class moves as a whole. */
+export async function setDoneBy(bookingId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const { user, business } = await requireBusiness();
+  if (!hasTeam(business)) return { error: "This comes with Team." };
+  const staffId = String(fd.get("staffId") ?? "") || null;
+  if (!z.uuid().safeParse(bookingId).success || (staffId && !z.uuid().safeParse(staffId).success)) return { error: "This booking wasn’t found." };
+  const [found, person] = await Promise.all([
+    db
+      .select({ booking: bookings, kind: services.kind, together: sql<boolean>`exists (select 1 from booking_hosts h where h.booking_id = ${bookings.id})` })
+      .from(bookings).innerJoin(services, eq(services.id, bookings.serviceId))
+      .where(and(eq(bookings.id, bookingId), eq(bookings.businessId, business.id))),
+    staffId ? db.query.staff.findFirst({ where: and(eq(staff.id, staffId), eq(staff.businessId, business.id)), columns: { name: true } }) : null,
+  ]);
+  const row = found[0];
+  if (!row) return { error: "This booking wasn’t found." };
+  if (staffId && !person) return { error: "This person isn’t on your team." };
+  const { booking } = row;
+  if (row.together) return { error: "Several people did this visit together, so it can’t be changed." };
+  if (booking.status !== "confirmed" || booking.startAt > new Date()) return { error: "You can change this once the visit has started." };
+  if (booking.staffId !== staffId) {
+    const shared = row.kind === "group" || booking.source === "poll";
+    await db.update(bookings).set({ staffId }).where(
+      shared
+        ? and(
+            eq(bookings.businessId, business.id), eq(bookings.serviceId, booking.serviceId), eq(bookings.startAt, booking.startAt), eq(bookings.status, "confirmed"),
+            booking.staffId ? eq(bookings.staffId, booking.staffId) : isNull(bookings.staffId),
+          )
+        : eq(bookings.id, booking.id),
+    );
+    await recordBookingEvent(booking, "booking.done_by", { type: "user", id: user.id }, { from_staff: booking.staffId, to_staff: staffId, whole_class: shared });
+  }
+  refresh();
+  return { ok: person ? `Saved: ${person.name} did this visit.` : "Saved." };
+}
+
 /** Marks money received: the deposit, or the full amount (e.g. cash on arrival). */
 export async function recordPayment(bookingId: string, kind: "deposit" | "full") {
   const { business, booking } = await ownedBooking(bookingId);

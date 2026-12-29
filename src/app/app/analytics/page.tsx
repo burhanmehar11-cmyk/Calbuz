@@ -263,6 +263,7 @@ async function Analytics({ searchParams }: { searchParams: PageProps<"/app/analy
         <Panel title="Staff performance" subtitle="Visits in this period, excluding cancellations">
           <table className="w-full text-right text-sm">
             <thead><tr><th className="text-left">Staff</th><th>Visits</th><th>No-shows</th><th>Collected</th></tr></thead>
+            <caption className="caption-bottom pt-3 text-left"><Link href="/app/commission" className="font-semibold text-brand">See what each person earns</Link></caption>
             <tbody>{Array.from(new Set(scheduled.map((s) => s.staffId))).map((id) => {
               const visits = scheduled.filter((s) => s.staffId === id);
               return <tr key={id ?? "owner"} className="border-t border-line"><td className="py-3 text-left">{visits[0].staffName ?? "Unassigned"}</td>

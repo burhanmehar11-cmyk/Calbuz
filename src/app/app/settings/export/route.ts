@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { bookings, clients, members, services, staff, weeklyHours } from "@/db/schema";
 import { recordEventSafe } from "@/server/activity";
 import { requireBusiness } from "@/server/auth";
+import { commissionRows } from "@/server/commission";
 import { copiesFor } from "@/server/copies";
 import { giftCardRows } from "@/server/gift-cards";
 import { invoiceRows } from "@/server/invoices";
@@ -13,7 +14,7 @@ import { waitlistRows, wishedExtras } from "@/server/waitlist";
 /** Everything a workspace holds, as one JSON file the owner can keep or move elsewhere. Secrets are left out. */
 export async function GET() {
   const { user, business: b } = await requireBusiness();
-  const [svc, people, hours, cl, bk, mem, waiting, copies, said, shared, gifts, bills] = await Promise.all([
+  const [svc, people, hours, cl, bk, mem, waiting, copies, said, shared, gifts, bills, pay] = await Promise.all([
     db.select().from(services).where(eq(services.businessId, b.id)).orderBy(asc(services.sortOrder)),
     db.select({ id: staff.id, name: staff.name, phone: staff.phone, active: staff.active, slug: staff.slug }).from(staff).where(eq(staff.businessId, b.id)),
     db.select().from(weeklyHours).where(eq(weeklyHours.businessId, b.id)),
@@ -27,6 +28,7 @@ export async function GET() {
     roomsWithServices(b.id),
     giftCardRows(b.id),
     invoiceRows(b.id),
+    commissionRows(b.id),
   ]);
   const data = {
     exportedAt: new Date().toISOString(),
@@ -52,6 +54,7 @@ export async function GET() {
     // Their codes and links are as good as money, so they stay out of the file too.
     giftCards: gifts,
     invoices: bills,
+    commission: pay,
   };
   await recordEventSafe({
     key: "workspace.exported", category: "customer", businessId: b.id, actor: { type: "user", id: user.id },
