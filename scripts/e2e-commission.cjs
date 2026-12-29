@@ -249,7 +249,9 @@ const seen = (l, timeout = 10000) => l.first().waitFor({ timeout }).then(() => t
     await other.staff("Zed");
     const stranger = await signedIn(other.owner, "stranger");
     await stranger.goto(`${BASE}/app/commission${period}`);
-    check((await text(stranger.locator("main"))).includes("Zed") && !/Ana|Ben/.test(await text(stranger.locator("main"))), "another business sees only its own people");
+    const zed = await seen(stranger.getByTestId("commission-rate"));
+    const theirs = await text(stranger.locator("main"));
+    check(zed && theirs.includes("Zed") && !/\b(Ana|Ben|Cara)\b/.test(theirs), `another business sees only its own people: ${theirs}`);
     const pro = await business("pro", "starter");
     const proOwner = await signedIn(pro.owner, "pro");
     await proOwner.goto(`${BASE}/app/commission`);
