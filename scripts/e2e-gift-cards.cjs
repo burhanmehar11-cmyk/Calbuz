@@ -10,6 +10,7 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
+const openMenu = require("./open-menu.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const postgresModule = require("postgres");
@@ -151,6 +152,7 @@ const got = (to, subject) => until(() => mails(to).filter((m) => m.subject?.star
 
     const owner = await signedIn(pro.owner);
     await owner.goto(`${BASE}/app`);
+    await openMenu(owner, "Money");
     await owner.getByRole("link", { name: "Gift cards" }).first().click();
     await owner.waitForURL("**/app/gift-cards");
     const settings = owner.getByTestId("gift-settings");

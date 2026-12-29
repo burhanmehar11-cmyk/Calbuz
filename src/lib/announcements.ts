@@ -85,6 +85,11 @@ export const ANNOUNCEMENTS: Announcement[] = [
         button: { label: "Add your brand", path: "/app/settings/white-label" },
       },
       {
+        title: "A shorter menu.",
+        body: "The dashboard’s menu now has four categories: Booking setup, Clients, Money and Grow. Press one to open it, and we remember which ones you leave open.",
+        button: { label: "Open your dashboard", path: "/app" },
+      },
+      {
         title: "One more you may have missed.",
         body: "On every plan you can ask clients nine kinds of questions when they book.",
         button: { label: "See all features", path: "/features" },

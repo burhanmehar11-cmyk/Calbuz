@@ -11,6 +11,7 @@ import {
   Bot,
   CalendarCheck,
   CalendarDays,
+  ChevronDown,
   Clock,
   DoorOpen,
   FileText,
@@ -23,39 +24,51 @@ import {
   LockKeyhole,
   MoreHorizontal,
   Settings,
+  SlidersHorizontal,
   Star,
   Ticket,
+  TrendingUp,
   Users,
   UsersRound,
   Percent,
   Vote,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { navCookie, type NavGroup } from "@/lib/sidebar";
 
 type Item = { href: string; label: string; icon: LucideIcon; match?: (p: string) => boolean; /** Needs Pro. */ pro?: true };
 
 const startsWith = (href: string) => (p: string) => p === href || p.startsWith(`${href}/`);
 
-export const NAV: { group?: string; items: Item[] }[] = [
+type Group = { id: NavGroup; label: string; icon: LucideIcon; items: Item[] };
+
+/** Used every day, so always in sight: the same four as the phone's bar. */
+const DAILY: Item[] = [
+  { href: "/app", label: "Today", icon: Home, match: (p) => p === "/app" },
+  { href: "/app/bookings", label: "Bookings", icon: CalendarCheck },
+  { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/app/services", label: "Scheduling", icon: Link2 },
+];
+
+/** The rest, in categories that open and close. */
+const GROUPS: Group[] = [
   {
+    id: "setup", label: "Booking setup", icon: SlidersHorizontal,
     items: [
-      { href: "/app", label: "Today", icon: Home, match: (p) => p === "/app" },
-      { href: "/app/services", label: "Scheduling", icon: Link2 },
-      { href: "/app/bookings", label: "Bookings", icon: CalendarCheck },
-      { href: "/app/polls", label: "Meeting polls", icon: Vote },
-      { href: "/app/routing", label: "Routing forms", icon: Route },
-      { href: "/app/queue", label: "Clinic queue", icon: Ticket },
-      { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/app/settings/hours", label: "Availability", icon: Clock },
       { href: "/app/team", label: "Team", icon: UsersRound },
       { href: "/app/rooms", label: "Rooms", icon: DoorOpen },
+      { href: "/app/polls", label: "Meeting polls", icon: Vote },
+      { href: "/app/routing", label: "Routing forms", icon: Route },
+      { href: "/app/queue", label: "Clinic queue", icon: Ticket },
     ],
   },
   {
-    group: "Clients",
+    id: "clients", label: "Clients", icon: Users,
     items: [
-      { href: "/app/clients", label: "Clients", icon: Users },
+      { href: "/app/clients", label: "All clients", icon: Users },
       { href: "/app/waitlist", label: "Waiting list", icon: Hourglass, pro: true },
       { href: "/app/reviews", label: "Reviews", icon: Star, pro: true },
       { href: "/app/members", label: "Members", icon: BadgeCheck, pro: true },
@@ -63,7 +76,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
     ],
   },
   {
-    group: "Money",
+    id: "money", label: "Money", icon: Wallet,
     items: [
       { href: "/app/invoices", label: "Invoices", icon: FileText, pro: true },
       { href: "/app/gift-cards", label: "Gift cards", icon: Gift, pro: true },
@@ -71,7 +84,7 @@ export const NAV: { group?: string; items: Item[] }[] = [
     ],
   },
   {
-    group: "Grow",
+    id: "grow", label: "Grow", icon: TrendingUp,
     items: [
       { href: "/app/analytics", label: "Analytics", icon: BarChart3, pro: true },
       { href: "/app/integrations", label: "Integrations", icon: Blocks },
@@ -94,34 +107,70 @@ const isActive = (item: Item, pathname: string) => (item.match ?? startsWith(ite
 /** The clinic queue page is listed only for businesses that turned it on. */
 const visible = (item: Item, clinicQueue: boolean) => clinicQueue || item.href !== "/app/queue";
 
-export function SidebarNav({ clinicQueue = false, pro = true }: { clinicQueue?: boolean; pro?: boolean }) {
+export function SidebarNav({ clinicQueue = false, pro = true, open }: { clinicQueue?: boolean; pro?: boolean; open: NavGroup[] }) {
   const pathname = usePathname();
   const nav = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState(open);
+  // The page you're on opens its category. Closing it lasts until you go to another page.
+  const [shut, setShut] = useState("");
   // The list can be taller than the screen: keep the page you're on in sight.
   useEffect(() => {
     nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
   }, [pathname]);
-  return <div ref={nav}><SidebarNavView pathname={pathname} clinicQueue={clinicQueue} pro={pro} /></div>;
+  const isOpen = (g: Group) => left.includes(g.id) || (g.items.some((i) => isActive(i, pathname)) && shut !== `${g.id} ${pathname}`);
+  const toggle = (g: Group) => {
+    const close = isOpen(g);
+    const next = close ? left.filter((id) => id !== g.id) : [...left, g.id];
+    setLeft(next);
+    setShut(close ? `${g.id} ${pathname}` : "");
+    document.cookie = navCookie(next);
+  };
+  return <div ref={nav}><SidebarNavView pathname={pathname} clinicQueue={clinicQueue} pro={pro} isOpen={isOpen} toggle={toggle} /></div>;
 }
 
-/** With no path nothing is highlighted (used as the prerender fallback). */
-export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true }: { pathname?: string; clinicQueue?: boolean; pro?: boolean }) {
+/** With no path nothing is highlighted or open (used as the prerender fallback). */
+export function SidebarNavView({ pathname = "", clinicQueue = false, pro = true, isOpen = () => false, toggle }: {
+  pathname?: string;
+  clinicQueue?: boolean;
+  pro?: boolean;
+  isOpen?: (g: Group) => boolean;
+  toggle?: (g: Group) => void;
+}) {
+  const links = (items: Item[], inside = false) =>
+    items.filter((item) => visible(item, clinicQueue)).map((item) => (
+      <li key={item.href}>
+        <SideLink item={item} active={isActive(item, pathname)} locked={!pro && item.pro} inside={inside} />
+      </li>
+    ));
   return (
-    <nav aria-label="Main" className="space-y-5">
-      {NAV.map((section, i) => (
-        <div key={section.group ?? i}>
-          {section.group ? (
-            <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.08em] text-muted/80">{section.group}</p>
-          ) : null}
-          <ul className="space-y-0.5">
-            {section.items.filter((item) => visible(item, clinicQueue)).map((item) => (
-              <li key={item.href}>
-                <SideLink item={item} active={isActive(item, pathname)} locked={!pro && item.pro} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Main">
+      <ul className="space-y-0.5">{links(DAILY)}</ul>
+      <div className="mt-3 space-y-0.5 border-t border-line pt-3">
+        {GROUPS.map((g) => {
+          const open = isOpen(g);
+          const here = !open && g.items.some((i) => isActive(i, pathname));
+          return (
+            <div key={g.id}>
+              <button
+                type="button"
+                onClick={() => toggle?.(g)}
+                aria-expanded={open}
+                aria-controls={`nav-${g.id}`}
+                // Closed, it stands in for its pages in the tour.
+                data-tour={open ? undefined : g.items.map((i) => `nav:${i.href}`).join(" ")}
+                className={`group flex w-full items-center gap-3 rounded-[10px] px-3 py-1.5 text-[15px] font-semibold transition-colors ${here ? "bg-tint text-brand" : "text-ink/85 hover:bg-canvas hover:text-ink"}`}
+              >
+                <g.icon size={19} aria-hidden className={here ? "" : "text-muted group-hover:text-ink"} />
+                {g.label}
+                <ChevronDown size={17} aria-hidden className={`ml-auto text-muted transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+              </button>
+              <ul id={`nav-${g.id}`} hidden={!open} className="mb-2 ml-[21px] mt-0.5 space-y-0.5 border-l border-line pl-2">
+                {links(g.items, true)}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -145,7 +194,8 @@ export function SettingsLinkView() {
   );
 }
 
-function SideLink({ item, active, locked }: { item: Item; active: boolean; locked?: boolean }) {
+/** `inside` a category there's a line in place of an icon. */
+function SideLink({ item, active, locked, inside }: { item: Item; active: boolean; locked?: boolean; inside?: boolean }) {
   const Icon = item.icon;
   return (
     <Link
@@ -156,8 +206,8 @@ function SideLink({ item, active, locked }: { item: Item; active: boolean; locke
         active ? "bg-tint text-brand" : "text-ink/85 hover:bg-canvas hover:text-ink"
       }`}
     >
-      {active ? <span className="absolute -left-4 top-1.5 bottom-1.5 w-1 rounded-r-full bg-brand" /> : null}
-      <Icon size={19} strokeWidth={active ? 2.4 : 2} className={active ? "" : "text-muted group-hover:text-ink"} />
+      {active && !inside ? <span className="absolute -left-4 top-1.5 bottom-1.5 w-1 rounded-r-full bg-brand" /> : null}
+      {inside ? null : <Icon size={19} strokeWidth={active ? 2.4 : 2} className={active ? "" : "text-muted group-hover:text-ink"} />}
       {item.label}
       {locked && <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted"><LockKeyhole size={13} /> Pro</span>}
     </Link>
@@ -166,18 +216,15 @@ function SideLink({ item, active, locked }: { item: Item; active: boolean; locke
 
 /* ---------- Phone: bottom bar with a "More" sheet ---------- */
 
-const BAR = ["/app", "/app/bookings", "/app/calendar", "/app/services"];
-
 export function MobileBar({ clinicQueue = false, pro = true }: { clinicQueue?: boolean; pro?: boolean }) {
   return <MobileBarView pathname={usePathname()} clinicQueue={clinicQueue} pro={pro} />;
 }
 
 export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }: { pathname?: string; clinicQueue?: boolean; pro?: boolean }) {
   const [more, setMore] = useState(false);
-  const all = [...NAV.flatMap((s) => s.items), HELP_ITEM, SETTINGS_ITEM].filter((item) => visible(item, clinicQueue));
-  const bar = BAR.map((h) => all.find((i) => i.href === h)!);
-  const rest = all.filter((i) => !BAR.includes(i.href));
-  const moreActive = rest.some((i) => isActive(i, pathname));
+  const sections = [...GROUPS, { id: "account", label: "Account", items: [SETTINGS_ITEM, HELP_ITEM] }]
+    .map((g) => ({ ...g, items: g.items.filter((item) => visible(item, clinicQueue)) }));
+  const moreActive = sections.some((g) => g.items.some((i) => isActive(i, pathname)));
 
   // Close the sheet after navigating.
   useEffect(() => {
@@ -197,25 +244,32 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
                 <X size={18} />
               </button>
             </div>
-            <ul className="grid grid-cols-3 gap-2">
-              {rest.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item, pathname);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className={`flex flex-col items-center gap-1.5 rounded-[14px] border px-2 py-3 text-xs font-bold ${
-                        active ? "border-brand bg-tint text-brand" : "border-line text-ink"
-                      }`}
-                    >
-                      <Icon size={20} />
-                      {item.label}{!pro && item.pro && " · Pro"}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-4">
+              {sections.map((g) => (
+                <section key={g.id} aria-label={g.label}>
+                  <h2 className="mb-2 px-1 text-sm font-bold text-muted">{g.label}</h2>
+                  <ul className="grid grid-cols-3 gap-2">
+                  {g.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item, pathname);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          className={`flex flex-col items-center gap-1.5 rounded-[14px] border px-2 py-3 text-xs font-bold ${
+                            active ? "border-brand bg-tint text-brand" : "border-line text-ink"
+                          }`}
+                        >
+                          <Icon size={20} />
+                          {item.label}{!pro && item.pro && " · Pro"}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                  </ul>
+                </section>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}
@@ -224,7 +278,7 @@ export function MobileBarView({ pathname = "", clinicQueue = false, pro = true }
         className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         <ul className="grid grid-cols-5">
-          {bar.map((item) => {
+          {DAILY.map((item) => {
             const Icon = item.icon;
             const active = isActive(item, pathname);
             return (

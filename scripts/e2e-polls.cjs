@@ -9,6 +9,7 @@
  */
 require("dotenv/config");
 const { chromium } = require("playwright");
+const openMenu = require("./open-menu.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const postgresModule = require("postgres");
@@ -76,6 +77,7 @@ const mailTo = (to, subject) => {
 
   /* ---------- Owner creates a poll from the sidebar ---------- */
   await o.goto(`${BASE}/app`);
+  await openMenu(o, "Booking setup");
   await o.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Meeting polls" }).first().click();
   await o.waitForURL("**/app/polls");
   const form = o.getByTestId("new-poll");

@@ -138,6 +138,9 @@ export default function PrivacyPage() {
           language.
         </li>
         <li>
+          <code>calbuz_nav</code> (one year): which parts of the dashboard&rsquo;s menu an owner left open.
+        </li>
+        <li>
           <code>theme</code>: your light or dark mode choice, kept in your browser&rsquo;s local storage.
         </li>
         <li>

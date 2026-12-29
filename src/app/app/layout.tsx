@@ -1,12 +1,14 @@
 import { hasPro, hasTeam, onTrial } from "@/lib/access";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ExternalLink, Sparkles } from "lucide-react";
 import { CalbuzExtras } from "@/components/calbuz-extras";
 import { OwnColours, OwnLogo } from "@/components/dashboard-brand";
 import { Logo } from "@/components/logo";
 import { sha256 } from "@/lib/password";
+import { NAV_COOKIE, openGroups } from "@/lib/sidebar";
 import { getCurrentSession, openedBusiness, requireBusiness } from "@/server/auth";
 import { dashboardMetadata } from "@/server/client-metadata";
 import { bookingPageUrl } from "@/server/messages";
@@ -112,7 +114,8 @@ async function PlanCard() {
 /** The nav, with the Clinic queue page for businesses that run one. */
 async function OwnerSidebarNav() {
   const { business } = await requireBusiness();
-  return <SidebarNav pro={hasPro(business)} clinicQueue={business.clinicQueueEnabled} />;
+  const open = openGroups((await cookies()).get(NAV_COOKIE)?.value);
+  return <SidebarNav pro={hasPro(business)} clinicQueue={business.clinicQueueEnabled} open={open} />;
 }
 
 async function OwnerMobileBar() {

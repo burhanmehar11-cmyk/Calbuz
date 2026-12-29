@@ -12,6 +12,7 @@
  */
 require("dotenv/config");
 const { chromium, devices } = require("playwright");
+const openMenu = require("./open-menu.cjs");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const postgresModule = require("postgres");
@@ -77,7 +78,35 @@ async function until(fn, timeout = 15000, every = 300) {
 
   /* ---------- Team lives in the sidebar, not in Settings ---------- */
   await o.goto(`${BASE}/app`);
-  const teamLink = o.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Team" });
+  const menu = o.getByRole("navigation", { name: "Main" });
+  const group = (name) => menu.getByRole("button", { name, exact: true });
+  const isOpen = (name) => group(name).getAttribute("aria-expanded").then((v) => v === "true");
+  await group("Booking setup").waitFor();
+  check(JSON.stringify(await menu.getByRole("link").allInnerTexts()) === '["Today","Bookings","Calendar","Scheduling"]', "the daily pages are in sight, the rest in closed categories");
+  await openMenu(o, "Money");
+  check((await isOpen("Money")) && (await seen(menu.getByRole("link", { name: "Commission" }))), "a category opens");
+  await openMenu(o, "Booking setup");
+  await o.reload();
+  // The menu comes closed until the server has read the cookie.
+  check((await until(() => isOpen("Money"))) && (await isOpen("Booking setup")) && !(await isOpen("Clients")) && !(await isOpen("Grow")), "what was left open is remembered");
+  await o.screenshot({ path: `${SHOTS}/menu.png` });
+  const close = (name) => until(async () => { if (await isOpen(name)) await group(name).click(); await sleep(300); return !(await isOpen(name)); });
+  await close("Money");
+  await close("Booking setup");
+  await o.reload();
+  await group("Money").waitFor();
+  await sleep(1500);
+  check(!(await isOpen("Money")) && !(await isOpen("Booking setup")), "and so is what was closed");
+  await o.goto(`${BASE}/app/integrations`);
+  check(await seen(menu.locator('a[aria-current="page"]', { hasText: "Integrations" })), "the page you're on opens its category");
+  check(await close("Grow"), "which can be closed too");
+  await openMenu(o, "Clients");
+  await menu.getByRole("link", { name: "All clients" }).click();
+  await o.waitForURL("**/app/clients");
+  check((await isOpen("Clients")) && !(await isOpen("Grow")), "and going elsewhere leaves it closed");
+  await o.goto(`${BASE}/app`);
+  await openMenu(o, "Booking setup");
+  const teamLink = menu.getByRole("link", { name: "Team" });
   check(await seen(teamLink), "sidebar lists Team");
   await teamLink.first().click();
   await o.waitForURL("**/app/team");
@@ -90,6 +119,7 @@ async function until(fn, timeout = 15000, every = 300) {
 
   /* ---------- AI agents and automations have their own sidebar page ---------- */
   await o.goto(`${BASE}/app`);
+  await openMenu(o, "Grow");
   const autoLink = o.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Automations" });
   check(await seen(autoLink), "sidebar lists Automations");
   await autoLink.first().click();
